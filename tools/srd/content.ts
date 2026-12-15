@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto'
 import {existsSync, readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {compileStats} from './creatures.ts'
 import {abilities} from '../../src/domain/srd/character.ts'
 import {editions} from '../../src/domain/srd/registry.ts'
 import type {SourceIndex,SourceRow,Edition,Index} from '../../src/domain/srd/registry.ts'
@@ -30,7 +31,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
   assert(lines.length<=100000&&lines.every(line=>typeof line==='string'))
   assert(corpus.records.length<=lines.length)
   const index:SourceIndex={edition,revision,source,rules,attribution:pin.notice,
-    armor:{},healing:{},primary:{},category:{},names:{},dependencies:{},reverse:{},progression:{},pages:[]}
+    items:{},armor:{},healing:{},primary:{},category:{},names:{},dependencies:{},reverse:{},progression:{},pages:[]}
   const rows=new Map<string,SourceRow>()
   const groups=new Map<number,Record<string,SourceRow>>()
   const coverage=new Int32Array(lines.length+1)
@@ -52,6 +53,12 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     assert(Number.isInteger(end)&&end>start&&end<=lines.length)
     index.pages.push(partition({start,lines:lines.slice(start,end)}))
   }
+  // Physical source anchors distinguish combat rules from repeated glossary labels.
+  const combat:Record<string,string>=edition==='2014'?
+    {'92:35':'Moving Around Other Creatures','95:50':'Opportunity Attacks','90:30':'Surprise','90:50':'Initiative','90:70':'Your Turn','90:86':'Bonus Actions',
+      '91:27':'Reactions','91:79':'Difficult Terrain','93:34':'Dash','93:45':'Disengage','93:49':'Dodge'}:
+    {'14:99':'Moving around Other Creatures','15:91':'Opportunity Attacks','13:67':'Surprise','13:59':'Initiative','13:83':'Your Turn','10:61':'Bonus Actions',
+      '10:78':'Reactions','14:47':'Difficult Terrain','180:86':'Dash','181:69':'Disengage','181:73':'Dodge'}
   const sorted=corpus.records.slice().sort((a,b)=>a.span[0]-b.span[0])
   for(const row of sorted) {
     const {id,span:[start,end],location:[page,line],category,name}=row
@@ -67,7 +74,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     put(index.names,name.normalize('NFC').toLowerCase(),id)
     const group=Math.floor((page-1)/8)
     if(!groups.has(group)) groups.set(group,{})
-    groups.get(group)![id]=row
+    groups.get(group)![id]=category==='statblock'?{...row,creature:compileStats(row,edition)}:row
     coverage[start]++
     coverage[end]--
   }
@@ -93,6 +100,13 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         assert.equal(rows.get(value)?.data.parent,id)
       }
     }
+    const action=combat[row.location.join(':')]
+    if(action){
+      assert.equal(name.split(' [')[0],action)
+      put(index.progression,'combat:'+action,id)
+    }
+    if(name==='Concentration'&&row.location[0]===(edition==='2014'?102:179))
+      put(index.progression,'casting:concentration',id)
     const march=edition==='2014'?'Forced March':'Extended Travel'
     if(row.name===march&&row.location[0]===(edition==='2014'?84:192))
       put(index.progression,'travel:extended',id)
@@ -103,6 +117,47 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       for(const value of values) assert(Number.isInteger(value)&&value>=0&&value<=4)
     }
     switch(category) {
+      case 'resistanceOption':
+        edge('parent',data.parent,['magicItem'])
+        assert(Number.isInteger(data.roll)&&Number(data.roll)>=1&&Number(data.roll)<=10)
+        assert.equal((rows.get(String(data.parent))!.data.options as string[])[Number(data.roll)-1],id)
+        break
+      case 'magicItem': {
+        const body=lines.slice(...row.span).join(' ')
+        const stat=name==='Gauntlets of Ogre Power'?'Strength':name==='Headband of Intellect'?'Intelligence':
+          name==='Amulet of Health'?'Constitution':undefined
+        if(name==='Ring of Evasion'){
+          assert(body.includes('3 charges')&&body.includes('1d3')&&body.includes('daily at dawn'))
+          index.items[id]={kind:'evasion'}
+        }else if(['Armor of Resistance','Potion of Resistance','Ring of Resistance'].includes(name)){
+          const form=data.itemType
+          assert(form==='Armor'||form==='Ring'||form==='Potion')
+          children('options','resistanceOption',10)
+          const options=data.options as string[]
+          assert.equal(new Set(options.map(k=>rows.get(k)!.name)).size,10)
+          if(form==='Potion') assert(body.includes('1 hour'))
+          const attune=form==='Armor'||form==='Ring'&&edition==='2014'
+          assert.equal(data.attunementMention,attune)
+          index.items[id]={kind:'resistance',form,options,attune}
+        }else if(stat){
+          assert(body.includes(stat)&&body.includes('19 while you wear')&&body.includes('19 or higher'))
+          index.items[id]={kind:'floor',ability:stat,score:19}
+        }else if(name==='Belt of Giant Strength'){
+          const scores=[...body.matchAll(/\b(2[13579])\b/g)].map(m=>Number(m[1]))
+          assert.deepEqual(scores,[21,23,25,27,29])
+          index.items[id]={kind:'belt',scores}
+        }else if(name==='Cloak of Protection'||name==='Ring of Protection'){
+          assert(/\+1 bonus to (AC|Armor Class) and saving throws/.test(body))
+          index.items[id]={kind:'protection',bonus:1}
+        }else if(name===(edition==='2014'?'Potion of Healing':'Potions of Healing')){
+          const doses=[...body.matchAll(/(\d+)d4 \+ (\d+)/g)].map(m=>({count:Number(m[1]),bonus:Number(m[2])}))
+          assert.equal(doses.length,4)
+          assert(doses.every(d=>d.count>0&&d.count<=10&&d.bonus<=20))
+          index.items[id]={kind:'potion',doses}
+        }
+        if(index.items[id]&&index.items[id].kind!=='resistance'&&data.itemType!=='Potion') assert(/requires attunement/i.test(body))
+        break
+      }
       case 'armor': {
         edge('parent',data.parent,['table'])
         const col=data.columns as Record<string,string>
@@ -131,6 +186,38 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         edge('parent',data.parent,['table'])
         const title=rows.get(String(data.parent))!.name
         const cells=data.cells as Record<string,unknown>
+        if(title==='Typical Difficulty Classes'){
+          assert.equal(cells.difficulty,name)
+          assert(Number.isInteger(cells.dc)&&Number(cells.dc)>0&&Number(cells.dc)<=30)
+          put(index.progression,'dc:'+name,id)
+        }
+        if(title==='Hit Dice by Size'){
+          assert(/^d(4|6|8|10|12|20)$/.test(String(cells.die)))
+          assert.equal(cells.average,Number(String(cells.die).slice(1))/2+'½')
+          assert.equal(cells.size,name)
+          put(index.progression,'die:'+name,id)
+        }
+        if(title==='XP Budget per Character'){
+          assert(edition==='2024'&&cells.level===Number(name))
+          for(const k of ['low','moderate','high']) assert(Number.isSafeInteger(cells[k])&&Number(cells[k])>0)
+          put(index.progression,'budget:'+name,id)
+        }
+        if(title==='Experience Points by Challenge Rating'){
+          assert.equal(cells.challenge,name)
+          assert(name==='0'?cells.xp==='0 or 10':Number.isSafeInteger(cells.xp)&&Number(cells.xp)>0)
+          put(index.progression,'xp:'+name,id)
+        }
+        if(title==='Proficiency Bonus by Challenge Rating'){
+          assert.equal(cells.challenge,name)
+          assert(Number.isInteger(cells.bonus)&&Number(cells.bonus)>=2&&Number(cells.bonus)<=9)
+          if(edition==='2014') put(index.progression,'pb:'+name,id)
+          else {
+            const [low,high]=name.split('–').map(Number)
+            assert(Number.isInteger(low)&&Number.isInteger(high)&&low>=0&&low<=high&&high<=30)
+            for(let n=low;n<=high;n++) put(index.progression,'pb:'+n,id)
+            if(!low) for(const key of ['1/8','1/4','1/2']) put(index.progression,'pb:'+key,id)
+          }
+        }
         if(title==='Ability Score Point Costs'){
           assert(edition==='2024'&&/^(8|9|1[0-5])$/.test(String(cells.score)))
           assert(Number.isInteger(cells.cost)&&Number(cells.cost)>=0&&Number(cells.cost)<=9)
@@ -276,6 +363,13 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       assert(typeof n==='number'&&Number.isInteger(n)&&n>=1&&n<=20)
       put(index.progression,String(data.parent??'multiclass')+':'+n,id)
     }
+  }
+  for(const part of groups.values()) for(const row of Object.values(part)){
+    if(row.creature?.hp.kind!=='fixed') continue
+    const targets=index.progression['die:'+row.creature.hp.size]
+    assert.equal(targets?.length,1)
+    put(index.dependencies,row.id,targets[0])
+    put(index.reverse,targets[0],row.id)
   }
   for (const citation of corpus.citations) {
     assert(citation.at>=0&&citation.at<lines.length&&citation.title.trim())

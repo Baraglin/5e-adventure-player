@@ -1,4 +1,5 @@
-import {bounded,editions,resolveSource} from './registry.ts'
+import {conditions} from './conditions.ts'
+import {bounded,editions} from './registry.ts'
 import type {Edition} from './registry.ts'
 import {character} from './character.ts'
 import type {Progression} from './character.ts'
@@ -38,7 +39,7 @@ export function adjudicate(catalog:Catalog,request:Request,input:Input){
   if(!id||id.length>96||heroes.length>256) throw Error('REQUEST')
   bounded(revision,0,Number.MAX_SAFE_INTEGER)
   const roster=new Map<string,Hero>()
-  const conditions=new Map<string,Set<string>>()
+  const statuses=new Map<string,ReturnType<typeof conditions>>()
   for(const hero of heroes){
     if(!hero.id||roster.has(hero.id)||hero.conditions.length>15) throw Error('ROSTER')
     bounded(hero.version,0,Number.MAX_SAFE_INTEGER)
@@ -46,19 +47,11 @@ export function adjudicate(catalog:Catalog,request:Request,input:Input){
     validateHealth(hero.health)
     if(hero.progression.source!==index.source||hero.progression.edition!==edition) throw Error('EDITION')
     if(typeof hero.entitled!=='boolean') throw Error('ENTITLEMENT')
-    const names=new Set<string>()
-    for(const key of hero.conditions){
-      const row=resolveSource(index,edition,key,load)
-      if(row.category!=='condition') throw Error('CONDITION')
-      names.add(row.name.split(' ')[0])
-    }
-    if(hero.health.hp===0) names.add('Unconscious')
-    conditions.set(hero.id,names)
+    statuses.set(hero.id,conditions(catalog,hero.conditions,hero.health.hp===0))
     roster.set(hero.id,hero)
   }
-  const has=(h:Hero,name:string)=>conditions.get(h.id)!.has(name)
-  const auto=(h:Hero)=>['Paralyzed','Petrified','Stunned','Unconscious'].some(n=>has(h,n))
-  const available=(h:Hero)=>!auto(h)&&!has(h,'Incapacitated')
+  const status=(h:Hero)=>statuses.get(h.id)!
+  const available=(h:Hero)=>!status(h).incapacitated
   const versions=heroes.map((h):[string,number]=>[h.id,h.version])
   const binding={id,revision,edition,versions,operation:op,active:request.active,prior:input.prior?.id}
   const rolls:unknown[]=[]
@@ -93,9 +86,9 @@ export function adjudicate(catalog:Catalog,request:Request,input:Input){
       const target=bounded(op.dc,1,99)
       for(const [i,h] of heroes.entries()){
         if(h.health.status==='dead'||!save&&(h.id!==request.active||!available(h))) continue
-        if(save&&auto(h)){results.push({target:h.id,success:false});continue}
+        if(save&&status(h).automatic){results.push({target:h.id,success:false});continue}
         const test={id:id+'/'+revision+'/'+i,target,advantage:h.advantage,exhaustion:h.exhaustion,
-          disadvantage:h.disadvantage||has(h,save?'Restrained':'Poisoned')}
+          disadvantage:h.disadvantage||(save?status(h).dexDisadvantage:status(h).poisoned)}
         const e=evidence()
         const roll=save?execute(rules,edition,{...test,op:'d20',purpose:'save',
           modifier:api.derive(h.progression).saves.Dexterity},e):
@@ -121,7 +114,7 @@ export function adjudicate(catalog:Catalog,request:Request,input:Input){
           critical:false,modifier:0,pool:[{count:1,sides:6}]},e)
         if(!e){rolls.push({target:h.id,roll});continue}
         const amount=execute(rules,edition,{op:'defenses',damage:roll as number,
-          resistant:h.resistant||has(h,'Petrified'),immune:h.immune,vulnerable:h.vulnerable}) as number
+          resistant:h.resistant||status(h).resistant,immune:h.immune,vulnerable:h.vulnerable}) as number
         const health=execute(rules,edition,{op:'vitality',state:h.health,event:{kind:'hit',amount,critical:false}}) as Health
         results.push({target:h.id,roll,health})
       }

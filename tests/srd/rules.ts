@@ -156,13 +156,16 @@ for (const edition of Object.keys(editions) as Edition[]) {
 }
 const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candidate-index','primitive-build','primitive-tests',
     'ordered-pages','spell-and-class-links','class-progression','statblock-and-items','source-partitions','source-roundtrip','core-table-rows','class-base-statistics','skill-rolls','slot-capacity-and-use','2024-point-buy','2024-hp-rows',
-    'four-citation-targets','armor-base','halfling-reroll','amp-slice-proposals','travel-duration','fixed-challenge-audit','single-target-healing-effects'],
+    'four-citation-targets','armor-base','halfling-reroll','amp-slice-proposals','travel-duration','fixed-challenge-audit','single-target-healing-effects',
+    'rating-dc-and-budget-tables','monster-hp-and-initiative','creature-save-audit','attunement-and-item-effects',
+    'resistance-options','combat-turn-costs','condition-projection','concentration-saves'],
   sourceInventory:'page-complete, five signature families reconciled, semantic denominator open',registration:'open',mechanics:'open',
-  indexes:'source partitions and primitive bindings',conformance:'primitives, character components, travel, ratings, AMP proposals and isolated record tests',editions:editionsReport,
+  indexes:'source partitions and primitive bindings',conformance:'partial, see content.verifiedByCategory and creatureChecks',editions:editionsReport,
   findings:['2024 publisher conflicts: Flaming Sphere school, Mind Spike and Phantasmal Force lists, Young White Dragon unsigned save. Archmage printed XP differs from CR table',
     'preserve apostrophe mappings and reconcile all semantic boundaries, tables and references',
     'normalize and index remaining entries with edition-specific rules and adjudication evidence',
     'complete character, dice, combat, spells, equipment and all other mechanics',
+    'resolve duration stacking, reaction sequencing, creature actions and class feature effects',
     'complete AMP integration, interaction tests and full-catalogue performance qualification']}
 const file='tools/srd/progress.json'
 const serialized=JSON.stringify(manifest,null,2)+'\n'

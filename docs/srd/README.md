@@ -45,7 +45,11 @@ The semantic corpus shares body lines across overlapping records. IDs hash sourc
 
 [AMP dispatch](../../src/domain/srd/amp.ts) proposes results for the five [slice operations](../contracts/CATALOGUE.md) after qualification. Supply verified same-build artifacts, frozen roster, resolved effects, entitlement and trusted predecessor evidence. The function cannot authenticate its caller or commit a change. Session authorization, replay protection, receipts and full condition interactions remain open.
 
-The manifest separates exercised records from verified rows. Verification covers the multiclass slot cells, the halfling reroll and 2024 point costs and HP rows. Class levels, skills, armor, travel and statblocks retain partial status. The older heading-candidate ledger remains separate.
+[Combat](../../src/domain/srd/combat.ts) consumes authoritative groups, tie decisions and legal triggers. It tracks turn costs, occupied terrain, movement and reactions. [Condition projections](../../src/domain/srd/conditions.ts) and [concentration events](../../src/domain/srd/concentration.ts) require resolved source relationships, individual damage events and game time. Geometry, full interrupts, effect scheduling and creature behavior remain open.
+
+[Creature calculations](../../src/domain/srd/creatures.ts) use partitioned HP, save and initiative declarations. Nonpositive rolled HP needs review. [Items](../../src/domain/srd/items.ts) take authoritative ownership, wearing, rest and action inputs. Resistance options use immutable IDs, expiry uses game seconds and recharge uses recorded d6 pairs for d3. Commit proposals atomically with the triggering action. Inventory persistence and remaining item effects are open.
+
+The manifest separates exercised records from verified rows. Verification includes individual table rows, item effects, selected conditions and actions. Consult the generated per-record ledger for scope. Class levels, skills, armor, travel and statblocks retain partial status. The older heading-candidate ledger remains separate.
 
 Defer full performance qualification until both inventories close. Existing primitive benchmarks use separate local Node processes, first file read with hash and parsing, process RSS and heap delta after GC, then nine timed batches of 50,000 calls after warmup. Report medians. Warm access is a Map hit. Linear comparison uses a short array. Startup and allocator noise dominate small measurements. Choose partitioning only after benchmarking the full registry under target limits.
 

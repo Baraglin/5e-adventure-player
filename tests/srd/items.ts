@@ -1,0 +1,117 @@
+import {initiative} from '../../src/domain/srd/combat.ts'
+import {resistanceOption,consumeResistance,resist,evade,dawn} from '../../src/domain/srd/items.ts'
+import assert from 'node:assert/strict'
+import {attune,drink,wornEffects} from '../../src/domain/srd/items.ts'
+
+export function verifyItems(catalog:Parameters<typeof attune>[0]){
+  const {index}=catalog
+  const {edition}=index
+  const keys=Object.keys(index.items)
+  assert.equal(keys.length,11)
+  const id=(name:string)=>index.names[name].find(k=>keys.includes(k))!
+  const rest={uninterrupted:true,focused:true}
+  const equip=(item:string,instance=item,owner='a')=>({kind:'attune' as const,rest,contact:true,eligible:true,
+    identifiedDuringRest:false,bond:{item,instance,owner}})
+  const scores={Strength:11,Dexterity:12,Constitution:13,Intelligence:14,Wisdom:15,Charisma:16}
+  const ring=id('ring of protection')
+  const cloak=id('cloak of protection')
+  const belt=id('belt of giant strength')
+  const one=attune(catalog,[],equip(ring))
+  const two=attune(catalog,one,equip(cloak))
+  const three=attune(catalog,two,equip(belt))
+  assert.throws(()=>attune(catalog,one,equip(ring,'copy')),/LIMIT/)
+  assert.throws(()=>attune(catalog,three,equip(id('amulet of health'))),/LIMIT/)
+  assert.throws(()=>attune(catalog,one,{...equip(cloak),identifiedDuringRest:true}),/ATTUNEMENT/)
+  assert.throws(()=>attune(catalog,one,{...equip(cloak),rest:{...rest,uninterrupted:false}}),/ATTUNEMENT/)
+  assert.equal(attune(catalog,one,equip(ring,ring,'b'))[0].owner,'b')
+  assert.equal(one[0].owner,'a')
+  for(const minutes of [1439,1440,1441])
+    assert.equal(attune(catalog,one,{kind:'distance',instance:ring,continuousMinutesBeyond100Feet:minutes}).length,minutes<1440?1:0)
+  assert.deepEqual(attune(catalog,three,{kind:'death',owner:'a'}),[])
+  assert.deepEqual(attune(catalog,one,{kind:'ineligible',instance:ring}),[])
+  assert.throws(()=>attune(catalog,one,{kind:'end',rest,instance:ring,cursed:true}),/END/)
+  assert.deepEqual(attune(catalog,one,{kind:'end',rest,instance:ring,cursed:false}),[])
+  for(const [i,giant] of (['hill','stone','frost','fire','cloud','storm'] as const).entries()){
+    const worn=[{instance:belt,giant},{instance:ring},{instance:cloak}]
+    const result=wornEffects(catalog,three,'a',worn,scores)
+    assert.equal(result.effective.Strength,[21,23,23,25,27,29][i])
+    assert.equal(result.acBonus,2)
+    assert.equal(result.saveBonus,2)
+    assert.equal(wornEffects(catalog,three,'a',worn,{...scores,Strength:30}).effective.Strength,30)
+  }
+  assert.deepEqual(wornEffects(catalog,three,'a',[],scores),{effective:scores,acBonus:0,saveBonus:0})
+  assert.throws(()=>wornEffects(catalog,three,'b',[{instance:ring}],scores),/NOT_BOUND/)
+  for(const [name,ability] of [['gauntlets of ogre power','Strength'],['amulet of health','Constitution'],
+    ['headband of intellect','Intelligence']] as const){
+    const instance=id(name)
+    const bonds=attune(catalog,[],equip(instance))
+    for(const n of [10,19,21]){
+      const current={...scores,[ability]:n}
+      assert.deepEqual(wornEffects(catalog,bonds,'a',[{instance}],current).effective,
+        {...scores,[ability]:n===10?19:n})
+    }
+  }
+  const item=id(edition==='2014'?'potion of healing':'potions of healing')
+  assert.throws(()=>attune(catalog,[],equip(item)),/BOND/)
+  const health={status:'dying' as const,maximum:100,hp:0,temporary:1,successes:1,failures:2}
+  for(const [i,potency] of (['common','greater','superior','supreme'] as const).entries()){
+    const dose={item,potency,quantity:1,action:edition==='2014'?'action' as const:'bonus' as const,id:'use',health}
+    const count=[2,4,8,10][i]
+    assert.deepEqual(drink(catalog,dose),{kind:'roll',edition,id:'use',quantity:count,sides:4,purpose:'healing'})
+    for(const face of [1,4]){
+      const result=drink(catalog,dose,{id:'use',edition,faces:Array(count).fill(face)})
+      assert.equal(result.kind,'resolved')
+      assert.equal(result.remaining,0)
+      assert.equal(result.health.hp,(face===1?[4,8,16,30]:[10,20,40,60])[i])
+      assert.equal(result.health.status,'alive')
+      assert.equal(result.health.failures,0)
+    }
+    assert.throws(()=>drink(catalog,{...dose,action:edition==='2014'?'bonus':'action'}),/POTION/)
+    assert.throws(()=>drink(catalog,{...dose,quantity:0}),/RANGE/)
+    assert.throws(()=>drink(catalog,dose,{id:'use',edition,faces:[5]}),/ROLL_BINDING/)
+  }
+  const types=['Acid','Cold','Fire','Force','Lightning','Necrotic','Poison','Psychic','Radiant','Thunder']
+  const gems=['Pearl','Tourmaline','Garnet','Sapphire','Citrine','Jet','Amethyst','Jade','Topaz','Spinel']
+  for(const form of ['ring','armor','potion']){
+    const item=id(form+' of resistance')
+    const required=form==='armor'||form==='ring'&&edition==='2014'
+    const bonds=required?attune(catalog,[],equip(item)):[]
+    if(!required) assert.throws(()=>attune(catalog,[],equip(item)),/BOND/)
+    for(const [i,type] of types.entries()){
+      const choice=resistanceOption(catalog,item,{kind:'roll',id:'type',evidence:{edition,id:'type',faces:[i+1]}})
+      assert.equal(choice.kind,'selected')
+      assert.equal(choice.damage,type)
+      assert.equal(choice.gem,form==='ring'?gems[i]:null)
+      assert.deepEqual(resistanceOption(catalog,item,{kind:'gm',damage:type}),choice)
+      const option=choice.option
+      const damage={type,amount:9,immune:false,resistant:false,vulnerable:false}
+      const source=form==='potion'?consumeResistance(catalog,option,1,1,edition==='2014'?'action':'bonus').source:
+        {kind:'worn' as const,instance:item,option}
+      assert.equal(resist(catalog,bonds,'a',[source],3600,damage),4)
+      assert.equal(resist(catalog,bonds,'a',[source],3600,{...damage,resistant:true}),4)
+      assert.equal(resist(catalog,bonds,'a',[source],3600,{...damage,type:'Slashing'}),9)
+      assert.equal(resist(catalog,bonds,'a',[source],3601,damage),form==='potion'?9:4)
+      if(required) assert.throws(()=>resist(catalog,[],'a',[source],1,damage),/NOT_BOUND/)
+    }
+  }
+  const evasion=id('ring of evasion')
+  const worn={instance:evasion,item:evasion,charges:3,lastDawn:0}
+  const bonds=attune(catalog,[],equip(evasion))
+  const context={actor:'a',speed:30,incapacitated:false}
+  const event={id:'save',success:false,ability:'Dexterity'}
+  const combat=initiative(catalog,'start',[{members:['a'],controller:'players',modifier:0,
+    advantage:false,disadvantage:false,surprised:false,exhaustion:0}],[{id:'start/0',edition,faces:[5]}])
+  assert.equal(combat.kind,'ready')
+  const used=evade(catalog,bonds,worn,combat.state,context,event)
+  assert(used.save.success&&used.battle.actors[0].reactionUsed)
+  assert.equal(used.ring.charges,2)
+  assert.throws(()=>evade(catalog,bonds,used.ring,used.battle,context,event),/REACTION/)
+  assert.throws(()=>evade(catalog,bonds,worn,combat.state,context,{...event,success:true}),/SAVE/)
+  assert.throws(()=>evade(catalog,bonds,{...worn,charges:0},combat.state,context,event),/RANGE/)
+  for(let n=1;n<=6;n++){
+    const result=dawn(catalog,{...worn,charges:0},1,'d',{edition,id:'d',faces:[n]})
+    assert.equal(result.kind,'resolved')
+    assert.equal(result.ring.charges,[1,1,2,2,3,3][n-1])
+    assert.throws(()=>dawn(catalog,result.ring,1,'d'),/RANGE/)
+  }
+}

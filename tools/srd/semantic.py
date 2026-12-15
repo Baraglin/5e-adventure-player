@@ -187,10 +187,25 @@ class Source:
             end=headers[index+1][0] if index+1<len(headers) else self.starts[254]
             if self.old and name=='Wings of Flying':
                 end=self.words.index('Sentient Magic Items',k,end)
+            if not self.old and name=='Armor of Resistance':
+                end=self.words.index('Apparatus of the Crab Levers',k,end)
             label=' '.join(self.words[i:k])
-            self.record(j,end,'magicItem',name,classification=label,description=k,
+            item=self.record(j,end,'magicItem',name,classification=label,description=k,
                         itemType=label.split(',')[0].split(' (')[0],
                         attunementMention='attunement' in label.lower())
+            if name in ('Armor of Resistance','Ring of Resistance','Potion of Resistance'):
+                ring=name=='Ring of Resistance'
+                width=3 if ring else 2
+                refs={}
+                for start in range(end-10*width,end,width):
+                    roll=int(self.words[start])
+                    damage=self.words[start+1]
+                    gem=self.words[start+2] if ring else None
+                    row=self.record(start,start+width,'resistanceOption',damage,parent=item['id'],
+                                    roll=roll,gem=gem)
+                    refs[roll]=row['id']
+                check(sorted(refs)==list(range(1,11)),name)
+                item['data']['options']=[refs[n] for n in range(1,11)]
         self.counts['magicItem']=len(markers)
 
     def creatures(self):

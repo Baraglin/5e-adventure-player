@@ -1,0 +1,168 @@
+import {bounded,resolveSource} from './registry.ts'
+import type {character} from './character.ts'
+import {execute} from './rules.ts'
+import type {Evidence} from './rules.ts'
+
+type Catalog=Parameters<typeof character>[0]
+type Group={members:string[],controller:'gm'|'players',modifier:number,advantage:boolean,
+  disadvantage:boolean,exhaustion:number,surprised:boolean}
+type Tie={total:number,authority:'gm'|'players',order:string[]}
+type Actor={id:string,surprised:boolean,reactionUsed:boolean,dodging:boolean}
+type Battle={source:string,round:number,current:number,actors:Actor[],action:boolean,bonus:boolean,
+  disengaged:boolean,spent:number,dashes:number[]}
+
+function requireRule(catalog:Catalog,key:string){
+  const {index,rules,load}=catalog
+  const ids=index.progression['combat:'+key]
+  if(index.source!==rules.source||ids?.length!==1) throw Error('RULE')
+  resolveSource(index,rules.edition,ids[0],load)
+}
+
+// A group represents authorized identical GM creatures with the same roll context.
+// Tie choices must come from the specified authority. No lexical tie breaker.
+export function initiative(catalog:Catalog,id:string,groups:readonly Group[],proof?:Evidence[],ties:Tie[]=[]){
+  requireRule(catalog,'Initiative')
+  requireRule(catalog,'Surprise')
+  bounded(groups.length,1,256)
+  if(!id||id.length>120||proof&&proof.length!==groups.length||ties.length>groups.length) throw Error('INITIATIVE')
+  const edition=catalog.index.edition
+  const members=new Map<string,Group>()
+  const totals=new Map<number,string[]>()
+  const rolls:unknown[]=[]
+  for(const [i,g] of groups.entries()){
+    if(!['gm','players'].includes(g.controller)||g.controller==='players'&&g.members.length!==1||
+      !g.members.length||members.size+g.members.length>256||typeof g.surprised!=='boolean') throw Error('GROUP')
+    for(const key of g.members){
+      if(!key||members.has(key)) throw Error('ACTOR')
+      members.set(key,g)
+    }
+    if(proof&&!proof[i]) throw Error('EVIDENCE')
+    const result=execute(catalog.rules,edition,{op:'d20',purpose:'ability',id:id+'/'+i,target:0,
+      modifier:g.modifier,advantage:g.advantage,disadvantage:g.disadvantage||edition==='2024'&&g.surprised,
+      exhaustion:g.exhaustion},proof?.[i])
+    if(!proof){rolls.push(result);continue}
+    const {total}=result as {total:number}
+    totals.set(total,[...totals.get(total)??[],...g.members])
+  }
+  if(!proof) return {kind:'rolls',rolls} as const
+  const order:string[]=[]
+  const pending:Omit<Tie,'order'>[]=[]
+  const used=new Set<number>()
+  for(const [total,keys] of [...totals].sort(([a],[b])=>b-a)){
+    if(keys.length===1){order.push(...keys);continue}
+    const authority=keys.some(k=>members.get(k)!.controller==='gm')?'gm':'players'
+    const decision=ties.find(t=>t.total===total)
+    if(!decision){pending.push({total,authority});continue}
+    if(decision.authority!==authority||decision.order.length!==keys.length||
+      new Set(decision.order).size!==keys.length||decision.order.some(k=>!keys.includes(k))) throw Error('TIE')
+    used.add(total)
+    order.push(...decision.order)
+  }
+  if(used.size!==ties.length) throw Error('TIE')
+  if(pending.length) return {kind:'decision',pending} as const
+  const actors=order.map(key=>({id:key,surprised:edition==='2014'&&members.get(key)!.surprised,
+    reactionUsed:false,dodging:false}))
+  const state:Battle={actors,source:catalog.index.source,current:0,round:1,action:true,bonus:true,
+    disengaged:false,spent:0,dashes:[]}
+  return {kind:'ready',state} as const
+}
+
+type Space={size:number,occupantSize:number,relation:'ally'|'neutral'|'hostile',incapacitated:boolean}
+
+// Size ordinals run from Tiny (0) to Gargantuan (5). Resolve one occupied space
+// at a time. Involuntary overlap at turn end is separate from voluntary travel.
+export function occupied(catalog:Catalog,space:Space){
+  const legacy=catalog.index.edition==='2014'
+  requireRule(catalog,legacy?'Moving Around Other Creatures':'Moving around Other Creatures')
+  const {size,occupantSize,relation,incapacitated}=space
+  const gap=Math.abs(bounded(size,0,5)-bounded(occupantSize,0,5))
+  if(!['ally','neutral','hostile'].includes(relation)||typeof incapacitated!=='boolean') throw Error('SPACE')
+  const ally=relation==='ally'
+  return {pass:gap>=2||(legacy?relation!=='hostile':ally||incapacitated||occupantSize===0),
+    difficult:legacy||!ally&&occupantSize!==0,proneOnOverlap:!legacy&&size>0&&size<=occupantSize}
+}
+
+type Event=
+  | {kind:'end'}
+  | {kind:'react',trigger:string}
+  | {kind:'move',feet:number,difficult:boolean,space?:Space,stopInside?:boolean}
+  | {kind:'condition'}
+  | {kind:'act',cost:'action'|'bonus',effect:'Dash'|'Dodge'|'Disengage',bonusGranted:boolean}
+type Context={actor:string,speed:number,incapacitated:boolean}
+
+// Speed is the resolved movement mode for this event. Call on condition changes
+// even outside the actor's turn so lost Dodge benefits cannot later reappear.
+export function turn(catalog:Catalog,state:Battle,context:Context,event:Event):Battle{
+  requireRule(catalog,'Your Turn')
+  if(state.source!==catalog.index.source) throw Error('EDITION')
+  const speed=bounded(context.speed,0,2147483647)
+  const {incapacitated}=context
+  if(typeof incapacitated!=='boolean') throw Error('CONTEXT')
+  const actors=state.actors.map(a=>({...a}))
+  const next={...state,actors}
+  const actor=actors.find(a=>a.id===context.actor)
+  if(!actor) throw Error('ACTOR')
+  if(incapacitated||!speed) actor.dodging=false
+  if(event.kind==='condition') return next
+  if(event.kind==='react'){
+    requireRule(catalog,'Reactions')
+    if(!event.trigger||actor.reactionUsed||actor.surprised||incapacitated) throw Error('REACTION')
+    actor.reactionUsed=true
+    return next
+  }
+  if(actor!==actors[state.current]) throw Error('TURN')
+  if(event.kind==='end'){
+    actor.surprised=false
+    const current=(state.current+1)%actors.length
+    actors[current].reactionUsed=false
+    actors[current].dodging=false
+    return {...next,current,round:bounded(state.round+Number(!current),1,2147483647),
+      action:true,bonus:true,spent:0,dashes:[],disengaged:false}
+  }
+  if(actor.surprised) throw Error('SURPRISE')
+  if(event.kind==='move'){
+    if(typeof event.difficult!=='boolean') throw Error('TERRAIN')
+    const occupancy=event.space&&occupied(catalog,event.space)
+    if(occupancy&&(!occupancy.pass||event.stopInside)) throw Error('OCCUPIED')
+    const difficult=event.difficult||occupancy?.difficult
+    if(difficult) requireRule(catalog,'Difficult Terrain')
+    const extra=state.dashes.reduce((n,v)=>n+(catalog.index.edition==='2014'?speed:v),0)
+    const cost=bounded(event.feet,1,2147483647)*(difficult?2:1)
+    if(!speed||state.spent+cost>speed+extra) throw Error('MOVEMENT')
+    next.spent+=cost
+    return next
+  }
+  if(event.kind!=='act'||incapacitated||!['action','bonus'].includes(event.cost)||
+    !state[event.cost]||!['Dash','Dodge','Disengage'].includes(event.effect)) throw Error('ACTION')
+  if(event.cost==='bonus'){
+    requireRule(catalog,'Bonus Actions')
+    if(event.bonusGranted!==true) throw Error('BONUS')
+  }
+  requireRule(catalog,event.effect)
+  next[event.cost]=false
+  if(event.effect==='Dash') next.dashes=[...state.dashes,speed]
+  if(event.effect==='Disengage') next.disengaged=true
+  if(event.effect==='Dodge') actor.dodging=speed>0
+  return next
+}
+
+export function dodge(state:Battle,target:string,seesAttacker:boolean){
+  const actor=state.actors.find(a=>a.id===target)
+  if(!actor||typeof seesAttacker!=='boolean') throw Error('CONTEXT')
+  return {dexteritySaveAdvantage:actor.dodging,attackDisadvantage:actor.dodging&&seesAttacker}
+}
+
+// Evaluate before committing the movement. A declined trigger spends nothing.
+export function opportunity(catalog:Catalog,state:Battle,observer:Context,
+  crossing:{mover:string,leavesReach:boolean,visible:boolean,hostile:boolean,
+    cause:'movement'|'action'|'bonus'|'reaction'|'teleport'|'forced'}){
+  requireRule(catalog,'Opportunity Attacks')
+  const actor=state.actors.find(a=>a.id===observer.actor)
+  if(state.source!==catalog.index.source||!actor||actor.id===crossing.mover||
+     !state.actors.some(a=>a.id===crossing.mover)) throw Error('ACTOR')
+  if(![crossing.leavesReach,crossing.visible,crossing.hostile,observer.incapacitated].every(x=>typeof x==='boolean')||
+    !['movement','action','bonus','reaction','teleport','forced'].includes(crossing.cause)) throw Error('CROSSING')
+  return crossing.leavesReach&&crossing.visible&&(!state.disengaged||state.actors[state.current].id!==crossing.mover)&&
+    (catalog.index.edition==='2024'||crossing.hostile)&&crossing.cause!=='teleport'&&crossing.cause!=='forced'&&
+    !actor.surprised&&!actor.reactionUsed&&!observer.incapacitated
+}

@@ -48,12 +48,27 @@ export function affected(data:Artifact,edition:Edition,event:string) {
 }
 
 // Source spans are review data. Execution can resolve only trusted Declaration bindings.
+export type CreatureStats={
+  hp:{kind:'fixed',size:string,count:number,average:number}|
+    {kind:'summoned',base:number,perLevel:number,minimum:number}|
+    {kind:'object'}|{kind:'avatar'},
+  initiative:number,score:number|null,saves:Record<string,number|null>
+}
 export type SourceRow = {
+  creature?:CreatureStats
   id:string, name:string, location:[number,number], span:[number,number],
   category:string, data:Record<string,unknown>
 }
 export type Armor={kind:'Light'|'Medium'|'Heavy'|'Shield',ac:number,strength:number,stealth:boolean}
+export type ItemRule=
+  | {kind:'floor',ability:'Strength'|'Constitution'|'Intelligence',score:number}
+  | {kind:'belt',scores:number[]}
+  | {kind:'evasion'}
+  | {kind:'resistance',form:'Armor'|'Ring'|'Potion',attune:boolean,options:string[]}
+  | {kind:'protection',bonus:number}
+  | {kind:'potion',doses:{count:number,bonus:number}[]}
 export type SourceIndex = {
+  items:Record<string,ItemRule>,
   armor:Record<string,Armor>,
   healing:Record<string,{sides:4|8,base:number,extra:number,mode:'touch'|'visible'}>,
   edition:Edition, revision:string, source:string, attribution:string, rules:string,
