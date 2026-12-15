@@ -33,3 +33,7 @@ Pin configurable versioned profiles with enforceable finite bounds for every val
 ## ADR-008 — Reference adventure
 
 Use The Glass Tide from the [pinned 5EAW v1.1.0 fixture](../contracts/PAP.md). Codex may propose missing decisions while preserving meaning, alternatives, consequences and provenance. Submit the complete adaptation with generated interpretations for administrator approval. The existing mapping is illustrative. No adaptation is approved or published.
+
+## ADR-009 — Complete Indexed, Edition-Isolated and Event-Driven SRD Rules Architecture
+
+**ACCEPTED.** Before deterministic adventure runtime work, inventory and register all official content in both ADR-002 editions and implement all applicable mechanics, character lifecycle and rules-facing dice behavior. Compile separate immutable versioned artifacts with source traceability, direct indexed lookup, bounded edition-specific loading, event dispatch and incremental dependency invalidation. Require entry-level conformance and complete coverage evidence. No runtime LLM. See the [foundation gate](../../ROADMAP.md#phase-15a--mandatory-srd-foundation) and [implementation checkpoint](../srd/README.md).

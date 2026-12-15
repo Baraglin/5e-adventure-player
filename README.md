@@ -17,3 +17,5 @@ Status — [PAP compatibility audit](docs/contracts/PAP.md) and [approved AMP id
 - [Agent instructions](AGENTS.md)
 - [Quality and documentation](QUALITY.md)
 - [Operations](OPERATIONS.md)
+
+The [mandatory SRD foundation](docs/srd/README.md) is in progress. Its completion gate precedes adventure runtime implementation.

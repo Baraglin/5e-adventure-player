@@ -1,0 +1,164 @@
+import assert from 'node:assert/strict'
+import {compile,normalize,pins,sha,directory,json,build} from '../../tools/srd/build.ts'
+import {lookup,affected,editions} from '../../src/domain/srd/registry.ts'
+import type {Edition,Operation} from '../../src/domain/srd/registry.ts'
+import {execute,updateAbility} from '../../src/domain/srd/rules.ts'
+import type {Test,Input} from '../../src/domain/srd/rules.ts'
+import {readFileSync,writeFileSync} from 'node:fs'
+
+const editionsReport:Record<string,unknown>={}
+for (const edition of Object.keys(editions) as Edition[]) {
+  const other=edition==='2014'?'2024':'2014'
+  const pin=pins[edition]
+  const root=directory(edition)
+  const {records,...stats}=build(edition)
+  const data=compile(edition,records)
+  const suite=new Set<string>()
+  const check=(op:Operation,fn:()=>void)=>{
+    fn()
+    suite.add(edition+'/'+op)
+  }
+  const run=(input:Input,faces?:number[])=>execute(data,edition,input,faces?{edition,id:'turn',faces}:undefined)
+  // Character Advancement, physical pp. 56 / 23. Independent threshold transcription.
+  check('advancement',()=>{
+    const expected=[0,300,900,2700,6500,14000,23000,34000,48000,64000,85000,100000,120000,
+      140000,165000,195000,225000,265000,305000,355000]
+    for (const [j,xp] of expected.entries()) {
+      const row={level:j+1,xp,bonus:2+Math.floor(j/4)}
+      assert.deepEqual(run({op:'advancement',xp}),row)
+      assert.deepEqual(run({op:'advancement',xp:(expected[j+1]??2147483648)-1}),row)
+      assert.equal(data.progression[j+1].length,1)
+    }
+    assert.throws(()=>run({op:'advancement',xp:-1}))
+  })
+  check('ability',()=>{
+    // Ability modifiers, pp. 76 / 6.
+    const expected=[-5,-4,-4,-3,-3,-2,-2,-1,-1,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10]
+    expected.forEach((value,i)=>assert.equal(run({op:'ability',score:i+1}),value))
+    for (const score of [0,31,1.5,NaN]) assert.throws(()=>run({op:'ability',score}))
+    const result=updateAbility(data,edition,[10,10,10,10,10,10],2,18)
+    assert.equal(result.modifier,4)
+    assert.deepEqual(result.invalidated,[...data.operations.ability,...data.operations.d20])
+    assert.deepEqual(affected(data,edition,'no.change'),[])
+  })
+  check('exhaustion',()=>{
+    // 2014 p.358 and 2024 p.181.
+    const at=(level:number)=>run({op:'exhaustion',level,speed:30,maximum:40})
+    assert.deepEqual(at(4),edition==='2014'?{dead:false,speed:15,maximum:20}:{dead:false,speed:10,maximum:40})
+    assert.deepEqual(at(6),{dead:true})
+    assert.throws(()=>at(7))
+  })
+  check('d20',()=>{
+    // 2014 pp.76–77,83,94 and 2024 pp.6–8.
+    const check:Test={id:'turn',op:'d20',purpose:'ability',target:12,modifier:2,
+      advantage:false,disadvantage:false,exhaustion:0}
+    assert.deepEqual(run(check,[10]),{total:12,success:true,face:10,critical:false})
+    assert.deepEqual(run({...check,advantage:true},[1,10]),run(check,[10]))
+    assert.deepEqual(run({...check,advantage:true,disadvantage:true},[9]),run(check,[9]))
+    assert.deepEqual(run({...check,disadvantage:true},[9,15]),run(check,[9]))
+    const attack={...check,purpose:'attack' as const,target:40}
+    assert.deepEqual(run(attack,[20]),{total:22,success:true,face:20,critical:true})
+    assert.deepEqual(run({...attack,target:1},[1]),{total:3,success:false,face:1,critical:false})
+    assert.deepEqual(run({...check,purpose:'save',target:40},[20]),{total:22,success:false,face:20,critical:false})
+    const tired={...check,exhaustion:1}
+    assert.deepEqual(edition==='2014'?run(tired,[10,16]):run(tired,[12]),{face:edition==='2014'?10:12,total:12,success:true,critical:false})
+    for (const faces of [[],[21],[0],[1,2]]) assert.throws(()=>run(check,faces))
+    assert.throws(()=>execute(data,edition,check,{edition:other,id:'turn',faces:[10]}))
+    assert.throws(()=>execute(data,edition,check,{edition,id:'stale',faces:[10]}))
+    assert.deepEqual(run(check),{edition,id:'turn',purpose:'ability',sides:20,quantity:1,select:'single'})
+  })
+  check('defenses',()=>{
+    // Apply to a single already modified damage component. pp.97 / 17.
+    const hit={op:'defenses' as const,damage:9,resistant:true,vulnerable:true,immune:false}
+    assert.equal(run(hit),8)
+    assert.equal(run({...hit,immune:true}),0)
+    assert.equal(run({...hit,resistant:false}),18)
+    assert.equal(run({...hit,vulnerable:false}),4)
+  })
+  check('damageDice',()=>{
+    const damage={op:'damageDice' as const,id:'turn',critical:true,modifier:3,pool:[{count:1,sides:6 as const}]}
+    assert.deepEqual(run(damage),{edition,id:'turn',purpose:'damage',sides:[6,6]})
+    assert.equal(run(damage,[3,5]),11)
+    assert.throws(()=>run(damage,[7,1]))
+    assert.throws(()=>run({...damage,pool:[{count:257,sides:4}]}))
+  })
+  check('vitality',()=>{
+    // Instant death and temporary HP examples pp.98 / 17–18.
+    const state={status:'alive' as const,maximum:12,hp:6,temporary:0,failures:0,successes:0}
+    const hit={kind:'hit' as const,critical:false,amount:18}
+    assert.deepEqual(run({op:'vitality',state,event:hit}),{...state,hp:0,status:'dead'})
+    assert.deepEqual(run({op:'vitality',state:{...state,temporary:5},event:{...hit,amount:7}}),{...state,hp:4})
+    const dying={...state,status:'dying' as const,hp:0}
+    assert.deepEqual(run({op:'vitality',state:dying,event:{...hit,amount:1,critical:true}}),{...dying,failures:2})
+    assert.deepEqual(run({op:'vitality',state:dying,event:{kind:'stabilize'}}),{...dying,status:'stable'})
+    assert.deepEqual(run({op:'vitality',state:dying,event:{kind:'heal',amount:20}}),{...state,hp:12})
+    assert.throws(()=>run({op:'vitality',state:{...state,hp:-1},event:hit}))
+  })
+  check('deathSave',()=>{
+    // Base death saving throw, pp.98 / 17–18.
+    const save={op:'deathSave' as const,id:'turn',successes:0,failures:0,modifier:0}
+    assert.deepEqual(run(save,[1]),{status:'dying',successes:0,failures:2})
+    assert.deepEqual(run({...save,failures:2},[9]),{status:'dead'})
+    assert.deepEqual(run({...save,successes:2},[10]),{status:'stable',successes:0,failures:0})
+    assert.deepEqual(run(save,[20]),{status:'revived',hp:1,successes:0,failures:0})
+  })
+  check('restoreDice',()=>{
+    // Completed long rest, pp.87 / 185.
+    assert.equal(run({op:'restoreDice',level:5,spent:5}),edition==='2014'?2:5)
+    assert.equal(run({op:'restoreDice',level:1,spent:1}),1)
+    assert.throws(()=>run({op:'restoreDice',level:4,spent:5}))
+  })
+  for (const r of records) {
+    assert.equal(lookup(data,edition,r.id),r)
+    assert(data.category[r.category].includes(r.id))
+    assert(data.names[r.name.toLowerCase()].includes(r.id))
+    assert(r.tests.every(t=>suite.has(t)))
+    assert.throws(()=>lookup(data,other,r.id))
+    for (const dep of r.dependencies) assert(data.reverse[dep].includes(r.id))
+  }
+  const inputs=normalize(edition)
+  assert.throws(()=>compile(other,inputs))
+  assert.throws(()=>compile(edition,[inputs[1],...inputs.slice(1)]))
+  assert.throws(()=>compile(edition,[{...inputs[0],dependencies:['missing']},...inputs.slice(1)]))
+  assert.throws(()=>execute(data,other,{op:'ability',score:10}))
+  const audit=json(root+'audit.json')
+  assert.equal(audit.length,pin.pages)
+  const deviations=audit.filter((p:any)=>p.layoutOnly||p.popplerOnly)
+  assert.deepEqual(deviations.map((p:any)=>p.page),edition==='2014'?[35,39,90,232,358,361,362]:[])
+  const candidates=json(root+'inventory.json').records
+  const counts:Record<string,{candidates:number,compiled:number,verified:number}>={}
+  const schema=json('contracts/amp/1.0.0/schema.json')
+  const binding=schema.properties.compatibility.oneOf.find((v:any)=>v.properties.edition.const===edition)
+  assert.equal(binding.properties.hash.const,pin.sha256)
+  assert.equal(binding.properties.srd.const,pin.revision)
+  const byId=new Map(records.map(r=>[r.id,r]))
+  for(const row of candidates) {
+    const record=byId.get(row.id)
+    const group=counts[row.category]??={candidates:0,compiled:0,verified:0}
+    group.candidates++
+    if (record) group.compiled++
+    if (row.verified) group.verified++
+    if (row.category==='spell') assert.deepEqual(Object.keys(row.fields),['Casting Time','Range','Components','Duration'])
+    if (record?.capability==='deterministic') Object.assign(row,{
+      normalized:true,indexed:true,handlers:[record.rule.op],dependencies:record.dependencies,
+      tests:record.tests,mechanics:'primitive-tested',finding:'verify-full-rule-and-exceptions'})
+  }
+  const coverage={edition,source:pin.sha256,records:candidates}
+  writeFileSync(root+'coverage.json',JSON.stringify(coverage))
+  editionsReport[edition]={source:pin.sha256,sourceBytes:readFileSync(root+'source.pdf').length,
+    pages:audit.length,differingPages:deviations.map((x:any)=>x.page),inventory:counts,
+    candidates:candidates.length,compiledPrimitives:records.length,testedPrimitives:suite.size,
+    verifiedCompleteEntries:candidates.filter((r:any)=>r.verified).length,artifact:stats,coverageDigest:sha(JSON.stringify(coverage))}
+  console.log(edition,suite.size,'primitive suites passed')
+}
+const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candidate-index','primitive-build','primitive-tests'],
+  sourceInventory:'page-complete, entry boundaries unverified',registration:'open',mechanics:'open',
+  indexes:'primitive-only',conformance:'primitive-only',editions:editionsReport,
+  findings:['preserve apostrophe mappings and reconcile all semantic boundaries, tables and references',
+    'normalize and index remaining entries with edition-specific rules and adjudication evidence',
+    'complete character, dice, combat, spells, equipment and all other mechanics',
+    'complete AMP integration, interaction tests and full-catalogue performance qualification']}
+const file='tools/srd/progress.json'
+const serialized=JSON.stringify(manifest,null,2)+'\n'
+if (process.argv.includes('--record')) writeFileSync(file,serialized)
+else assert.equal(readFileSync(file,'utf8'),serialized,'coverage drift')

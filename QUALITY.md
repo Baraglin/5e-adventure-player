@@ -9,3 +9,5 @@ Documentation is part of Definition of Done: update README, PRODUCT, architectur
 Track coverage separately for each ADR-002 catalogue by source section, content ID, mechanic, implementation status, positive and negative test evidence and reviewed gaps. Start every entry unverified. Missing inventory or evidence blocks completeness claims. Apply the [slice gates](ROADMAP.md) alongside these obligations.
 
 Run [contract checks](docs/contracts/AMP.md#contract-checks-and-interpretation) for AMP changes. Additional application gates remain pending. Do not report unrun checks as passed.
+
+For ADR-009 run [source reconciliation, compiler, domain regressions and native benchmark](docs/srd/README.md) alongside AMP checks. Separate extraction candidates, reviewed entries, tested primitives and complete mechanical conformance. Require independent source-derived denominators, enumerated exceptions and reviewed non-mechanical justifications. Partial or unknown coverage blocks runtime implementation. Regenerate the checkpoint only after reviewing changes in pinned inputs and expected results.

@@ -1,1 +1,14 @@
-{"name":"5eap-contracts","private":true,"type":"module","scripts":{"test":"node tools/amp.ts test"},"devDependencies":{"ajv":"8.20.0"}}
+{
+  "name": "5eap-contracts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tools/amp.ts test",
+    "srd:build": "python3 tools/srd/extract.py && python3 tools/srd/inventory.py && node tools/srd/build.ts",
+    "srd:test": "node tests/srd/rules.ts",
+    "srd:bench": "node --expose-gc tools/srd/benchmark.ts 2014 && node --expose-gc tools/srd/benchmark.ts 2024"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0"
+  }
+}

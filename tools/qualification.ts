@@ -1,3 +1,4 @@
+import { editions } from "../src/domain/srd/registry.ts"
 // Inputs have already passed strict decoding, the pinned schema and digest checks.
 type Row = Record<string, any>
 type Issue = {layer:string, code:string, record:string, path:string, severity:string}
@@ -5,10 +6,7 @@ type Evidence = {
   digest:string, privateSources:string[], redistribution:string[],
   disclosuresReviewed:boolean, playabilityReviewed:boolean, approvedDigest?:string
 }
-const catalogues = new Map([
-  ['2014', {revision:'slice-1', edition:'5.1'}],
-  ['2024', {revision:'slice-1', edition:'5.2.1'}]
-])
+const catalogues = new Map(Object.entries(editions))
 const refs = new Set('scene location npcs present choices triggers start npc line replies origin label subject ref fact quest encounter creature item epilogue quests asset source'.split(' '))
 const controls = new Set('scene dialogue choice trigger request encounter ending'.split(' '))
 const kind = (id:string) => id.split(':')[0]

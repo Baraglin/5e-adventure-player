@@ -1,0 +1,179 @@
+{
+  "status": "PARTIAL",
+  "completed": [
+    "source-pins",
+    "layout-audit",
+    "candidate-index",
+    "primitive-build",
+    "primitive-tests"
+  ],
+  "sourceInventory": "page-complete, entry boundaries unverified",
+  "registration": "open",
+  "mechanics": "open",
+  "indexes": "primitive-only",
+  "conformance": "primitive-only",
+  "editions": {
+    "2014": {
+      "source": "2504d2a0abb0a4d491a939be4f17910a2dde0312570ab8d208080225ccf0a1f0",
+      "sourceBytes": 3158713,
+      "pages": 403,
+      "differingPages": [
+        35,
+        39,
+        90,
+        232,
+        358,
+        361,
+        362
+      ],
+      "inventory": {
+        "legal": {
+          "candidates": 1,
+          "compiled": 0,
+          "verified": 0
+        },
+        "chapter": {
+          "candidates": 35,
+          "compiled": 0,
+          "verified": 0
+        },
+        "sectionHeading": {
+          "candidates": 637,
+          "compiled": 6,
+          "verified": 0
+        },
+        "tableCaption": {
+          "candidates": 81,
+          "compiled": 2,
+          "verified": 0
+        },
+        "classHeading": {
+          "candidates": 200,
+          "compiled": 0,
+          "verified": 0
+        },
+        "spell": {
+          "candidates": 319,
+          "compiled": 0,
+          "verified": 0
+        },
+        "magicItemHeading": {
+          "candidates": 241,
+          "compiled": 0,
+          "verified": 0
+        },
+        "statblockSection": {
+          "candidates": 357,
+          "compiled": 0,
+          "verified": 0
+        },
+        "statblock": {
+          "candidates": 317,
+          "compiled": 0,
+          "verified": 0
+        },
+        "conditionHeading": {
+          "candidates": 15,
+          "compiled": 1,
+          "verified": 0
+        }
+      },
+      "candidates": 2203,
+      "compiledPrimitives": 9,
+      "testedPrimitives": 9,
+      "verifiedCompleteEntries": 0,
+      "artifact": {
+        "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
+        "bytes": 7899,
+        "normalized": 4370,
+        "indexes": 3039
+      },
+      "coverageDigest": "d7db348df93209fe9cb4a57e90eb71d6c393e37444dcf9520394c4f975ac76a1"
+    },
+    "2024": {
+      "source": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
+      "sourceBytes": 6031375,
+      "pages": 364,
+      "differingPages": [],
+      "inventory": {
+        "legal": {
+          "candidates": 1,
+          "compiled": 0,
+          "verified": 0
+        },
+        "contents": {
+          "candidates": 3,
+          "compiled": 0,
+          "verified": 0
+        },
+        "chapter": {
+          "candidates": 14,
+          "compiled": 0,
+          "verified": 0
+        },
+        "sectionHeading": {
+          "candidates": 791,
+          "compiled": 5,
+          "verified": 0
+        },
+        "tableCaption": {
+          "candidates": 195,
+          "compiled": 2,
+          "verified": 0
+        },
+        "classHeading": {
+          "candidates": 294,
+          "compiled": 0,
+          "verified": 0
+        },
+        "spell": {
+          "candidates": 339,
+          "compiled": 0,
+          "verified": 0
+        },
+        "statblock": {
+          "candidates": 336,
+          "compiled": 0,
+          "verified": 0
+        },
+        "statblockSection": {
+          "candidates": 670,
+          "compiled": 0,
+          "verified": 0
+        },
+        "glossaryHeading": {
+          "candidates": 142,
+          "compiled": 1,
+          "verified": 0
+        },
+        "conditionHeading": {
+          "candidates": 15,
+          "compiled": 1,
+          "verified": 0
+        },
+        "magicItemHeading": {
+          "candidates": 259,
+          "compiled": 0,
+          "verified": 0
+        }
+      },
+      "candidates": 3059,
+      "compiledPrimitives": 9,
+      "testedPrimitives": 9,
+      "verifiedCompleteEntries": 0,
+      "artifact": {
+        "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
+        "bytes": 7922,
+        "normalized": 4396,
+        "indexes": 3067
+      },
+      "coverageDigest": "3399e332fbd62f0a791252b3517201ce68a06c1bf081493fa20be30fc16b2cc5"
+    }
+  },
+  "findings": [
+    "preserve apostrophe mappings and reconcile all semantic boundaries, tables and references",
+    "normalize and index remaining entries with edition-specific rules and adjudication evidence",
+    "complete character, dice, combat, spells, equipment and all other mechanics",
+    "complete AMP integration, interaction tests and full-catalogue performance qualification"
+  ]
+}

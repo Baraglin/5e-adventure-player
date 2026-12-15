@@ -24,3 +24,5 @@ Start with one npm project. Create directories only with working consumers.
 - `contracts/`, `tools/`, `migrations/` and `tests/` hold versioned contracts, offline authoring and validation, database history and fixtures through browser journeys. Keep private adventures outside Git.
 
 Enforce import boundaries and inspect browser artifacts for leaks. Codex runs focused local checks and records exact evidence under [quality policy](QUALITY.md). Reuse unchanged fixtures and test evidence within governance limits.
+
+Build the [SRD foundation](docs/srd/README.md) separately from AMP-only checks. Keep pinned extraction dependencies and PDF caches outside runtime bundles. Only the edition needed by a consumer may be loaded. Never treat a partial development artifact as a deployable catalogue.
