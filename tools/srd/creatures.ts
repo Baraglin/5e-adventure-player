@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import type {CreatureStats,Edition,SourceRow} from '../../src/domain/srd/registry.ts'
+import {damageTypes} from '../../src/domain/srd/registry.ts'
+import type {Strike,Trait,Defense,CreatureStats,Edition,SourceRow} from '../../src/domain/srd/registry.ts'
 
-export function compileStats(row:SourceRow,edition:Edition):CreatureStats{
+export function compileStats(row:SourceRow,edition:Edition,skillIds:Map<string,string>,conditionIds:Map<string,string>):CreatureStats{
   const {name,data}=row
   const attributes=data.attributes as Record<string,string>
   const abilities=data.abilities as Record<string,{modifier:number,score:number,save?:number|string}>
@@ -56,5 +57,216 @@ export function compileStats(row:SourceRow,edition:Edition):CreatureStats{
         minimum,perLevel:Number(formula[2])}
     }
   }
-  return {hp,initiative,score,saves}
+  const skills:CreatureStats['skills']={}
+  for(const entry of attributes.Skills?.split(', ')??[]){
+    const match=/^([A-Za-z ]+) \+(\d+)(?: \(\+(\d+) in dim light or darkness\))?$/.exec(entry)
+    assert(match,'skill '+entry)
+    const id=skillIds.get(match[1])
+    assert(id&&!Object.hasOwn(skills,id))
+    skills[id]={bonus:Number(match[2])}
+    if(match[3]) skills[id].lowLight=Number(match[3])
+  }
+  const senses:CreatureStats['senses']={passive:0,blindsight:0,blindBeyond:false,darkvision:0,
+    magicalDarkness:false,ratOnly:false,truesight:0,tremorsense:0}
+  for(const entry of attributes.Senses.toLowerCase().split(/[,;] /)){
+    const passive=/^passive perception (\d+)$/.exec(entry)
+    if(passive){assert.equal(senses.passive,0);senses.passive=Number(passive[1]);continue}
+    const match=/^(blindsight|darkvision|truesight|tremorsense) (\d+) ft\.(.*)$/.exec(entry)
+    assert(match,'sense '+entry)
+    const key=match[1] as 'blindsight'|'darkvision'|'truesight'|'tremorsense'
+    assert.equal(senses[key],0)
+    senses[key]=Number(match[2])
+    if(!match[3]) continue
+    switch(match[3]){
+      case ' (rat form only)':senses.ratOnly=true;break
+      case ' (unimpeded by magical darkness)':senses.magicalDarkness=true;break
+      case ' or 10 ft. while deafened (blind beyond this radius)':
+        senses.deafenedRange=10
+        senses.blindBeyond=true
+        break
+      case ' (blind beyond this radius)':senses.blindBeyond=true;break
+      default:throw Error('sense exception '+entry)
+    }
+  }
+  assert(senses.passive>0)
+  const {defenses,conditionImmunity}=compileDefenses(attributes,conditionIds)
+  return {traits:{},hp,initiative,score,saves,skills,senses,defenses,conditionImmunity,...mobility(data)}
+}
+
+function compileDefenses(attrs:Record<string,string>,conditionIds:Map<string,string>){
+  const defenses:Defense[]=[]
+  const conditionImmunity:CreatureStats['conditionImmunity']={}
+  for(const [field,text] of Object.entries(attrs)){
+    if(!/Immunities|Vulnerabilities|Resistance/.test(field)) continue
+    const effect=field.includes('Immunities')?'immune':field.includes('Resistance')?'resistant':'vulnerable'
+    for(const segment of text.split('; ')){
+      const phrase=segment.toLowerCase()
+      const physical=['Bludgeoning','Piercing','Slashing'] as const
+      if(phrase.includes('from nonmagical attacks')){
+        const [prefix,suffix]=phrase.split(' from nonmagical attacks')
+        assert(prefix==='piercing and slashing'||prefix==='bludgeoning, piercing, and slashing')
+        const when=!suffix?'nonmagical':suffix===' that aren’t adamantine'?'notAdamantine':
+          [' that aren’t silvered',' not made with silvered weapons'].includes(suffix)?'notSilvered':null
+        assert(when)
+        defenses.push({effect,types:prefix.startsWith('piercing')?['Piercing','Slashing']:[...physical],when})
+      }else if(phrase==='nonmagical bludgeoning, piercing, and slashing (from stoneskin)'){
+        defenses.push({effect,types:[...physical],when:'stoneskin'})
+      }else if(phrase==='damage from spells'){
+        defenses.push({effect,types:['spell'],when:'always'})
+      }else if(phrase==='damage type chosen for the draconic origin trait below'){
+        defenses.push({effect,types:['origin'],when:'always'})
+      }else if(phrase==='piercing from magic weapons wielded by good creatures'){
+        defenses.push({effect,types:['Piercing'],when:'goodMagic'})
+      }else if(phrase==='piercing damage from weapons wielded by creatures under the effect of a bless spell'){
+        defenses.push({effect,types:['Piercing'],when:'blessed'})
+      }else{
+        const types:Defense['types']=[]
+        for(const token of segment.split(', ')){
+          const label=token[0].toUpperCase()+token.slice(1)
+          const damage=damageTypes.find(d=>d===label)
+          if(damage){types.push(damage);continue}
+          const id=conditionIds.get(label.split(' (')[0])
+          assert(id&&effect==='immune'&&(!label.includes('(')||['Charmed (with Mind Blank)',
+            'Charmed (except from its vampire master)'].includes(label)),'unknown defense '+token)
+          conditionImmunity[id]=label.endsWith('(with Mind Blank)')?'mindBlank':
+            label.includes('except from')?'exceptMaster':'always'
+        }
+        // Mind Blank explicitly grants both Psychic and Charmed immunity.
+        if(types.length) defenses.push({effect,types,when:text==='Psychic; Charmed (with Mind Blank)'?'mindBlank':'always'})
+      }
+    }
+  }
+  return {defenses,conditionImmunity}
+}
+
+function mobility(data:SourceRow['data']){
+  const armor=String(data.armor)
+  const ac:CreatureStats['ac']={base:parseInt(armor),spell:armor.includes('spell level')||armor.includes('spell’s level')}
+  const other=armor.match(/\d+/g)!
+  if(!ac.spell&&other.length>1){
+    const when=armor.includes('while prone')?'prone':armor.includes('with mage armor')?'mage armor':
+      armor.includes('with barkskin')?'barkskin':armor.includes('hybrid form')?'changed':null
+    assert(when&&other.length===2)
+    ac.alternative={when,value:Number(other[1])}
+  }
+  const speed=String(data.speed).toLowerCase()
+  const movement:CreatureStats['movement']={walk:parseInt(speed),fly:0,climb:0,swim:0,burrow:0,hover:speed.includes('(hover)')}
+  const form=/^\d+ ft\. (?:\(|, )?(\d+) ft\./.exec(speed.replace(' ft., ',' ft. '))
+  if(form){
+    const climb=/climb (\d+) ft\./.exec(speed)
+    movement.animal={walk:Number(form[1]),climb:climb?Number(climb[1]):0,hybrid:speed.includes('hybrid')}
+  }
+  for(const match of speed.matchAll(/(fly|climb|swim|burrow) (\d+) ft\./g)){
+    const key=match[1] as 'fly'|'climb'|'swim'|'burrow'
+    if(!form||key!=='climb') movement[key]=Number(match[2])
+  }
+  if(speed.includes('wasp only')) movement.flight='wasp'
+  if(speed.includes('requires level 4+')) movement.flight='level4'
+  if(speed.includes('gm’s choice')) movement.flight='choice'
+  assert(Number.isInteger(movement.walk)&&Number.isInteger(ac.base))
+  assert.equal(Boolean(form),speed.includes('form'))
+  return {movement,ac}
+}
+
+export function compileTrait(row:SourceRow,lines:string[],edition:Edition):Trait|undefined{
+  const {name}=row
+  if(!/^(Magic Resistance|Pack Tactics|Amphibious|Water Breathing|Spider Climb|Legendary Resistance|Keen |Hold Breath)/.test(name)) return
+  const body=lines.slice(...row.span).join(' ').replaceAll('- ','').toLowerCase()
+  if(name==='Magic Resistance'){
+    assert(body.endsWith('has advantage on saving throws against spells and other magical effects.'))
+    return {kind:'magic'}
+  }
+  if(name==='Pack Tactics'){
+    assert(/has advantage on (an attack roll|attack rolls) against a creature if at least one of .+ allies is within 5 feet of the creature and the ally /.test(body))
+    assert(body.endsWith(edition==='2014'?'isn’t incapacitated.':'doesn’t have the incapacitated condition.'))
+    return {kind:'pack'}
+  }
+  if(name==='Amphibious'){
+    assert(body.endsWith('can breathe air and water.'))
+    return {kind:'amphibious'}
+  }
+  if(name==='Water Breathing'){
+    assert(/can breathe only underwater\.( it can hold its breath for 1 hour outside water\.)?$/.test(body))
+    return {kind:'water',outsideMinutes:body.includes('1 hour')?60:null}
+  }
+  if(name==='Hold Breath'){
+    const match=/can hold its breath for (\d+) (hour|minutes)\.$/.exec(body)
+    assert(match)
+    return {kind:'breath',minutes:Number(match[1])*(match[2]==='hour'?60:1)}
+  }
+  if(name==='Spider Climb'){
+    assert(/can climb difficult surfaces, including (along|upside down on) ceilings, without needing to make an ability check\.$/.test(body))
+    return {kind:'spider',requiresClimb:body.includes('has a climb speed')}
+  }
+  if(name.startsWith('Keen ')){
+    const match=/has advantage on wisdom \(perception\) checks that rely on (.+)\.$/.exec(body)
+    assert(match)
+    const senses=match[1].split(/, (?:or )?| or /)
+    assert(senses.every(s=>['smell','sight','hearing'].includes(s)))
+    return {kind:'keen',senses}
+  }
+  const limits=/^Legendary Resistance \((\d+)\/Day(?:, or (\d+)\/Day in Lair)?\)$/.exec(name)
+  assert(limits&&body.endsWith('fails a saving throw, it can choose to succeed instead.'))
+  return {kind:'legendary',daily:Number(limits[1]),lair:Number(limits[2]??limits[1])}
+}
+
+// Only complete, single-target melee entries with unconditional hit components.
+// Keep any additional rider, choice or continuation out of this operation.
+export function compileStrike(row:SourceRow,lines:string[],edition:Edition):Strike|undefined{
+  if(row.data.section!=='Actions') return
+  const body=lines.slice(...row.span).join(' ').replace(/- (?=[a-z])/g,'')
+  const header=edition==='2014'?
+    /^[^.]+\. Melee Weapon Attack: ([+−-]\d+) to hit, reach (\d+) ft\., one (target|creature)\. Hit: (.+)\.$/:
+    /^[^.]+\. Melee Attack Roll: ([+−-]\d+), reach (\d+) ft\. Hit: (.+)\.$/
+  const match=header.exec(body)
+  if(!match) return
+  const components:Strike['components']=[]
+  for(const part of match.at(-1)!.split(' plus ')){
+    const m=/^(\d+) (?:\((\d+)d(\d+)(?: ([+−-]) (\d+))?\) )?([A-Za-z]+) damage$/.exec(part)
+    if(!m) return
+    const damage=damageTypes.find(d=>d.toLowerCase()===m[6].toLowerCase())
+    assert(damage)
+    const amount=Number(m[1])
+    if(!m[2]) components.push({damage,amount,dice:null})
+    else{
+      const count=Number(m[2]),sides=Number(m[3])
+      const modifier=Number(m[5]??0)*(!m[4]||m[4]==='+'?1:-1)
+      assert([4,6,8,10,12,20].includes(sides)&&count>0&&count<=256)
+      assert.equal(Math.floor(count*(sides+1)/2)+modifier,amount,row.name)
+      components.push({damage,amount,dice:{count,sides:sides as 4|6|8|10|12|20,modifier}})
+    }
+  }
+  assert(components.length<=2)
+  return {modifier:Number(match[1].replace('−','-')),reach:Number(match[2]),
+    creatureOnly:edition==='2014'&&match[3]==='creature',components}
+}
+
+export function compileMulti(row:SourceRow,lines:string[],parts:SourceRow[]){
+  const text=lines.slice(...row.span).join(' ').toLowerCase().replace(/- (?=[a-z])/g,'')
+  const clause=/^multiattack\. [^.]+? makes ([^.]+)\.$/.exec(text)?.[1]
+  if(!clause) return
+  const numbers=new Map([['one',1],['two',2],['three',3],['four',4],['five',5],['six',6]])
+  const hit=/^(two|three|four|five|six) (.+) attacks$/.exec(clause)
+  const sequence:string[]=[]
+  if(hit){
+    for(let i=0;i<numbers.get(hit[1])!;i++) sequence.push(hit[2])
+  }else{
+    const list=/^(two|three|four) attacks: (.+)$/.exec(clause)
+    const entries=(list?.[2]??clause).split(/, and |, | and /)
+    if(entries.length<2||entries.length>4) return
+    for(const part of entries){
+      const named=(list?/^(one|two|three) with (?:its|his|her) (.+)$/:/^(one|two|three) (.+) attacks?$/).exec(part)
+      if(!named) return
+      for(let i=0;i<numbers.get(named[1])!;i++) sequence.push(named[2])
+    }
+    if(list&&sequence.length!==numbers.get(list[1])) return
+  }
+  const ids:string[]=[]
+  for(const title of sequence){
+    const hits=parts.filter(p=>p.name.toLowerCase()===title)
+    if(hits.length!==1||!hits[0].strike) return
+    ids.push(hits[0].id)
+  }
+  assert(ids.length>=2&&ids.length<=6)
+  return ids
 }

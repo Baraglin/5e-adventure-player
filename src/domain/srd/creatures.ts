@@ -1,4 +1,5 @@
-import {bounded,resolveSource} from './registry.ts'
+import type {Damage,Defense,Trait} from './registry.ts'
+import {bounded,resolveSource,damageTypes} from './registry.ts'
 import type {character} from './character.ts'
 import {monsterHP} from './challenge.ts'
 import type {Test,Evidence} from './rules.ts'
@@ -45,8 +46,160 @@ export function creatureInitiative(catalog:Catalog,id:string,mode:'modifier'|'sc
 }
 
 export function creatureSave(catalog:Catalog,id:string,ability:'Str'|'Dex'|'Con'|'Int'|'Wis'|'Cha',
-  test:Omit<Test,'op'|'purpose'|'modifier'>,evidence?:Evidence){
+  test:Omit<Test,'op'|'purpose'|'modifier'>&{magical:boolean},evidence?:Evidence){
   const modifier=stats(catalog,id).saves[ability]
   if(typeof modifier!=='number') throw Error('SAVE_REVIEW')
-  return execute(catalog.rules,catalog.index.edition,{...test,op:'d20',purpose:'save',modifier},evidence)
+  const advantage=required(test.advantage)||required(test.magical)&&Boolean(trait(catalog,id,'magic'))
+  return execute(catalog.rules,catalog.index.edition,{...test,op:'d20',purpose:'save',modifier,advantage},evidence)
+}
+
+// Source-defined sense ranges only. Actual perception still requires geometry,
+// sensory obstructions, target traits and any applicable special features.
+export function senses(catalog:Catalog,id:string,context:{deafened:boolean,ratForm:boolean}){
+  if(typeof context.deafened!=='boolean'||typeof context.ratForm!=='boolean') throw Error('SENSE_CONTEXT')
+  const s=stats(catalog,id).senses
+  return {passive:s.passive,blindsight:context.deafened?s.deafenedRange??s.blindsight:s.blindsight,
+    blindBeyond:s.blindBeyond,darkvision:s.ratOnly&&!context.ratForm?0:s.darkvision,
+    magicalDarkness:s.magicalDarkness,truesight:s.truesight,tremorsense:s.tremorsense}
+}
+
+export function creatureSkill(catalog:Catalog,id:string,skill:string,light:'bright'|'dim'|'dark',
+  test:Omit<Test,'op'|'purpose'|'modifier'>&{reliesOn:readonly ('sight'|'hearing'|'smell')[]},evidence?:Evidence){
+  const {index,load,rules}=catalog
+  const record=stats(catalog,id)
+  const check=resolveSource(index,rules.edition,skill,load)
+  if(check.category!=='skill'||!['bright','dim','dark'].includes(light)) throw Error('SKILL')
+  const abilities=resolveSource(index,rules.edition,id,load).data.abilities as Record<string,{modifier:number}>
+  const base=abilities[String(check.data.ability).slice(0,3)].modifier
+  const trained=record.skills[skill]
+  const modifier=(light==='bright'?undefined:trained?.lowLight)??trained?.bonus??base
+  const keen=trait(catalog,id,'keen')
+  bounded(test.reliesOn.length,0,3)
+  const advantage=required(test.advantage)||Boolean(check.name==='Perception'&&keen?.kind==='keen'&&
+    test.reliesOn.some(s=>keen.senses.includes(s)))
+  return execute(rules,index.edition,{...test,op:'d20',purpose:'ability',modifier,advantage},evidence)
+}
+
+type Source={
+  magic:boolean,attack:boolean,weapon:boolean,silvered:boolean,adamantine:boolean,
+  good:boolean,blessed:boolean,spell:boolean,stoneskin?:boolean,mindBlank?:boolean,
+  origin?:'Acid'|'Cold'|'Fire'|'Lightning'|'Poison'
+}
+
+function required(value:boolean|undefined){
+  if(typeof value!=='boolean') throw Error('DEFENSE_CONTEXT')
+  return value
+}
+function applies(rule:Defense,damage:Damage,context:Source){
+  if(rule.types.includes('origin')){
+    if(!context.origin||!['Acid','Cold','Fire','Lightning','Poison'].includes(context.origin))
+      throw Error('ORIGIN')
+    return damage===context.origin
+  }
+  if(rule.types.includes('spell')) return required(context.spell)
+  if(!rule.types.includes(damage)) return false
+  switch(rule.when){
+    case 'always':return true
+    case 'mindBlank':return required(context.mindBlank)
+    case 'stoneskin':return !required(context.magic)&&required(context.stoneskin)
+    case 'blessed':return required(context.weapon)&&required(context.blessed)
+    case 'goodMagic':return required(context.magic)&&required(context.weapon)&&required(context.good)
+    case 'nonmagical':return required(context.attack)&&!required(context.magic)
+    case 'notSilvered':return required(context.attack)&&!required(context.magic)&&!required(context.silvered)
+    case 'notAdamantine':return required(context.attack)&&!required(context.magic)&&!required(context.adamantine)
+    default:throw Error('DEFENSE')
+  }
+}
+
+// A single damage component after flat adjustments. Other active sources must
+// be combined before halving, never by applying the defense stage twice.
+export function creatureDamage(catalog:Catalog,id:string,type:Damage,amount:number,context:Source,
+  effects:{immune:boolean,resistant:boolean,vulnerable:boolean}){
+  if(!damageTypes.includes(type)) throw Error('DAMAGE_TYPE')
+  const flags={...effects}
+  for(const entry of stats(catalog,id).defenses){
+    if(applies(entry,type,context)) flags[entry.effect]=true
+  }
+  return execute(catalog.rules,catalog.index.edition,{...flags,op:'defenses',damage:amount}) as number
+}
+
+export function conditionImmune(catalog:Catalog,id:string,condition:string,
+  context:{mindBlank?:boolean,fromMaster?:boolean}){
+  const row=resolveSource(catalog.index,catalog.rules.edition,condition,catalog.load)
+  if(row.category!=='condition') throw Error('CONDITION')
+  switch(stats(catalog,id).conditionImmunity[condition]){
+    case undefined:return false
+    case 'always':return true
+    case 'mindBlank':return required(context.mindBlank)
+    case 'exceptMaster':return !required(context.fromMaster)
+    default:throw Error('IMMUNITY')
+  }
+}
+
+type Form={body?:'normal'|'animal'|'hybrid',prone?:boolean,mageArmor?:boolean,barkskin?:boolean,
+  rank?:number,wasp?:boolean,choice?:'fly'|'climb'}
+export function creatureProfile(catalog:Catalog,id:string,context:Form){
+  const {movement:m,ac,hp}=stats(catalog,id)
+  const rank=hp.kind==='summoned'?bounded(context.rank!,hp.minimum,9):0
+  let armor=ac.base+(ac.spell?rank:0)
+  if(m.animal&&!['normal','animal','hybrid'].includes(context.body!)) throw Error('FORM')
+  if(ac.alternative){
+    const {when,value}=ac.alternative
+    const active=when==='changed'?context.body!=='normal':
+      required(when==='mage armor'?context.mageArmor:context[when])
+    if(active) armor=value
+  }
+  const animal=m.animal&&(context.body==='animal'||m.animal.hybrid&&context.body==='hybrid')?m.animal:null
+  const speed={walk:animal?.walk??m.walk,climb:animal?.climb??m.climb,swim:m.swim,burrow:m.burrow,fly:m.fly,hover:m.hover}
+  if(m.flight==='choice'){
+    if(context.choice==='climb'){speed.climb=m.fly;speed.fly=0}
+    else if(context.choice!=='fly') throw Error('CHOICE')
+  }
+  if(m.flight==='wasp'&&!required(context.wasp)||m.flight==='level4'&&rank<4) speed.fly=0
+  return {armor,speed}
+}
+
+function trait(catalog:Catalog,id:string,kind:Trait['kind']){
+  const key=stats(catalog,id).traits[kind]
+  if(!key) return
+  const row=resolveSource(catalog.index,catalog.rules.edition,key,catalog.load)
+  if(row.data.parent!==id||row.trait?.kind!==kind) throw Error('TRAIT_BINDING')
+  return row.trait
+}
+
+export function packAdvantage(catalog:Catalog,id:string,allies:readonly {distanceToTarget:number,incapacitated:boolean}[]){
+  bounded(allies.length,0,255)
+  return Boolean(trait(catalog,id,'pack'))&&allies.some(a=>bounded(a.distanceToTarget,0,2147483647)<=5&&!required(a.incapacitated))
+}
+
+// Pass the day and uses from the same authoritative encounter clock. A move
+// between lair and non-lair never resets the spent count.
+export function legendarySave(catalog:Catalog,id:string,save:{success:boolean},inLair:boolean,
+  pool:{day:number,spent:number},day:number,elect:boolean){
+  const entry=trait(catalog,id,'legendary')
+  if(entry?.kind!=='legendary') throw Error('NO_LEGENDARY')
+  const maximum=required(inLair)?entry.lair:entry.daily
+  bounded(day,bounded(pool.day,0,2147483647),2147483647)
+  const spent=day===pool.day?bounded(pool.spent,0,entry.lair):0
+  const available=!required(save.success)&&spent<maximum
+  if(required(elect)&&!available) throw Error('LEGENDARY_UNAVAILABLE')
+  return {success:save.success||elect,pool:{day,spent:spent+Number(elect)}}
+}
+
+export function spiderClimb(catalog:Catalog,id:string,hasClimbSpeed:boolean){
+  const entry=trait(catalog,id,'spider')
+  return entry?.kind==='spider'&&(!entry.requiresClimb||required(hasClimbSpeed))
+}
+
+// Return only explicit trait overrides. A creature without a matching trait
+// still needs its ordinary respiration rules and other active effects.
+export function breathing(catalog:Catalog,id:string,medium:'air'|'water'){
+  if(!['air','water'].includes(medium)) throw Error('MEDIUM')
+  const amphibious=trait(catalog,id,'amphibious')
+  const water=trait(catalog,id,'water')
+  const hold=trait(catalog,id,'breath')
+  const canBreathe=amphibious?true:water?medium==='water':null
+  const holdMinutes=hold?.kind==='breath'?hold.minutes:
+    water?.kind==='water'&&medium==='air'?water.outsideMinutes:null
+  return {canBreathe,holdMinutes}
 }

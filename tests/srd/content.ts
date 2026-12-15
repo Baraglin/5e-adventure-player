@@ -1,3 +1,5 @@
+import {verifyStrikes} from './strikes.ts'
+import {verifyTraits} from './traits.ts'
 import {verifyCreatures} from './creatures.ts'
 import {verifyConditions} from './conditions.ts'
 import {verifyCombat} from './combat.ts'
@@ -80,6 +82,10 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   verifyCombat(catalog)
   verifyConditions(catalog)
   const creatureChecks=verifyCreatures(catalog)
+  const traitChecks=verifyTraits(catalog,corpus)
+  const strikeChecks=verifyStrikes(catalog,corpus)
+  const traitHandlers={magic:'creatureSave',pack:'packAdvantage',keen:'creatureSkill',spider:'spiderClimb',
+    amphibious:'breathing',breath:'breathing',water:'breathing',legendary:'legendarySave'}
   const combat=new Map(Object.entries(index.progression).filter(([key])=>key.startsWith('combat:'))
     .map(([key,ids])=>[ids[0],key.slice(7)]))
   assert.equal(combat.size,11)
@@ -94,7 +100,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const verifiedByCategory:Record<string,number>={}
   const coverage=records.map(r=>{
     const row=resolveSource(index,edition,r.id,load)
-    const {creature,...sourceRow}=row
+    const {creature,trait,strike,multi,...sourceRow}=row
     assert.deepEqual(sourceRow,r)
     assert.equal(Boolean(creature),r.category==='statblock')
     indexed++
@@ -136,7 +142,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     const name=r.name.split(' ')[0]
     const action=combat.get(r.id)
     const item=index.items[r.id]
-    const op=r.category==='resistanceOption'?'resistanceOption':
+    const op=multi?'beginSeries':strike?'strike':trait?traitHandlers[trait.kind]:r.category==='resistanceOption'?'resistanceOption':
       r.id===index.progression['casting:concentration'][0]?'concentrate':
       r.category==='condition'&&name!=='Exhaustion'?'conditions':
       action?(['Initiative','Surprise'].includes(action)?'initiative':action==='Opportunity Attacks'?'opportunity':'turn'):
@@ -148,13 +154,14 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
         r.id===index.progression['halfling:luck'][0]?'halflingReroll':table==='Ability Score Point Costs'?'pointBuy':
         ['Level 1 Hit Points by Class','Fixed Hit Points by Class'].includes(table)?'fixedHP':tested[r.category])
     if(op) exercised[r.category]=(exercised[r.category]??0)+1
-    const complete=op==='resistanceOption'||op==='conditions'&&['Blinded','Deafened','Poisoned','Restrained'].includes(name)||
+    const complete=Boolean(trait)||op==='resistanceOption'||op==='conditions'&&['Blinded','Deafened','Poisoned','Restrained'].includes(name)||
       ['Dodge','Disengage','Difficult Terrain'].includes(action??'')||Boolean(item)||tables.has(table)||
       r.category==='multiclassSlots'||op==='pointBuy'||op==='fixedHP'||op==='halflingReroll'
     if(complete) verifiedByCategory[r.category]=(verifiedByCategory[r.category]??0)+1
     const handlers=op?[op]:binding?.capability==='deterministic'?[binding.rule.op]:[]
+    if(multi) handlers.push('nextStrike')
     if(creature){
-      handlers.push('creatureInitiative','creatureSave')
+      handlers.push('creatureInitiative','creatureSave','creatureSkill','senses','creatureDamage','conditionImmune','creatureProfile')
       if(r.data.rating&&!(r.data.rating as {review:boolean}).review) handlers.push('challenge')
     }
     if(item?.kind==='evasion') handlers.push('dawn')
@@ -162,7 +169,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     if(action==='Dodge') handlers.push('dodge')
     if(action?.startsWith('Moving')) handlers.push('occupied')
     if(op==='conditions') handlers.push('attack','checkEffects')
-    const suite=creature?'creatures':item||op==='resistanceOption'?'items':action?'combat':
+    const suite=strike||multi?'strikes':trait?'traits':creature?'creatures':item||op==='resistanceOption'?'items':action?'combat':
       op==='conditions'||op==='concentrate'?'conditions':tables.has(table)?'challenge':'character'
     return {id:r.id,category:r.category,location:r.location,inventoried:true,normalized:true,
       indexed:true,mechanicalStatus:complete?'verified':op?'partial':binding?'primitive-tested':'unclassified',
@@ -224,7 +231,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   } else assert.equal(corpus.findings.length,0)
   const content=JSON.stringify({edition,source:index.source,records:coverage})
   writeFileSync(root+'source-coverage.json',content)
-  return {creatureChecks,exercised,verifiedByCategory,verifiedRows:coverage.filter(r=>r.verified).length,registered:coverage.length,indexed,byCategory:counts,creatureSections:parts,
+  return {strikeChecks,traitChecks,creatureChecks,exercised,verifiedByCategory,verifiedRows:coverage.filter(r=>r.verified).length,registered:coverage.length,indexed,byCategory:counts,creatureSections:parts,
     progressionLinks:{baseLinks,subclassLinks},publisherStatIndex:independentlyNamed.size,
     reconciledSignatures:baseline,orderedPages:index.pages.length,bodyLines:corpus.lines.length,
     directCitations:corpus.citations.length,ambiguousCitations:corpus.citations.filter(c=>c.matches.length!==1),

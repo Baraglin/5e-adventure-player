@@ -84,6 +84,7 @@ export function occupied(catalog:Catalog,space:Space){
 
 type Event=
   | {kind:'end'}
+  | {kind:'attack'}
   | {kind:'react',trigger:string}
   | {kind:'move',feet:number,difficult:boolean,space?:Space,stopInside?:boolean}
   | {kind:'condition'}
@@ -130,6 +131,11 @@ export function turn(catalog:Catalog,state:Battle,context:Context,event:Event):B
     const cost=bounded(event.feet,1,2147483647)*(difficult?2:1)
     if(!speed||state.spent+cost>speed+extra) throw Error('MOVEMENT')
     next.spent+=cost
+    return next
+  }
+  if(event.kind==='attack'){
+    if(incapacitated||!state.action) throw Error('ACTION')
+    next.action=false
     return next
   }
   if(event.kind!=='act'||incapacitated||!['action','bonus'].includes(event.cost)||

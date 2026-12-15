@@ -1,0 +1,102 @@
+import {turn} from './combat.ts'
+import {bounded,resolveSource} from './registry.ts'
+import type {Damage} from './registry.ts'
+import {attack} from './conditions.ts'
+import {packAdvantage,creatureDamage} from './creatures.ts'
+import {execute} from './rules.ts'
+import type {Evidence} from './rules.ts'
+import {changeHealth,validateHealth} from './vitality.ts'
+import type {Health} from './vitality.ts'
+
+type Catalog=Parameters<typeof attack>[0]
+type Flags=Parameters<typeof creatureDamage>[5]
+type Target={
+  kind:'creature'|'object',id:string,armor:number,status:Parameters<typeof attack>[2],
+  health:Health,statblock?:string,defenses:Partial<Record<Damage,Flags>>
+}
+type Intent={
+  id:string,attacker:string,action:string,actor:Parameters<typeof attack>[1],
+  allies:Parameters<typeof packAdvantage>[2],context:Parameters<typeof attack>[3],
+  advantage:boolean,disadvantage:boolean,exhaustion:number,source:Parameters<typeof creatureDamage>[4],
+  target:Target
+}
+type Proof={attack:Evidence,damage?:Evidence[]}
+
+// Authorize the actor, action cost and target before submitting this immutable
+// intent. Resolve interruptions before applying the proposed health transition.
+export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
+  const {index,rules,load}=catalog
+  const {id,attacker,action,actor,allies,context,target}=intent
+  const row=resolveSource(index,rules.edition,action,load)
+  const spec=row.strike
+  if(!id||id.length>96||!target.id||!spec||row.data.parent!==attacker||index.source!==rules.source)
+    throw Error('STRIKE_BINDING')
+  if(!['object','creature'].includes(target.kind)||target.kind==='object'&&(spec.creatureOnly||target.statblock)||
+    context.distance>spec.reach||!intent.source.attack) throw Error('TARGET')
+  validateHealth(target.health)
+  if(target.health.status==='dead'||proof&&!proof.attack) throw Error('STRIKE_CONTEXT')
+  const roll=attack(catalog,actor,target.status,context,{id:id+'/attack',target:target.armor,modifier:spec.modifier,
+    advantage:intent.advantage||packAdvantage(catalog,attacker,allies),
+    disadvantage:intent.disadvantage,exhaustion:intent.exhaustion},proof?.attack)
+  if(typeof roll!=='object') throw Error('STRIKE_ROLL')
+  if(!('success' in roll)) return {kind:'attack',roll} as const
+  if(typeof roll.critical!=='boolean') throw Error('STRIKE_ROLL')
+  if(!roll.success){
+    if(proof?.damage?.length) throw Error('UNREQUESTED')
+    return {kind:'miss',roll} as const
+  }
+  const dice=spec.components.filter(c=>c.dice)
+  if(proof?.damage&&proof.damage.length!==dice.length) throw Error('DAMAGE_EVIDENCE')
+  const amounts:number[]=[]
+  const pending:unknown[]=[]
+  for(const [i,component] of dice.entries()){
+    const {count,sides,modifier}=component.dice!
+    const evidence=proof?.damage?.[i]
+    if(proof?.damage&&!evidence) throw Error('DAMAGE_EVIDENCE')
+    const result=execute(rules,index.edition,{op:'damageDice',id:id+'/damage/'+i,
+      critical:roll.critical,modifier,pool:[{count,sides}]},evidence)
+    if(typeof result==='number') amounts.push(result)
+    else pending.push(result)
+  }
+  if(pending.length) return {kind:'damage',roll,pending} as const
+  let amount=0
+  const components=spec.components.map(({damage,dice,amount:fixed})=>{
+    const raw=dice?amounts.shift()!:fixed
+    const flags=target.defenses[damage]
+    if(!flags) throw Error('DEFENSE_CONTEXT')
+    const effects={...flags,resistant:flags.resistant||target.status.resistant}
+    const value=target.statblock?creatureDamage(catalog,target.statblock,damage,raw,intent.source,effects):
+      execute(rules,index.edition,{...effects,op:'defenses',damage:raw}) as number
+    amount=bounded(amount+value,0,2147483647)
+    return {damage,raw,value}
+  })
+  // Object destruction and creature death policy belong to the target domain.
+  const health=target.kind==='creature'?changeHealth(target.health,{kind:'hit',amount,critical:roll.critical}):undefined
+  return {kind:'hit',roll,components,amount,health} as const
+}
+
+type Battle=Parameters<typeof turn>[1]
+type Series={owner:string,round:number,attacker:string,remaining:string[],id:string,step:number}
+
+// One attack action, one or more individually targeted rolls. Persist this
+// series with the battle. Interruptions resume against current target state.
+export function beginSeries(catalog:Catalog,battle:Battle,context:Parameters<typeof turn>[2],
+  attacker:string,action:string,id:string){
+  const row=resolveSource(catalog.index,catalog.rules.edition,action,catalog.load)
+  if(row.data.parent!==attacker||!id||id.length>90||(!row.multi&&!row.strike)) throw Error('ACTION_BINDING')
+  const series:Series={id,attacker,owner:context.actor,round:battle.round,remaining:row.multi?.slice()??[action],step:0}
+  return {state:turn(catalog,battle,context,{kind:'attack'}),series}
+}
+
+export function nextStrike(catalog:Catalog,battle:Battle,series:Series,
+  intent:Omit<Intent,'attacker'|'id'>,proof?:Proof){
+  if(battle.source!==catalog.index.source||battle.round!==series.round||battle.action||
+    battle.actors[battle.current].id!==series.owner||!series.remaining.length) throw Error('SERIES')
+  const position=series.remaining.indexOf(intent.action)
+  if(position<0) throw Error('ACTION_BINDING')
+  const result=strike(catalog,{...intent,attacker:series.attacker,id:series.id+'/'+series.step},proof)
+  if(result.kind==='attack'||result.kind==='damage') return {result,series}
+  const remaining=series.remaining.slice()
+  remaining.splice(position,1)
+  return {result,series:{...series,remaining,step:series.step+1}}
+}

@@ -48,14 +48,45 @@ export function affected(data:Artifact,edition:Edition,event:string) {
 }
 
 // Source spans are review data. Execution can resolve only trusted Declaration bindings.
+export const damageTypes=['Acid','Bludgeoning','Cold','Fire','Force','Lightning','Necrotic','Piercing',
+  'Poison','Psychic','Radiant','Slashing','Thunder'] as const
+export type Damage=typeof damageTypes[number]
+export type Defense={
+  effect:'immune'|'resistant'|'vulnerable'
+  types:(Damage|'spell'|'origin')[]
+  when:'always'|'nonmagical'|'notSilvered'|'notAdamantine'|'stoneskin'|'blessed'|'goodMagic'|'mindBlank'
+}
+export type Trait=
+  | {kind:'magic'|'pack'|'amphibious'}
+  | {kind:'spider',requiresClimb:boolean}
+  | {kind:'water',outsideMinutes:number|null}
+  | {kind:'breath',minutes:number}
+  | {kind:'legendary',daily:number,lair:number}
+  | {kind:'keen',senses:string[]}
 export type CreatureStats={
+  traits:Partial<Record<Trait['kind'],string>>
+  ac:{base:number,spell:boolean,alternative?:{when:'prone'|'mage armor'|'barkskin'|'changed',value:number}}
+  movement:{walk:number,fly:number,climb:number,swim:number,burrow:number,hover:boolean,
+    flight?:'wasp'|'level4'|'choice',animal?:{walk:number,climb:number,hybrid:boolean}}
+  defenses:Defense[]
+  conditionImmunity:Record<string,'always'|'mindBlank'|'exceptMaster'>
+  skills:Record<string,{bonus:number,lowLight?:number}>
+  senses:{passive:number,blindsight:number,deafenedRange?:number,blindBeyond:boolean,
+    darkvision:number,magicalDarkness:boolean,ratOnly:boolean,truesight:number,tremorsense:number}
   hp:{kind:'fixed',size:string,count:number,average:number}|
     {kind:'summoned',base:number,perLevel:number,minimum:number}|
     {kind:'object'}|{kind:'avatar'},
   initiative:number,score:number|null,saves:Record<string,number|null>
 }
+export type Strike={
+  modifier:number,reach:number,creatureOnly:boolean,
+  components:{damage:Damage,amount:number,dice:null|{count:number,sides:4|6|8|10|12|20,modifier:number}}[]
+}
 export type SourceRow = {
+  strike?:Strike
+  multi?:string[]
   creature?:CreatureStats
+  trait?:Trait
   id:string, name:string, location:[number,number], span:[number,number],
   category:string, data:Record<string,unknown>
 }

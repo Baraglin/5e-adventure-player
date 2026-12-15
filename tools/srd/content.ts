@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto'
 import {existsSync, readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {compileStats} from './creatures.ts'
+import {compileStats,compileTrait,compileStrike,compileMulti} from './creatures.ts'
 import {abilities} from '../../src/domain/srd/character.ts'
 import {editions} from '../../src/domain/srd/registry.ts'
 import type {SourceIndex,SourceRow,Edition,Index} from '../../src/domain/srd/registry.ts'
@@ -60,6 +60,9 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     {'14:99':'Moving around Other Creatures','15:91':'Opportunity Attacks','13:67':'Surprise','13:59':'Initiative','13:83':'Your Turn','10:61':'Bonus Actions',
       '10:78':'Reactions','14:47':'Difficult Terrain','180:86':'Dash','181:69':'Disengage','181:73':'Dodge'}
   const sorted=corpus.records.slice().sort((a,b)=>a.span[0]-b.span[0])
+  const conditionIds=new Map(sorted.filter(r=>r.category==='condition').map(r=>[r.name.split(' ')[0],r.id]))
+  const skillIds=new Map(sorted.filter(r=>r.category==='skill').map(r=>[r.name,r.id]))
+  assert.equal(skillIds.size,18)
   for(const row of sorted) {
     const {id,span:[start,end],location:[page,line],category,name}=row
     assert(!rows.has(id),'duplicate source identifier')
@@ -74,9 +77,39 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     put(index.names,name.normalize('NFC').toLowerCase(),id)
     const group=Math.floor((page-1)/8)
     if(!groups.has(group)) groups.set(group,{})
-    groups.get(group)![id]=category==='statblock'?{...row,creature:compileStats(row,edition)}:row
+    groups.get(group)![id]=category==='statblock'?{...row,creature:compileStats(row,edition,skillIds,conditionIds)}:row
     coverage[start]++
     coverage[end]--
+  }
+  for(const row of sorted){
+    if(row.category!=='creaturePart') continue
+    const strike=compileStrike(row,lines,edition)
+    if(strike){
+      groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,strike}
+      continue
+    }
+    const trait=compileTrait(row,lines,edition)
+    if(!trait) continue
+    const owner=rows.get(String(row.data.parent))
+    assert(owner?.category==='statblock')
+    const creature=groups.get(Math.floor((owner.location[0]-1)/8))![owner.id].creature!
+    assert(!creature.traits[trait.kind])
+    creature.traits[trait.kind]=row.id
+    groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,trait}
+  }
+  const compiled=(row:SourceRow)=>groups.get(Math.floor((row.location[0]-1)/8))![row.id]
+  for(const row of sorted){
+    if(row.category!=='creaturePart'||row.name!=='Multiattack') continue
+    const owner=rows.get(String(row.data.parent))
+    assert(owner?.category==='statblock')
+    const parts=(owner.data.parts as string[]).map(k=>compiled(rows.get(k)!))
+    const multi=compileMulti(row,lines,parts)
+    if(!multi) continue
+    groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,multi}
+    for(const key of new Set(multi)){
+      put(index.dependencies,row.id,key)
+      put(index.reverse,key,row.id)
+    }
   }
   let depth=0
   for(let j=0;j<lines.length;j++){
@@ -365,6 +398,10 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     }
   }
   for(const part of groups.values()) for(const row of Object.values(part)){
+    for(const key of [...Object.keys(row.creature?.skills??{}),...Object.keys(row.creature?.conditionImmunity??{})]){
+      put(index.dependencies,row.id,key)
+      put(index.reverse,key,row.id)
+    }
     if(row.creature?.hp.kind!=='fixed') continue
     const targets=index.progression['die:'+row.creature.hp.size]
     assert.equal(targets?.length,1)
