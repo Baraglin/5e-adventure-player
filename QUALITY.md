@@ -6,4 +6,6 @@ Required evidence: exact commit, commands, results/counts, failures/skips, envir
 
 Documentation is part of Definition of Done: update README, PRODUCT, architecture decisions, contracts/schemas, setup, operations, security, migrations and changelog as affected, in the same change. Current docs describe current behavior; planned features explicitly labeled. Git owns detailed history. Document public APIs, data ownership, invariants, failure modes and rollback. No credentials or generated evidence in tracked files.
 
+Track coverage separately for each ADR-002 catalogue by source section, content ID, mechanic, implementation status, positive and negative test evidence and reviewed gaps. Start every entry unverified. Missing inventory or evidence blocks completeness claims. Apply the [slice gates](ROADMAP.md) alongside these obligations.
+
 Bootstrap status: executable checks and tooling do not exist yet; Codex must implement and document them before application release. Do not report unrun checks as passed.

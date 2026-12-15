@@ -2,7 +2,7 @@
 
 Follow the mandatory [token efficiency policy](CONSTITUTION.md#token-efficiency) for every task.
 
-Before any work read CONSTITUTION.md, PRODUCT.md, QUALITY.md and OPERATIONS.md. Owner authorization governs scope, commits and deployments. Codex owns engineering and CI/CD. Stop on conflicts.
+Before any work read CONSTITUTION.md, PRODUCT.md, QUALITY.md and OPERATIONS.md. Consult ARCHITECTURE.md and docs/architecture/DECISIONS.md for design authority, DEVELOPMENT.md for tooling and ROADMAP.md for slice scope. Owner authorization governs scope, commits and deployments. Codex owns engineering and CI/CD. Stop on conflicts.
 
 Only main and development remote branches are allowed. Develop on development; promote qualified commits to main with owner authorization. Never publish temporary branches, force-push or rewrite history. No GitHub Actions or external CI.
 

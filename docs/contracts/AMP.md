@@ -1,6 +1,6 @@
 # Adventure Matrix Package design
 
-**Proposed 5EAP-AMP 1.0.0, pending owner approval.** This is a design baseline for offline authoring and server execution. No schema, engine or playable conversion is delivered.
+**5EAP-AMP 1.0.0** — identity and principles approved in the [ADR register](../architecture/DECISIONS.md). Field shapes and algorithms are proposed. Schema, executable conformance and gameplay remain pending.
 
 ## Immutable release
 
@@ -9,20 +9,20 @@ One closed JSON document per adventure edition. Required root groups follow. Col
 | Fields | Contract |
 | --- | --- |
 | format, version, id, sha256 | Exact dispatch and logical ID. Immutable release key is (id, sha256), using [PAP canonicalization](PAP.md#integrity-and-rejection) over AMP itself excluding only root sha256 |
-| source, origins, reviews | PAP format, version, adventure_id, revision, sha256 and pinned exporter commit. Per-record source mappings and review decisions |
+| source, origins, reviews | PAP format, version, adventure_id, revision, sha256 and pinned exporter commit. Per-record source mappings, classifications and review findings |
 | metadata, compatibility | Title, language, party and level ranges, supported modes, single edition, exact SRD hash and rules catalogue revision |
 | variables, entries, scenes, locations, npcs, dialogues | Typed defaults, explicit starts, geography, participants and conversation nodes |
 | choices, triggers, requests, encounters | Player actions, event handlers, rules requests and encounter plans |
 | quests, rewards, endings | Objectives, grants and terminal results |
 | facts, presentations, assets, sources | Disclosure rules, audience-specific text and media, verified asset manifest and rights records |
 
-Use globally unique opaque case-sensitive record IDs and typed local references. Keep PAP keys separately qualified as in the audit. Every origin identifies source entities, cues or section spans and classifies each mapped field as copied, adapted or generated. Mark generated expansions with rationale even when based on prose. Inventory every source decision, including omitted material and reasons. Preserve authored prerequisites, alternatives, costs, consequences and uncertainty. Record conflicts, missing DM decisions and proposed resolutions with affected IDs. Unresolved items block release. Require explicit author approval for expansions and changes, retaining original evidence and reviewer decision. Revalidate after edits. Bind external publication approval to the final digest to avoid self-reference.
+Use globally unique opaque case-sensitive record IDs and typed local references. Keep PAP keys separately qualified as in the audit. Every origin identifies source entities, cues or section spans and classifies each mapped field as copied, adapted or generated. Mark generated expansions with rationale even when based on prose. Inventory every source decision, including omitted material and reasons. Preserve authored prerequisites, alternatives, costs, consequences and uncertainty. Record conflicts, missing DM decisions and proposed resolutions with affected IDs. Unresolved blocking findings prevent release. Retain evidence and findings per record. Apply ADR-006 once to the complete validated digest outside the hashed document. Edits require revalidation and renewed administrator approval.
 
-Pin one compatible rules catalogue for 2014 or 2024 per release using the PAP edition policy. Reject mixed parties, implicit edition conversion and unsupported homebrew. New editions or edits require new digests. Sessions retain their original release. This prevents a content update from changing a pending decision.
+Pin one compatible rules catalogue for 2014 or 2024 per release using the PAP edition policy. Reject mixed parties, implicit edition conversion and homebrew outside ADR-003. Validate custom creatures and items against edition types and permitted operations without overriding catalogue rules. New editions or edits require new digests. Sessions retain their original release. This prevents a content update from changing a pending decision.
 
 ## Execution model
 
-The server initializes a fresh session from declared defaults and one selected eligible entry for the mode. Entries declare party and level bounds and initial scene. Persist release key, roster and controller, active scene and dialogue cursor, scoped variables, facts, quest and encounter progress, reward receipts, pending requests, ordered events, recorded outcomes, command receipts, revision and terminal status separately. Never mutate the package.
+The server initializes a fresh session from declared defaults and one selected eligible entry for the mode. Entries declare party and level bounds and initial scene. Persist release key, roster, controllers, decision policy and ballot state, active scene and dialogue cursor, scoped variables, facts, quest and encounter progress, reward receipts, pending requests, ordered events, recorded outcomes, command receipts, revision and terminal status separately. Never mutate the package.
 
 - Locations describe where scenes occur. Each scene binds location, present NPCs, entry presentations, available choice IDs and triggers. NPCs link to dialogue starts. Dialogue nodes offer gated lines and replies using the same choice machinery, with explicit next node, exit to scene control or scene transfer. No inferred travel or generated replies.
 - Variables have session or character scope and a boolean, bounded integer or finite enum domain. Each has one typed initial value. Clocks advance only through effects. Conditions are finite trees of all, any, unary not and typed leaves for equality, integer ordering, fact possession, mode, role, quest stage or encounter status. Operands are literals or declared scoped references. No casts, missing values or expression strings.
@@ -32,7 +32,7 @@ The server initializes a fresh session from declared defaults and one selected e
 
 ### Ordering and authority
 
-1. Solo uses the sole player. Multiplayer uses one designated controller for party choices and the active character's controller for personal turns. Pin roster order for group resolution. A disconnected required actor pauses input until reconnection or recorded authorized reassignment. Never assume consent. Expose only currently visible and eligible choices.
+1. Solo uses the sole player. Multiplayer applies the room's leader or voting policy to party choices and the authorized character controller to personal turns. See [party decisions](../../ARCHITECTURE.md#party-decisions). Pin roster order for group resolution. A disconnected required actor pauses input until reconnection or recorded authorized reassignment. Never assume consent. Expose only currently visible and eligible choices.
 2. Serialize commands per session. Authenticate actor, deduplicate command ID against actor and payload, return prior receipt for exact retries and reject conflicts or stale revisions. Recheck context and all guards on the current snapshot. Only explicit selection fires a choice.
 3. Apply effects in order to a working copy, then install the continuation. Enqueue resulting fact and quest changes in effect order, then scene entry, dialogue entry or encounter events as applicable. Process FIFO. Triggers specify event kind, subject, guard, integer priority, repeat policy and transition. For each event evaluate against current state, select the single highest eligible priority, reject ambiguous ties and consume unmatched events. Mark once-only triggers in session state. Disallow stale context handlers. Entry presentation passes the same audience checks as any other output.
 4. Drain automatic events until input, suspension or closure. A pending request freezes ordinary input and queued events. Match its unique result once, follow its outcome edge before resuming the queue. Endings require no outstanding work and suppress further triggers. Commit state, receipts and authorized outputs together per command or result. On a bound violation or invalid transition roll back and flag review. Replay uses recorded event order and results. No wall-clock inference, live generative AI, scripts, dynamic evaluation or remote resolution.
@@ -65,6 +65,4 @@ The [pinned fixture](PAP.md) is `p-glass-tide`, 2014, PAP digest `31f93b2c8904c7
 
 Witness sketches: investigate → tide 1 → successful check → retrieve → tuned true → ring → shelter. Alternatively, fail the check → decline → retreat → investigate → tide 2 → retrieve disabled even with access → retreat → rush → break → resolve all saves → exile. Review repeated visits, clock bounds and reward allocation before accepting either path. These sketches are not executable content.
 
-## Owner decisions still open
-
-Approve the AMP name, version and vocabulary, edition catalogue pins and homebrew scope, controller and reassignment policy, resource ceilings and review authority for generated material and licensing. The example's unresolved interpretations require author decisions before conversion. No publication is implied.
+ADR-008 governs the complete adaptation still to be authored. Resolve open questions in that proposal and identify generated choices for release review. No adventure approval is implied.
