@@ -4,7 +4,7 @@ Owner-approved design for phases 1.2–1.3. Approval establishes requirements on
 
 ## ADR-001 — Adventure Matrix Package
 
-Adopt [5EAP-AMP 1.0.0](../contracts/AMP.md) and its declarative execution principles. Pin immutable releases by digest, retain PAP provenance and generated-field traceability, and require no runtime generative AI. Formal schema and executable conformance remain pending.
+Adopt [5EAP-AMP 1.0.0](../contracts/AMP.md) and its declarative execution principles. Pin immutable releases by digest, retain PAP provenance and generated-field traceability, and require no runtime generative AI. Formal schema delivered. Full executable conformance remains pending.
 
 ## ADR-002 — Edition coverage
 

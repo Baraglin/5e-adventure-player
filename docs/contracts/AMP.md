@@ -1,6 +1,6 @@
 # Adventure Matrix Package design
 
-**5EAP-AMP 1.0.0** — identity and principles approved in the [ADR register](../architecture/DECISIONS.md). Field shapes and algorithms are proposed. Schema, executable conformance and gameplay remain pending.
+**5EAP-AMP 1.0.0** — identity and principles approved in the [ADR register](../architecture/DECISIONS.md). The [Draft 2020-12 schema](../../contracts/amp/1.0.0/schema.json) is authoritative for shape. Structural and digest checks exist. Semantic validation and gameplay remain pending.
 
 ## Immutable release
 
@@ -66,3 +66,24 @@ The [pinned fixture](PAP.md) is `p-glass-tide`, 2014, PAP digest `31f93b2c8904c7
 Witness sketches: investigate → tide 1 → successful check → retrieve → tuned true → ring → shelter. Alternatively, fail the check → decline → retreat → investigate → tide 2 → retrieve disabled even with access → retreat → rush → break → resolve all saves → exile. Review repeated visits, clock bounds and reward allocation before accepting either path. These sketches are not executable content.
 
 ADR-008 governs the complete adaptation still to be authored. Resolve open questions in that proposal and identify generated choices for release review. No adventure approval is implied.
+
+## Contract checks and interpretation
+
+Use [canonical encoding](CANONICAL.md), the [rules interface](CATALOGUE.md) and [offline instructions](../authoring/CLAUDE_PROJECT_INSTRUCTIONS.md). Resolve only bundled fragment references. No network lookup for schema IDs. Every record ID starts with its singular kind. Origins and findings target JSON Pointers, with / reserved for whole-document commentary. An origin covers its subtree unless a more specific pointer overrides it. Cite revision-local IDs or play.collection.key. Document generated changes to adapted records in reasons and findings. Origin records themselves need no recursive origins.
+
+The schema checks fields, literal edition bindings, local reference syntax, tagged operations and complete outcome shapes. A separate validator must enforce unique IDs, pointer and target existence, coverage, ownership, operand domains, entry ranges, guard privacy, trigger subject kinds, valid exits, reachability, clocks and catalogue compatibility. Resume returns to current input without entry events. Scene transfer clears dialogue. An exit consumes the active encounter and follows its named plan edge. Suppress guarded presentations if their post-effect guards fail. No other implicit authoring logic.
+
+[Local profile 1.0.0](../../contracts/amp/1.0.0/test-limits.json) is provisional for controlled tests. The decoder enforces raw bytes, decoded Unicode scalars, container nesting (root one), text scalars and signed integer bounds. Schema limits individual arrays, fields and encoded media descriptors. Future validation must count total collection records, graph edges including continuations, condition nodes along each path (root one), media count and total decoded media bytes before allocation. Runtime must cap simultaneous pending requests, queue length and automatic steps per command. Refuse missing limits. Production profiles require measurements and owner approval.
+
+Run from repository root with Node 24 and npm 11.
+
+```sh
+npm ci --ignore-scripts
+npm test
+node tools/amp.ts finalize /private/draft.json /private/new.amp.json
+node tools/amp.ts verify /private/new.amp.json
+```
+
+Finalize only authorized local drafts with the 64-zero marker. Output is exclusive-create. Verify requires canonical bytes and digest. Neither command approves a release. [Sample](../../tests/amp/sample.json) is original synthetic data with simulated source hashes, for structural checks only. Cases use slash-separated paths relative to that sample, null deletes a field. Structural mutations operate on parsed data before digest checks. Integrity cases retain stale digests. Future semantic and later cases require refreshed hashes and isolated test rights. Runtime cases describe traces. Only encoding, canonical, structural and integrity cases run today.
+
+The complete Glass Tide proposal and review remain private outside Git under ADR-008. The PAP inventory establishes no redistribution grant. Do not upload without processing rights. Its witness traces are design evidence only.

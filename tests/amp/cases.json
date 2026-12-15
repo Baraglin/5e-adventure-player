@@ -1,0 +1,340 @@
+[
+  {
+    "layer": "structural",
+    "name": "version",
+    "patch": [
+      [
+        "version",
+        "2.0.0"
+      ]
+    ]
+  },
+  {
+    "layer": "structural",
+    "name": "unknown",
+    "patch": [
+      [
+        "state",
+        true
+      ]
+    ]
+  },
+  {
+    "layer": "structural",
+    "name": "missing",
+    "patch": [
+      [
+        "metadata",
+        null
+      ]
+    ]
+  },
+  {
+    "layer": "structural",
+    "name": "wrong type",
+    "patch": [
+      [
+        "entries/0/scene",
+        "npc:start"
+      ]
+    ]
+  },
+  {
+    "layer": "structural",
+    "name": "operand",
+    "patch": [
+      [
+        "choices/0/eligible/value",
+        1
+      ]
+    ]
+  },
+  {
+    "layer": "structural",
+    "name": "effect",
+    "patch": [
+      [
+        "requests/0/operation/outcomes/failure/effects/0/value",
+        5
+      ]
+    ]
+  },
+  {
+    "layer": "structural",
+    "name": "overflow",
+    "patch": [
+      [
+        "triggers",
+        [
+          {
+            "id": "trigger:loop",
+            "subject": "scene:start",
+            "event": "enter",
+            "guard": {
+              "op": "always"
+            },
+            "priority": 2147483648,
+            "repeat": "always",
+            "transition": {
+              "effects": [],
+              "next": {
+                "kind": "scene",
+                "ref": "scene:start"
+              }
+            }
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "layer": "structural",
+    "name": "operation",
+    "patch": [
+      [
+        "requests/0/operation/op",
+        "run"
+      ]
+    ]
+  },
+  {
+    "layer": "structural",
+    "name": "outcome",
+    "patch": [
+      [
+        "requests/0/operation/outcomes/failure",
+        null
+      ]
+    ]
+  },
+  {
+    "layer": "structural",
+    "name": "audience",
+    "patch": [
+      [
+        "presentations/0/audience",
+        "everyone"
+      ]
+    ]
+  },
+  {
+    "layer": "structural",
+    "name": "rights",
+    "patch": [
+      [
+        "sources",
+        []
+      ]
+    ]
+  },
+  {
+    "layer": "structural",
+    "name": "limit",
+    "patch": [
+      [
+        "metadata/title",
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ]
+    ]
+  },
+  {
+    "layer": "structural",
+    "name": "edition",
+    "patch": [
+      [
+        "compatibility/srd",
+        "5.2.1"
+      ]
+    ]
+  },
+  {
+    "layer": "integrity",
+    "name": "tamper",
+    "patch": [
+      [
+        "metadata/title",
+        "Changed"
+      ]
+    ]
+  },
+  {
+    "layer": "integrity",
+    "name": "digest",
+    "patch": [
+      [
+        "sha256",
+        "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      ]
+    ]
+  },
+  {
+    "layer": "semantic",
+    "name": "duplicate",
+    "patch": [
+      [
+        "locations/1",
+        {
+          "id": "location:start",
+          "name": "start"
+        }
+      ]
+    ]
+  },
+  {
+    "layer": "semantic",
+    "name": "missing reference",
+    "patch": [
+      [
+        "entries/0/scene",
+        "scene:absent"
+      ]
+    ]
+  },
+  {
+    "layer": "graph",
+    "name": "unreachable",
+    "patch": [
+      [
+        "scenes/1",
+        {
+          "id": "scene:hidden",
+          "location": "location:start",
+          "npcs": [],
+          "present": [
+            "presentation:start"
+          ],
+          "choices": [],
+          "triggers": []
+        }
+      ]
+    ]
+  },
+  {
+    "layer": "graph",
+    "name": "dead end",
+    "patch": [
+      [
+        "scenes/0/choices",
+        []
+      ]
+    ]
+  },
+  {
+    "layer": "graph",
+    "name": "automatic cycle",
+    "patch": [
+      [
+        "triggers",
+        [
+          {
+            "id": "trigger:loop",
+            "subject": "scene:start",
+            "event": "enter",
+            "guard": {
+              "op": "always"
+            },
+            "priority": 0,
+            "repeat": "always",
+            "transition": {
+              "effects": [],
+              "next": {
+                "kind": "scene",
+                "ref": "scene:start"
+              }
+            }
+          }
+        ]
+      ],
+      [
+        "scenes/0/triggers",
+        [
+          "trigger:loop"
+        ]
+      ]
+    ]
+  },
+  {
+    "layer": "security",
+    "name": "premature disclosure",
+    "patch": [
+      [
+        "facts",
+        [
+          {
+            "id": "fact:secret",
+            "scope": "party",
+            "meaning": "The password is iris."
+          }
+        ]
+      ],
+      [
+        "presentations/0/text",
+        "The password is iris."
+      ]
+    ]
+  },
+  {
+    "layer": "rights",
+    "name": "missing grant",
+    "patch": [
+      [
+        "sources/0/distribution",
+        "unknown"
+      ]
+    ]
+  },
+  {
+    "layer": "release review",
+    "name": "blocking finding",
+    "patch": [
+      [
+        "reviews",
+        [
+          {
+            "id": "review:missing",
+            "target": "/choices",
+            "status": "blocking",
+            "finding": "Unresolved outcome"
+          }
+        ]
+      ]
+    ]
+  },
+  {
+    "layer": "runtime conformance",
+    "name": "intentional player cycle",
+    "trace": [
+      "try",
+      "unavailable",
+      "try",
+      "failure",
+      "leave"
+    ],
+    "expect": "allow retry then exit"
+  },
+  {
+    "layer": "runtime conformance",
+    "name": "duplicate reward",
+    "setup": "Apply session reward R to recipient A twice with different command IDs",
+    "expect": "one grant only"
+  },
+  {
+    "layer": "structural",
+    "name": "2024 binding",
+    "expect": "accept",
+    "patch": [
+      [
+        "compatibility/edition",
+        "2024"
+      ],
+      [
+        "compatibility/srd",
+        "5.2.1"
+      ],
+      [
+        "compatibility/hash",
+        "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87"
+      ]
+    ]
+  }
+]

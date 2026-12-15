@@ -1,6 +1,6 @@
 # Development guide
 
-Recommendations for [the architecture](ARCHITECTURE.md). No framework or dependency is installed by this design. Add tools only when a [slice](ROADMAP.md) consumes them. Pin compatible versions and lockfile, review licenses and maintenance, and use npm ci for repeatable builds.
+Recommendations for [the architecture](ARCHITECTURE.md). Only Ajv and its locked dependencies are currently used for local contract checks. Add tools only when a [slice](ROADMAP.md) consumes them. Pin compatible versions and lockfile, review licenses and maintenance, and use npm ci for repeatable builds.
 
 | Area | Recommendation and verification gate |
 | --- | --- |
@@ -21,6 +21,6 @@ Start with one npm project. Create directories only with working consumers.
 - `src/application/` coordinates use cases, authorization, session decisions and ports. Depends on domain.
 - `src/worker/` wires HTTP, DO, R2 and Neon adapters to application ports. Keep bindings and private content server-only.
 - `src/web/` consumes only public projection and command types from `src/protocol/`. No imports of server catalogues or hidden state.
-- `schemas/`, `tools/`, `migrations/` and `tests/` hold versioned contracts, offline authoring and validation, database history and fixtures through browser journeys. Keep private adventures outside Git.
+- `contracts/`, `tools/`, `migrations/` and `tests/` hold versioned contracts, offline authoring and validation, database history and fixtures through browser journeys. Keep private adventures outside Git.
 
 Enforce import boundaries and inspect browser artifacts for leaks. Codex runs focused local checks and records exact evidence under [quality policy](QUALITY.md). Reuse unchanged fixtures and test evidence within governance limits.

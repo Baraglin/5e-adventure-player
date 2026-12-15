@@ -1,0 +1,18 @@
+{
+  "profile": "local-1.0.0",
+  "bytes": 1048576,
+  "scalars": 524288,
+  "nesting": 48,
+  "text": 4096,
+  "min": -2147483648,
+  "max": 2147483647,
+  "records": 2048,
+  "edges": 4096,
+  "conditionDepth": 8,
+  "mediaCount": 16,
+  "mediaBytes": 4194304,
+  "decodedMediaBytesTotal": 16777216,
+  "pendingRequests": 1,
+  "queuedEvents": 64,
+  "automaticSteps": 128
+}
