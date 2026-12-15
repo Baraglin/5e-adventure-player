@@ -19,16 +19,17 @@ npm ci --ignore-scripts
 npm run srd:build
 npm run srd:test
 npm test
-npm run srd:bench
 ```
 
-After reviewing intended changes, regenerate the manifest with `node tests/srd/rules.ts --record`. The ordinary test compares it byte for byte. Never treat passing partial tests as the milestone exit gate.
+With the audited extraction and candidate files present, use `npm run srd:resume` in place of the full build. After reviewing intended changes, regenerate the manifest with `node tests/srd/rules.ts --record`. The ordinary test compares it byte for byte. Never treat passing partial tests as the milestone exit gate.
 
 ## What the outputs mean
 
-Each source digest directory contains the original PDF, page geometry and styled text spans, independent raw text, audit, inventory, tables, coverage and compiled JSON named by its digest. Every page is retained. The independent pass checks alphanumeric multisets after Unicode compatibility normalization. Seven 2014 pages differ only by modifier-letter apostrophe counts in that comparison. Mapping U+02BC to U+2019 reconciles them. Neither ordering nor punctuation fidelity follows from this test. Original extractions stay untouched.
+Each source digest directory contains the original PDF, page geometry and styled text spans, independent raw text, audit, inventory, tables, coverage and compiled JSON named by its digest. Every page is retained. The independent pass checks alphanumeric multisets after Unicode compatibility normalization. Seven 2014 pages differ only by modifier-letter apostrophe counts in that comparison. Mapping U+02BC to U+2019 reconciles them. [Normalization](../../tools/srd/semantic.py) also compares page text in order with Poppler after compatibility normalization, apostrophe mapping, whitespace removal and contents leader folding. Original extractions stay untouched.
 
-Candidate IDs hash source digest plus one-based physical page and layout line. Heading styles and bounded page ranges identify review targets. Multiline headings may split, repeated names may occur and inline features, tables, statblocks and exceptions still need independent reconciliation. Spell headers are cross-checked against independent casting-time marker counts. Source lines and boundaries are preserved for review. The inventory is not a verified denominator. Coverage rows retain open findings even for compiled primitives. Test IDs identify exercised operations only.
+The semantic corpus shares body lines across overlapping records. IDs hash source digest plus one-based physical page and layout line. Spans are zero-based, end-exclusive body offsets. The [content compiler](../../tools/srd/content.ts) links the primitive digest to a source index and immutable eight-page partitions. Resolve a record by edition and ID, then load only the pages required by its span. Verify partition digests before use. Source dependencies and class progression links are separate from executable dispatch.
+
+`source-coverage.json` tracks source records separately from heading candidates. Independent signatures count classes, class levels, spell descriptions, statblocks and magic item descriptors. Tests also reconcile the 2024 printed statblock index. Overlapping records, retained text and matching counts cannot establish a complete semantic denominator. Table bands describe layout. Only parsed rows have cell semantics. Source findings retain conflicting spell declarations and an unsigned save without choosing an interpretation.
 
 ## Implementation boundary
 
@@ -38,8 +39,8 @@ Candidate IDs hash source digest plus one-based physical page and layout line. H
 
 AMP still accepts the existing slice-1 vocabulary only. Its validator shares edition metadata and tests check the source pins against the unchanged schema. Full trusted operation routing remains open. Any wire expansion requires separate compatibility review.
 
-Benchmarks use separate local Node processes, first file read with hash and parsing, process RSS and heap delta after GC, then nine timed batches of 50,000 calls after warmup. Report medians. Warm access is a Map hit. Linear comparison uses a short array. Startup and allocator noise dominate small measurements. Choose partitioning only after benchmarking the full registry under target limits.
+Defer full performance qualification until both inventories close. Existing primitive benchmarks use separate local Node processes, first file read with hash and parsing, process RSS and heap delta after GC, then nine timed batches of 50,000 calls after warmup. Report medians. Warm access is a Map hit. Linear comparison uses a short array. Startup and allocator noise dominate small measurements. Choose partitioning only after benchmarking the full registry under target limits.
 
 ## Resume
 
-Reconcile candidate boundaries against page layouts, captions, embedded content and cross-references. Split composite headings into stable semantic IDs with explicit source spans. Review each non-mechanical classification and each justified adjudication input. Complete the domain mechanics, character lifecycle, dice and AMP bindings against that inventory. Extend independent conformance and load tests through every entry and exception. No unreviewed content may enter a playable release.
+Review remaining wrapped and uncaptioned tables, embedded content, inline exceptions, ambiguous citations and implicit cross-references against page layouts. Split composite headings into stable semantic IDs with explicit source spans. Review each non-mechanical classification and each justified adjudication input. Complete the domain mechanics, character lifecycle, dice and AMP bindings against that inventory. Extend independent conformance and load tests through every entry and exception. No unreviewed content may enter a playable release.

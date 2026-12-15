@@ -1,3 +1,4 @@
+import {verifyContents} from './content.ts'
 import assert from 'node:assert/strict'
 import {compile,normalize,pins,sha,directory,json,build} from '../../tools/srd/build.ts'
 import {lookup,affected,editions} from '../../src/domain/srd/registry.ts'
@@ -146,14 +147,16 @@ for (const edition of Object.keys(editions) as Edition[]) {
   const coverage={edition,source:pin.sha256,records:candidates}
   writeFileSync(root+'coverage.json',JSON.stringify(coverage))
   editionsReport[edition]={source:pin.sha256,sourceBytes:readFileSync(root+'source.pdf').length,
+    content:verifyContents(edition,stats.content.digest,stats.digest,records),
     pages:audit.length,differingPages:deviations.map((x:any)=>x.page),inventory:counts,
     candidates:candidates.length,compiledPrimitives:records.length,testedPrimitives:suite.size,
     verifiedCompleteEntries:candidates.filter((r:any)=>r.verified).length,artifact:stats,coverageDigest:sha(JSON.stringify(coverage))}
   console.log(edition,suite.size,'primitive suites passed')
 }
-const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candidate-index','primitive-build','primitive-tests'],
-  sourceInventory:'page-complete, entry boundaries unverified',registration:'open',mechanics:'open',
-  indexes:'primitive-only',conformance:'primitive-only',editions:editionsReport,
+const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candidate-index','primitive-build','primitive-tests',
+    'ordered-pages','spell-and-class-links','class-progression','statblock-and-items','source-partitions','source-roundtrip','core-table-rows'],
+  sourceInventory:'page-complete, five signature families reconciled, semantic denominator open',registration:'open',mechanics:'open',
+  indexes:'source partitions and primitive bindings',conformance:'primitive-only',editions:editionsReport,
   findings:['preserve apostrophe mappings and reconcile all semantic boundaries, tables and references',
     'normalize and index remaining entries with edition-specific rules and adjudication evidence',
     'complete character, dice, combat, spells, equipment and all other mechanics',

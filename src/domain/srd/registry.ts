@@ -46,3 +46,25 @@ export function affected(data:Artifact,edition:Edition,event:string) {
   }
   return [...ids]
 }
+
+// Source spans are review data. Execution can resolve only trusted Declaration bindings.
+export type SourceRow = {
+  id:string, name:string, location:[number,number], span:[number,number],
+  category:string, data:Record<string,unknown>
+}
+export type SourceIndex = {
+  edition:Edition, revision:string, source:string, attribution:string, rules:string,
+  primary:Record<string,string>, category:Index, names:Index, dependencies:Index,
+  reverse:Index, progression:Index, pages:string[], citations?:string, findings?:string
+}
+export type Partition<T>={edition:Edition,source:string,values:T}
+
+// Callers verify the partition digest on cache fill. A miss does not switch editions.
+export function resolveSource(index:SourceIndex,edition:Edition,id:string,
+  load:(digest:string)=>Partition<Record<string,SourceRow>>) {
+  if(index.edition!==edition||index.revision!==editions[edition].edition) throw Error('EDITION')
+  if(!Object.hasOwn(index.primary,id)) throw Error('UNKNOWN_ID')
+  const part=load(index.primary[id])
+  if(part.edition!==edition||part.source!==index.source||part.values[id]?.id!==id) throw Error('BINDING')
+  return part.values[id]
+}

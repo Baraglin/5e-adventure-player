@@ -5,17 +5,83 @@
     "layout-audit",
     "candidate-index",
     "primitive-build",
-    "primitive-tests"
+    "primitive-tests",
+    "ordered-pages",
+    "spell-and-class-links",
+    "class-progression",
+    "statblock-and-items",
+    "source-partitions",
+    "source-roundtrip",
+    "core-table-rows"
   ],
-  "sourceInventory": "page-complete, entry boundaries unverified",
+  "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
   "mechanics": "open",
-  "indexes": "primitive-only",
+  "indexes": "source partitions and primitive bindings",
   "conformance": "primitive-only",
   "editions": {
     "2014": {
       "source": "2504d2a0abb0a4d491a939be4f17910a2dde0312570ab8d208080225ccf0a1f0",
       "sourceBytes": 3158713,
+      "content": {
+        "registered": 5470,
+        "indexed": 5470,
+        "byCategory": {
+          "legal": 1,
+          "frontMatter": 2,
+          "chapter": 13,
+          "section": 463,
+          "race": 9,
+          "inlineDefinition": 681,
+          "subrace": 4,
+          "table": 78,
+          "tableRow": 218,
+          "class": 12,
+          "classSection": 344,
+          "classLevel": 240,
+          "subclass": 12,
+          "sidebar": 18,
+          "multiclassSlots": 20,
+          "background": 1,
+          "armor": 13,
+          "weapon": 37,
+          "gear": 99,
+          "tool": 36,
+          "feat": 1,
+          "skill": 18,
+          "spellListRow": 778,
+          "spell": 319,
+          "magicItem": 240,
+          "statblock": 319,
+          "creaturePart": 1432,
+          "creatureOption": 47,
+          "condition": 15
+        },
+        "creatureSections": {
+          "Traits": 509,
+          "Actions": 818,
+          "Legendary Actions": 93,
+          "Reactions": 12
+        },
+        "progressionLinks": {
+          "baseLinks": 212,
+          "subclassLinks": 62
+        },
+        "publisherStatIndex": 0,
+        "reconciledSignatures": {
+          "class": 12,
+          "classLevel": 240,
+          "spell": 319,
+          "statblock": 319,
+          "magicItem": 240
+        },
+        "orderedPages": 403,
+        "bodyLines": 40009,
+        "directCitations": 8,
+        "ambiguousCitations": [],
+        "sourceFindings": [],
+        "sourceCoverage": "f2398c88856bd580389e381d84d6e15fb7c2810a00c2c817a9b89edf9c35e099"
+      },
       "pages": 403,
       "differingPages": [
         35,
@@ -84,6 +150,11 @@
       "verifiedCompleteEntries": 0,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
+        "content": {
+          "digest": "9f1834f7370d053b6c0c9309dc139a443bd5e7545a4646a64b1341ce6b12163b",
+          "indexBytes": 1311400,
+          "partitionBytes": 3030292
+        },
         "bytes": 7899,
         "normalized": 4370,
         "indexes": 3039
@@ -93,6 +164,162 @@
     "2024": {
       "source": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
       "sourceBytes": 6031375,
+      "content": {
+        "registered": 6292,
+        "indexed": 6292,
+        "byCategory": {
+          "legal": 1,
+          "contents": 2,
+          "sidebar": 18,
+          "chapter": 13,
+          "section": 705,
+          "inlineDefinition": 949,
+          "table": 194,
+          "tableRow": 313,
+          "skill": 18,
+          "multiclassSlots": 20,
+          "class": 12,
+          "classSection": 62,
+          "levelFeature": 232,
+          "classLevel": 240,
+          "subclass": 12,
+          "spellListRow": 875,
+          "background": 4,
+          "species": 9,
+          "feat": 17,
+          "weapon": 38,
+          "armor": 13,
+          "tool": 25,
+          "gear": 82,
+          "spell": 339,
+          "statblock": 336,
+          "creaturePart": 1337,
+          "glossary": 142,
+          "condition": 15,
+          "magicItem": 258,
+          "creatureOption": 11
+        },
+        "creatureSections": {
+          "Actions": 817,
+          "Traits": 333,
+          "Bonus Actions": 81,
+          "Legendary Actions": 82,
+          "Reactions": 24
+        },
+        "progressionLinks": {
+          "baseLinks": 223,
+          "subclassLinks": 58
+        },
+        "publisherStatIndex": 330,
+        "reconciledSignatures": {
+          "class": 12,
+          "classLevel": 240,
+          "spell": 339,
+          "statblock": 336,
+          "magicItem": 258
+        },
+        "orderedPages": 364,
+        "bodyLines": 46507,
+        "directCitations": 118,
+        "ambiguousCitations": [
+          {
+            "at": 13142,
+            "matches": [
+              "776ab69fdfa5df98e559a932",
+              "b750fd1bb0ec551ba528d1aa"
+            ],
+            "title": "Improvised Weapons"
+          },
+          {
+            "at": 24694,
+            "matches": [
+              "8477ac6ce02c919fb406f796",
+              "642c303c4d9725c2b99524da"
+            ],
+            "title": "Vehicles."
+          },
+          {
+            "at": 24941,
+            "matches": [
+              "1dfeeace79b610693567b01b",
+              "e7342811d629d8715f3c083a",
+              "620c31833b5e7e9a2087ba02"
+            ],
+            "title": "Travel Pace"
+          },
+          {
+            "at": 25866,
+            "matches": [
+              "420aa40b30bb6068d773bc36",
+              "44233c8639e46dfee42734b9"
+            ],
+            "title": "Poison"
+          }
+        ],
+        "sourceFindings": [
+          [
+            "unsigned-save",
+            [
+              340,
+              34
+            ],
+            "Int",
+            "2"
+          ],
+          [
+            "list-school",
+            [
+              44,
+              139
+            ],
+            "Evocation"
+          ],
+          [
+            "list-school",
+            [
+              68,
+              104
+            ],
+            "Evocation"
+          ],
+          [
+            "list-school",
+            [
+              80,
+              49
+            ],
+            "Evocation"
+          ],
+          [
+            "class-lists",
+            "Mind Spike",
+            [
+              "Warlock",
+              "Wizard"
+            ],
+            [
+              "Sorcerer",
+              "Warlock",
+              "Wizard"
+            ]
+          ],
+          [
+            "class-lists",
+            "Phantasmal Force",
+            [],
+            [
+              "Bard",
+              "Sorcerer",
+              "Wizard"
+            ]
+          ],
+          [
+            "no-class-list",
+            "Phantasmal Force"
+          ]
+        ],
+        "sourceCoverage": "9065938027bb067dfd6a9d5782cf947783120fd298309ef8221ab0b3169bdb69"
+      },
       "pages": 364,
       "differingPages": [],
       "inventory": {
@@ -163,6 +390,11 @@
       "verifiedCompleteEntries": 0,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
+        "content": {
+          "digest": "4590f5ace01751f7f9b18ca724277ed674a215a726b24592d1d9ede645ba1ab5",
+          "indexBytes": 1481283,
+          "partitionBytes": 3251616
+        },
         "bytes": 7922,
         "normalized": 4396,
         "indexes": 3067

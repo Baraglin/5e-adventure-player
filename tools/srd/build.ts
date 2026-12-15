@@ -1,10 +1,10 @@
-import {readFileSync, writeFileSync,existsSync} from 'node:fs'
-import {createHash} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {compileSource,hashBytes,immutable} from './content.ts'
 import assert from 'node:assert/strict'
 import {editions} from '../../src/domain/srd/registry.ts'
 import type {Artifact,Edition,Entry,Index,Operation,Level} from '../../src/domain/srd/registry.ts'
 
-export const sha=(bytes:string|Buffer)=>createHash('sha256').update(bytes).digest('hex')
+export const sha=hashBytes
 export const json=(path:string)=>JSON.parse(readFileSync(path,'utf8'))
 export const pins=json('tools/srd/sources.json')
 export const directory=(edition:Edition)=>'.srd-cache/'+pins[edition].sha256+'/'
@@ -130,12 +130,15 @@ export function build(edition:Edition) {
   const artifact=compile(edition,entries)
   const bytes=JSON.stringify(artifact)
   assert.equal(JSON.stringify(compile(edition,entries.slice().reverse())),bytes)
-  const digest=sha(bytes)
-  const file=directory(edition)+digest+'.json'
-  if (existsSync(file)) assert.equal(sha(readFileSync(file)),digest)
-  else writeFileSync(file,bytes,{flag:'wx'})
+  const dir=directory(edition)
+  const digest=immutable(dir,bytes)
+  const input=json(dir+'semantic.json')
+  const {index,...content}=compileSource(input,edition,pins[edition],digest,b=>immutable(dir,b))
+  const reversed=compileSource({...input,records:input.records.slice().reverse()},edition,pins[edition],digest,sha)
+  assert.equal(reversed.digest,content.digest)
+  for(const r of entries) assert(index.primary[r.id],'unmapped primitive: '+r.id)
   const {records,source,revision,attribution,edition:_,...indexes}=artifact
-  return {digest,bytes:Buffer.byteLength(bytes),normalized:Buffer.byteLength(JSON.stringify(entries)),
+  return {digest,content,bytes:Buffer.byteLength(bytes),normalized:Buffer.byteLength(JSON.stringify(entries)),
     indexes:Buffer.byteLength(JSON.stringify(indexes)),records}
 }
 if (import.meta.main) for (const e of Object.keys(editions) as Edition[]) {
