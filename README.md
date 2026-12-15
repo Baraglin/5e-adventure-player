@@ -8,7 +8,7 @@ Free-to-play browser-based 5e roleplaying platform with automated Dungeon Master
 
 Target stack: Cloudflare Workers, Durable Objects, R2 and Neon PostgreSQL. Codex owns CI/CD. Only main and development remote branches are permitted.
 
-Status: governance bootstrap; application, infrastructure and contracts are not yet implemented or verified.
+Status — [PAP compatibility audit](docs/contracts/PAP.md) and [proposed AMP design](docs/contracts/AMP.md) available. Import, validation and gameplay remain unimplemented.
 
 - [Product specification](PRODUCT.md)
 - [Engineering constitution](CONSTITUTION.md)
