@@ -1,0 +1,9 @@
+# Quality and documentation obligations
+
+Every task: inspect authoritative implementation, consumers and tests; identify impacted contracts; run native Codex targeted tests and applicable lint/type/static checks. Expand to integration, security, migration, concurrency, recovery and end-to-end checks when affected. Release qualification covers all impacted chains and critical smoke paths; broader regression for cross-cutting changes. Selected mandatory checks must pass without skips. Optional missing capability is explicitly reported; configured broken dependency fails. Reuse evidence only for identical relevant inputs and environment. Never weaken assertions, hide failures or use production databases in tests.
+
+Required evidence: exact commit, commands, results/counts, failures/skips, environment and limitations. Add focused regression for escaped defects. Validate AMP schema and semantic graph, rules edition coverage, dice distribution and reproducibility, multiplayer authorization and race conditions, persistence recovery and upload security as applicable. No invented coverage or test counts.
+
+Documentation is part of Definition of Done: update README, PRODUCT, architecture decisions, contracts/schemas, setup, operations, security, migrations and changelog as affected, in the same change. Current docs describe current behavior; planned features explicitly labeled. Git owns detailed history. Document public APIs, data ownership, invariants, failure modes and rollback. No credentials or generated evidence in tracked files.
+
+Bootstrap status: executable checks and tooling do not exist yet; Codex must implement and document them before application release. Do not report unrun checks as passed.
