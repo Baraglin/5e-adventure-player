@@ -1,6 +1,6 @@
 # Adventure Matrix Package design
 
-**5EAP-AMP 1.0.0** — identity and principles approved in the [ADR register](../architecture/DECISIONS.md). The [Draft 2020-12 schema](../../contracts/amp/1.0.0/schema.json) is authoritative for shape. Structural and digest checks exist. Semantic validation and gameplay remain pending.
+**5EAP-AMP 1.0.0** — identity and principles approved in the [ADR register](../architecture/DECISIONS.md). The [Draft 2020-12 schema](../../contracts/amp/1.0.0/schema.json) is authoritative for shape. Local qualification checks are implemented. Runtime conformance and gameplay remain pending.
 
 ## Immutable release
 
@@ -71,9 +71,9 @@ ADR-008 governs the complete adaptation still to be authored. Resolve open quest
 
 Use [canonical encoding](CANONICAL.md), the [rules interface](CATALOGUE.md) and [offline instructions](../authoring/CLAUDE_PROJECT_INSTRUCTIONS.md). Resolve only bundled fragment references. No network lookup for schema IDs. Every record ID starts with its singular kind. Origins and findings target JSON Pointers, with / reserved for whole-document commentary. An origin covers its subtree unless a more specific pointer overrides it. Cite revision-local IDs or play.collection.key. Document generated changes to adapted records in reasons and findings. Origin records themselves need no recursive origins.
 
-The schema checks fields, literal edition bindings, local reference syntax, tagged operations and complete outcome shapes. A separate validator must enforce unique IDs, pointer and target existence, coverage, ownership, operand domains, entry ranges, guard privacy, trigger subject kinds, valid exits, reachability, clocks and catalogue compatibility. Resume returns to current input without entry events. Scene transfer clears dialogue. An exit consumes the active encounter and follows its named plan edge. Suppress guarded presentations if their post-effect guards fail. No other implicit authoring logic.
+The schema checks fields, literal edition bindings, local reference syntax, tagged operations and complete outcome shapes. The qualification layer checks unique IDs, pointer and target existence, coverage, ownership, operand domains, entry ranges, guard privacy, trigger subject kinds, valid exits, reachability, clocks and catalogue compatibility. Resume returns to current input without entry events. Scene transfer clears dialogue. An exit consumes the active encounter and follows its named plan edge. Suppress guarded presentations if their post-effect guards fail. No other implicit authoring logic.
 
-[Local profile 1.0.0](../../contracts/amp/1.0.0/test-limits.json) is provisional for controlled tests. The decoder enforces raw bytes, decoded Unicode scalars, container nesting (root one), text scalars and signed integer bounds. Schema limits individual arrays, fields and encoded media descriptors. Future validation must count total collection records, graph edges including continuations, condition nodes along each path (root one), media count and total decoded media bytes before allocation. Runtime must cap simultaneous pending requests, queue length and automatic steps per command. Refuse missing limits. Production profiles require measurements and owner approval.
+[Local profile 1.0.0](../../contracts/amp/1.0.0/test-limits.json) is provisional for controlled tests. The decoder enforces raw bytes, decoded Unicode scalars, container nesting (root one), text scalars and signed integer bounds. Schema limits individual arrays, fields and encoded media descriptors. Qualification bounds total records, graph edges including continuations, condition depth (root one), media count and static automatic paths. Content intake still needs to verify media type, decoded bytes and total media budget before display. Runtime must cap simultaneous pending requests, queue length and automatic steps per command. Refuse missing limits. Production profiles require measurements and owner approval.
 
 Run from repository root with Node 24 and npm 11.
 
@@ -82,8 +82,31 @@ npm ci --ignore-scripts
 npm test
 node tools/amp.ts finalize /private/draft.json /private/new.amp.json
 node tools/amp.ts verify /private/new.amp.json
+node tools/amp.ts qualify /private/new.amp.json
+node tools/amp.ts qualify /private/new.amp.json --human
 ```
 
-Finalize only authorized local drafts with the 64-zero marker. Output is exclusive-create. Verify requires canonical bytes and digest. Neither command approves a release. [Sample](../../tests/amp/sample.json) is original synthetic data with simulated source hashes, for structural checks only. Cases use slash-separated paths relative to that sample, null deletes a field. Structural mutations operate on parsed data before digest checks. Integrity cases retain stale digests. Future semantic and later cases require refreshed hashes and isolated test rights. Runtime cases describe traces. Only encoding, canonical, structural and integrity cases run today.
+Finalize only authorized local drafts with the 64-zero marker. Output is exclusive-create. Verify requires canonical bytes and digest. Neither command approves a release. [Sample](../../tests/amp/sample.json) is original synthetic data with simulated source hashes, for structural checks only. Cases use slash-separated paths relative to that sample, null deletes a field. Structural mutations operate on parsed data before digest checks. Integrity cases retain stale digests. Later-layer cases refresh digests. npm test also supplies isolated synthetic trust evidence. The two runtime traces remain pending.
 
-The complete Glass Tide proposal and review remain private outside Git under ADR-008. The PAP inventory establishes no redistribution grant. Do not upload without processing rights. Its witness traces are design evidence only.
+## Qualification results
+
+The CLI runs the existing decoder, Ajv schema and canonical integrity checks before [indexed qualification](../../tools/qualification.ts). JSON is the default output. Diagnostics contain layer, stable code, record ID, JSON Pointer path and severity. The root path is empty. Error denotes invalid input or a missing gate, review denotes unresolved analysis, and notice flags a runtime obligation. Results use deterministic layer, path, code and ID order. Human output lists issues only. Qualification exits nonzero without publication authorization. Use verify when only checking structure and integrity.
+
+| Result | Scope |
+| --- | --- |
+| structural, integrity | Exact contract, tagged operations and complete outcomes, canonical bytes and digest. An early failure leaves dependent results false |
+| semantic | Indexed IDs, typed links, entry and variable domains, local arithmetic bounds, quest edges, ownership, pointers, graph and scoped catalogue. Errors or review-level graph uncertainty prevent a pass |
+| privateDraft | Also requires static security checks, valid source inventory, attribution and trusted private evidence for every source |
+| releaseReview | Also requires redistribution clearance, reviewed disclosure and playability, verified media and no blocking findings |
+| publicationAuthorized | Additionally requires trusted administrator approval matching this exact digest. This predicate does not publish |
+
+The CLI has no authority provider. Its rights and approval gates deliberately remain closed. Only isolated tests pass trusted evidence directly, bound to the digest and source IDs. Neither declarations, hashes nor generated prose establish permission. Only user-owned originals can omit credits in this profile. Other bases require nonblank credit and notice plus external review. Media holds release pending actual byte verification. The validator cannot authenticate source artifacts, their evidence identifiers or legal claims.
+
+### Analysis limits
+
+- Graph traversal follows explicit control links from all entries, checks reverse paths to endings and screens constant impossibilities. Automatic chains use topological elimination excluding player selection. Forced self-entry is invalid. Potential automatic cycles and ambiguous trigger priorities need review. Player-selected retries with exits are allowed. Paths merge modes, guards and event histories. Edge or step exhaustion is inconclusive and blocks acceptance. No proof of termination, per-state reachability or gameplay is implied.
+- The scoped catalogue accepts the pinned edition bindings and slice-1 operations only. Damage requires a preceding failed save. Only the treasure item template is known. Creature templates remain unsupported until pinned. No rolls, effects or character deltas are applied.
+- Static checks flag active text patterns, actor-only guards on shared views and direct normalized fact disclosures without matching guards. Paraphrases, hidden context, legitimate citations and actual authorization need human and runtime review. Never interpret text as executable or fetch links.
+- Runtime must recheck actual integer bounds, current quest stage, encounter context, queues and step ceilings, permissions, per-recipient projections, save outcomes, idempotent rewards, retries and recovery.
+
+The original private Glass Tide proposal and review were available and checked in phase 1.5 outside Git. Static checks passed. Trusted rights evidence, disclosure and gameplay review, resolution of blocking findings and release approval remain outstanding. No redistribution is authorized.

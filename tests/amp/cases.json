@@ -178,7 +178,8 @@
           "name": "start"
         }
       ]
-    ]
+    ],
+    "code": "DUPLICATE_ID"
   },
   {
     "layer": "semantic",
@@ -188,7 +189,8 @@
         "entries/0/scene",
         "scene:absent"
       ]
-    ]
+    ],
+    "code": "MISSING_REFERENCE"
   },
   {
     "layer": "graph",
@@ -207,7 +209,8 @@
           "triggers": []
         }
       ]
-    ]
+    ],
+    "code": "UNREACHABLE"
   },
   {
     "layer": "graph",
@@ -217,7 +220,8 @@
         "scenes/0/choices",
         []
       ]
-    ]
+    ],
+    "code": "DEAD_END"
   },
   {
     "layer": "graph",
@@ -251,7 +255,8 @@
           "trigger:loop"
         ]
       ]
-    ]
+    ],
+    "code": "AUTOMATIC_CYCLE"
   },
   {
     "layer": "security",
@@ -271,7 +276,8 @@
         "presentations/0/text",
         "The password is iris."
       ]
-    ]
+    ],
+    "code": "UNGUARDED_FACT"
   },
   {
     "layer": "rights",
@@ -281,7 +287,8 @@
         "sources/0/distribution",
         "unknown"
       ]
-    ]
+    ],
+    "code": "PRIVATE_EVIDENCE"
   },
   {
     "layer": "release review",
@@ -298,7 +305,8 @@
           }
         ]
       ]
-    ]
+    ],
+    "code": "BLOCKING_FINDING"
   },
   {
     "layer": "runtime conformance",
@@ -334,6 +342,36 @@
       [
         "compatibility/hash",
         "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87"
+      ]
+    ]
+  },
+  {
+    "layer": "structural",
+    "name": "invalid scope",
+    "patch": [
+      [
+        "variables/0/scope",
+        "room"
+      ]
+    ]
+  },
+  {
+    "layer": "structural",
+    "name": "forged approval",
+    "patch": [
+      [
+        "approved",
+        true
+      ]
+    ]
+  },
+  {
+    "layer": "structural",
+    "name": "wrong target",
+    "patch": [
+      [
+        "requests/0/operation/actor",
+        "eachHero"
       ]
     ]
   }
