@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto'
 import {existsSync, readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {abilities} from '../../src/domain/srd/character.ts'
 import {editions} from '../../src/domain/srd/registry.ts'
 import type {SourceIndex,SourceRow,Edition,Index} from '../../src/domain/srd/registry.ts'
 
@@ -29,7 +30,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
   assert(lines.length<=100000&&lines.every(line=>typeof line==='string'))
   assert(corpus.records.length<=lines.length)
   const index:SourceIndex={edition,revision,source,rules,attribution:pin.notice,
-    primary:{},category:{},names:{},dependencies:{},reverse:{},progression:{},pages:[]}
+    armor:{},healing:{},primary:{},category:{},names:{},dependencies:{},reverse:{},progression:{},pages:[]}
   const rows=new Map<string,SourceRow>()
   const groups=new Map<number,Record<string,SourceRow>>()
   const coverage=new Int32Array(lines.length+1)
@@ -76,7 +77,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     assert(depth>0||!lines[j].trim(),'unmapped source line')
   }
   for(const row of sorted){
-    const {id,category,data}=row
+    const {id,category,data,name}=row
     function edge(key:string,target:unknown,kinds:string[]) {
       assert(typeof target==='string'&&rows.has(target),'unknown '+key)
       assert(kinds.includes(rows.get(target)!.category),'wrong '+key+' kind')
@@ -92,14 +93,79 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         assert.equal(rows.get(value)?.data.parent,id)
       }
     }
+    const march=edition==='2014'?'Forced March':'Extended Travel'
+    if(row.name===march&&row.location[0]===(edition==='2014'?84:192))
+      put(index.progression,'travel:extended',id)
+    if(edition==='2024'&&row.name==='High Altitude'&&row.location[0]===195)
+      put(index.progression,'travel:altitude',id)
+    const slotVector=(values:unknown,size:number)=>{
+      assert(Array.isArray(values)&&values.length===size)
+      for(const value of values) assert(Number.isInteger(value)&&value>=0&&value<=4)
+    }
     switch(category) {
+      case 'armor': {
+        edge('parent',data.parent,['table'])
+        const col=data.columns as Record<string,string>
+        const kind=String(data.group).split(' ')[0]
+        assert(kind==='Light'||kind==='Medium'||kind==='Heavy'||kind==='Shield')
+        const raw=col['Armor Class (AC)']
+        const ac=parseInt(raw,10)
+        const suffix=kind==='Light'?' + Dex modifier':kind==='Medium'?' + Dex modifier (max 2)':''
+        assert.equal(raw,kind==='Shield'?'+2':ac+suffix)
+        assert(ac>=2&&ac<=18)
+        assert(['—','Str 13','Str 15'].includes(col.Strength))
+        assert(['—','Disadvantage'].includes(col.Stealth))
+        index.armor[id]={kind,ac,strength:col.Strength==='—'?0:Number(col.Strength.slice(4)),
+          stealth:col.Stealth==='Disadvantage'}
+        break
+      }
+      case 'inlineDefinition': {
+        const [page,line,title]=edition==='2014'?[4,93,'Lucky']:[86,29,'Luck']
+        if(row.location[0]===page&&row.location[1]===line){
+          assert.equal(row.name,title)
+          put(index.progression,'halfling:luck',id)
+        }
+        break
+      }
+      case 'tableRow': {
+        edge('parent',data.parent,['table'])
+        const title=rows.get(String(data.parent))!.name
+        const cells=data.cells as Record<string,unknown>
+        if(title==='Ability Score Point Costs'){
+          assert(edition==='2024'&&/^(8|9|1[0-5])$/.test(String(cells.score)))
+          assert(Number.isInteger(cells.cost)&&Number(cells.cost)>=0&&Number(cells.cost)<=9)
+          put(index.progression,'cost:'+cells.score,id)
+        }
+        if(['Level 1 Hit Points by Class','Fixed Hit Points by Class'].includes(title)){
+          assert(edition==='2024'&&Array.isArray(cells.classes))
+          const first=title.startsWith('Level')
+          for(const key of cells.classes){
+            edge('classes',key,['class'])
+            const die=Number(rows.get(key)!.data.hitDie)
+            assert.equal(cells.base,first?die:die/2+1)
+            put(index.progression,(first?'first:':'fixed:')+key,id)
+          }
+        }
+        break
+      }
+      case 'skill':
+        assert(abilities.some(x=>x===data.ability))
+        break
+      case 'multiclassSlots':
+        slotVector(data.slots,9)
+        break
       case 'contents':
         if (Array.isArray(data.statblocks)) for(const target of data.statblocks) edge('statblocks',target,['statblock'])
         break
       case 'class':
         children('levels','classLevel',20)
         assert([6,8,10,12].includes(Number(data.hitDie)) && data.abilityMinimum===13)
-        assert(Array.isArray(data.saves)&&data.saves.length===2)
+        assert(Array.isArray(data.saves)&&data.saves.length===2&&new Set(data.saves).size===2)
+        assert(Array.isArray(data.classAbilities)&&data.classAbilities.length>0)
+        assert([...data.saves,...data.classAbilities].every(a=>abilities.includes(a)))
+        assert(data.combination==='any'||data.combination==='all')
+        assert(typeof data.hitDie==='number')
+        for(const [i,key] of (data.levels as string[]).entries()) assert.equal(rows.get(key)?.data.level,i+1)
         if(edition==='2024') edge('traitTable',data.traitTable,['table'])
         assert.equal(rows.get(String(data.subclass))?.data.parent,id)
         assert.equal(rows.get(String(data.subclass))?.category,'subclass')
@@ -116,6 +182,17 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         break
       case 'classLevel': {
         edge('parent',data.parent,['class'])
+        const ownerName=rows.get(String(data.parent))!.name
+        assert.equal(data.proficiency,2+Math.floor((Number(data.level)-1)/4))
+        assert.equal(data.slots9!==undefined,['Bard','Cleric','Druid','Sorcerer','Wizard'].includes(ownerName))
+        assert.equal(data.slots5!==undefined,['Paladin','Ranger'].includes(ownerName))
+        assert.equal(data.pact!==undefined,ownerName==='Warlock')
+        if(data.slots9!==undefined) slotVector(data.slots9,9)
+        if(data.slots5!==undefined) slotVector(data.slots5,5)
+        if(data.pact!==undefined){
+          assert(/^[1-4]$/.test(String(data.pact)))
+          assert((edition==='2014'?/^(1st|2nd|3rd|4th|5th)$/:/^[1-5]$/).test(String(data.slotLevel)))
+        }
         for(const field of ['featureRefs','subclassRefs']) {
           const targets=data[field]
           assert(Array.isArray(targets)&&targets.length===new Set(targets).size)
@@ -137,8 +214,50 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         break
       case 'creatureOption':edge('parent',data.parent,['creaturePart']);break
       case 'creaturePart':edge('parent',data.parent,['statblock']);break
-      case 'statblock':children('parts','creaturePart');break
+      case 'statblock': {
+        children('parts','creaturePart')
+        const rating=data.rating as Record<string,unknown>|undefined
+        const cr=data.challenge
+        if(cr===null||cr==='—'||cr==='None'){
+          assert.equal(rating,undefined)
+          break
+        }
+        assert(rating&&typeof cr==='string')
+        edge('xpRef',rating.xpRef,['tableRow'])
+        edge('bonusRef',rating.bonusRef,['tableRow'])
+        const xp=rows.get(String(rating.xpRef))!.data.cells as Record<string,unknown>
+        const pb=rows.get(String(rating.bonusRef))!.data.cells as Record<string,unknown>
+        assert.equal(xp.challenge,cr)
+        assert.equal(pb.bonus,rating.proficiency)
+        if(edition==='2014') assert.equal(pb.challenge,cr)
+        else {
+          const [low,high]=String(pb.challenge).split('–').map(Number)
+          const value=cr.includes('/')?1/Number(cr.slice(2)):Number(cr)
+          assert(low<=value&&value<=high)
+        }
+        assert(Number.isSafeInteger(rating.xp)&&Number(rating.xp)>=0)
+        assert(rating.inLair===null||Number.isSafeInteger(rating.inLair)&&Number(rating.inLair)>0)
+        assert.equal(rating.review,cr==='0'?![0,10].includes(Number(rating.xp)):rating.xp!==xp.xp)
+        break
+      }
       case 'spell':
+        if(name==='Cure Wounds'||name==='Healing Word'){
+          const body=lines.slice(Number(data.description),row.span[1]).join(' ')
+          const dice=[...body.matchAll(/\b(\d+)d(\d+)\b/g)]
+          const touch=name==='Cure Wounds'
+          assert.equal(dice.length,2)
+          assert.equal(data.level,1)
+          assert.equal(data.range,touch?'Touch':'60 feet')
+          assert.equal(data.components,touch?'V, S':'V')
+          assert.equal(data.duration,'Instantaneous')
+          assert.equal(body.includes('no effect on undead or constructs'),edition==='2014')
+          const sides=touch?8:4
+          for(const die of dice){
+            assert.equal(Number(die[2]),sides)
+            assert.equal(Number(die[1]),edition==='2014'?1:2)
+          }
+          index.healing[id]={sides,base:Number(dice[0][1]),extra:Number(dice[1][1]),mode:touch?'touch':'visible'}
+        }
         assert(Array.isArray(data.lists))
         assert(typeof data.level==='number'&&Number.isInteger(data.level)&&data.level>=0&&data.level<=9)
         assert(typeof data.description==='number'&&data.description>row.span[0]&&data.description<row.span[1])

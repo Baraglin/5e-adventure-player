@@ -349,7 +349,7 @@ class Source:
             check(rec and active in classes,'spell name',self.locations[i],w[i])
             if rec['data']['level']!=level:self.issues.append(['list-level',self.locations[i],level])
             if not self.old and w[i+1].lower()!=rec['data']['school']:
-                self.issues.append(['list-school',self.locations[i],w[i+1]])
+                self.issues.append(['list-school',self.locations[i],w[i+1],rec['name'],rec['data']['school']])
             owner=classes[active]
             check(rec['id'] not in grouped[active],'duplicate spell',w[i],active)
             grouped[active].add(rec['id'])
@@ -570,6 +570,20 @@ class Source:
                     target=self.uid(self.starts[page]+line-3)
                     check(target in candidates,'citation target',key)
                     candidates=[target]
+                if not self.old and len(candidates)>1:
+                    # Explicit containing chapters disambiguate these names. The
+                    # terrain footnote points to the Vehicles rule in that section.
+                    target=None
+                    if key=='improvisedweapons' and 'in “Rules Glossary.”' in chunk:target=(183,88)
+                    if key=='poison' and 'in “Gameplay Toolbox”' in chunk:target=(197,3)
+                    if key=='vehicles' and 'waterborne' in line:target=(192,39)
+                    # Only the toolbox Travel Pace section contains the daily duration limit.
+                    if key=='travelpace' and 'that creature can travel' in line:target=(192,4)
+                    if target:
+                        page,offset=target
+                        resolved=self.uid(self.starts[page]+offset-3)
+                        check(resolved in candidates,'citation target',key)
+                        candidates=[resolved]
                 references.append(dict(at=i,title=match[1],matches=candidates))
         self.citations=references
 
@@ -702,7 +716,7 @@ class Source:
             start,end=record['span']
             data=record['data']
             limit=next((k for k in range(start+2,end)
-                        if self.words[k] in ('Actions','Traits') or
+                        if self.words[k] in ('Actions','Traits','Reactions') or
                         'BoldItalic' in lead(self.lines[k])[0]),end)
             if data['parts']:
                 limit=min(limit,self.part_starts[data['parts'][0]])
@@ -755,6 +769,24 @@ class Source:
             a,b=t['span']
             if name=='Airborne and Waterborne Vehicles':b=W.index('Item',a,b)
             if name=='Spell Scroll Costs':b=W.index('Casting in Armor',a,b)
+            if name in ('Level 1 Hit Points by Class','Fixed Hit Points by Class'):
+                start=a+3
+                classes={r['name']:r for r in self.records if r['category']=='class'}
+                found=[]
+                for i in range(start,b):
+                    m=re.fullmatch(r'(\d+) \+ Con\. modifier',W[i])
+                    if not m:continue
+                    names=re.findall(r'[A-Z][a-z]+',' '.join(W[start:i]))
+                    base=int(m[1])
+                    for label in names:
+                        die=classes[label]['data']['hitDie']
+                        check(base==(die if name.startswith('Level') else die//2+1),name,label)
+                    found+=names
+                    self.record(start,i+1,'tableRow',', '.join(names),parent=t['id'],
+                                cells=dict(classes=[classes[n]['id'] for n in names],base=base))
+                    start=i+1
+                check(sorted(found)==sorted(classes) and start==b,name)
+                continue
             if name=='Travel Pace':
                 starts=[W.index(k,a,b) for k in ('Fast','Normal','Slow')]
                 for i,j in zip(starts,starts[1:]+[b]):
@@ -811,6 +843,40 @@ class Source:
                 self.record(i,i+width,'tableRow',key,parent=t['id'],cells=cells)
             check(len(seen)==total,name,len(seen))
 
+    def challenges(self):
+        xp={}
+        bonus={}
+        for r in self.records:
+            if r['category']!='tableRow':continue
+            cells=r['data']['cells']
+            if 'challenge' not in cells:continue
+            cr=cells['challenge']
+            if 'xp' in cells:xp[cr]=r
+            elif '–' in cr:
+                low,high=map(int,cr.split('–'))
+                for n in range(low,high+1):bonus[str(n)]=r
+                if low==0:
+                    for part in ('1/8','1/4','1/2'):bonus[part]=r
+            else:bonus[cr]=r
+        check(len(xp)==34 and xp.keys()==bonus.keys(),'challenge table')
+        for r in self.records:
+            if r['category']!='statblock':continue
+            data=r['data']
+            cr=data['challenge']
+            if cr in ('—',None,'None'):continue
+            fields=data['attributes']
+            raw=fields['Challenge' if self.old else 'CR']
+            m=re.fullmatch(r'([0-9/]+) \((?:XP )?([0-9,]+)(?: XP)?(?:, or ([0-9,]+) in lair)?(?:; PB \+([2-9]))?\)',raw)
+            check(m and m[1]==cr and cr in xp,'CR syntax',r['name'],raw)
+            pb=bonus[cr]['data']['cells']['bonus']
+            check(self.old or int(m[4])==pb,'PB discrepancy',r['name'])
+            printed=int(m[2].replace(',',''))
+            standard=xp[cr]['data']['cells']['xp']
+            mismatch=printed not in ((0,10) if cr=='0' else (standard,))
+            if mismatch:self.issues.append(['challenge-xp',r['name'],r['location'],printed,standard])
+            data['rating']=dict(xp=printed,inLair=int(m[3].replace(',','')) if m[3] else None,
+                                proficiency=pb,xpRef=xp[cr]['id'],bonusRef=bonus[cr]['id'],review=mismatch)
+
     def persist(self):
         records=sorted(self.records,key=lambda r:r['span'][0])
         identifiers={r['id'] for r in records}
@@ -853,6 +919,7 @@ class Source:
         self.character_options()
         self.progression_links()
         self.table_rows()
+        self.challenges()
         self.reconcile()
         self.references()
         self.persist()

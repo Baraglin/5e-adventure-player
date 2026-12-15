@@ -52,7 +52,10 @@ export type SourceRow = {
   id:string, name:string, location:[number,number], span:[number,number],
   category:string, data:Record<string,unknown>
 }
+export type Armor={kind:'Light'|'Medium'|'Heavy'|'Shield',ac:number,strength:number,stealth:boolean}
 export type SourceIndex = {
+  armor:Record<string,Armor>,
+  healing:Record<string,{sides:4|8,base:number,extra:number,mode:'touch'|'visible'}>,
   edition:Edition, revision:string, source:string, attribution:string, rules:string,
   primary:Record<string,string>, category:Index, names:Index, dependencies:Index,
   reverse:Index, progression:Index, pages:string[], citations?:string, findings?:string

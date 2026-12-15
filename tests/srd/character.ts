@@ -1,0 +1,206 @@
+import {heal} from '../../src/domain/srd/healing.ts'
+import {challenge} from '../../src/domain/srd/challenge.ts'
+import {march,durationUnits} from '../../src/domain/srd/travel.ts'
+import {verifyAmp} from './amp.ts'
+import assert from 'node:assert/strict'
+import {character,spend,abilities,changeSlots,halflingReroll} from '../../src/domain/srd/character.ts'
+import type {Progression} from '../../src/domain/srd/character.ts'
+
+export function verifyCharacter(catalog:Parameters<typeof character>[0]){
+  const {index,load}=catalog
+  const {edition,source}=index
+  const get=(id:string)=>load(index.primary[id]).values[id]
+  const api=character(catalog,edition)
+  let fixed=0
+  for(const key of index.category.statblock){
+    const row=get(key)
+    const cr=row.data.challenge
+    if(cr===null||cr==='None'||cr==='—'){
+      assert.throws(()=>challenge(catalog,key,false),/NO_FIXED_RATING/)
+      continue
+    }
+    if(edition==='2024'&&row.name==='Archmage'){
+      assert.throws(()=>challenge(catalog,key,false),/XP_REVIEW/)
+      continue
+    }
+    const result=challenge(catalog,key,false)
+    const printed=(row.data.attributes as Record<string,string>)[edition==='2014'?'Challenge':'CR']
+    const amounts=printed.replaceAll(',','').match(/\d+/g)!
+    const offset=String(cr).includes('/')?2:1
+    assert.equal(result.xp,Number(amounts[offset]))
+    assert.equal(result.proficiency,Math.max(2,Math.ceil(parseInt(String(cr))/4)+1))
+    assert.equal(challenge(catalog,key,true).xp,printed.includes('in lair')?Number(amounts[offset+1]):result.xp)
+    if(row.name==='Aboleth') assert.equal(challenge(catalog,key,true).xp,edition==='2014'?5900:7200)
+    fixed++
+  }
+  assert.equal(fixed,edition==='2014'?317:330)
+  const id=(name:string)=>index.names[name.toLowerCase()].find(k=>get(k).category==='class')!
+  const choice=(name:string)=>({classId:id(name),hp:'fixed' as const})
+  const scores={Strength:13,Dexterity:14,Constitution:16,Intelligence:18,Wisdom:15,Charisma:20}
+  const create=(...classes:string[]):Progression=>({edition,source,scores,choices:classes.map(choice)})
+  // Class Hit Points and Core Traits. Every class follows the total-level bonus table.
+  const dice:Record<string,number>={Barbarian:12,Bard:8,Cleric:8,Druid:8,Fighter:10,Monk:8,
+    Paladin:10,Ranger:10,Rogue:8,Sorcerer:6,Warlock:8,Wizard:6}
+  const wizard=get(id('Wizard')).data.levels as string[]
+  for(const [name,die] of Object.entries(dice)){
+    let state=create(name)
+    for(let n=1;n<=20;n++){
+      if(n>1) state=api.advance(state,choice(name),355000)
+      const actual=api.derive(state)
+      assert.equal(actual.level,n)
+      assert.equal(actual.maximum,die+3+(die/2+4)*(n-1))
+      assert.equal(actual.hitDice[die],n)
+      assert.equal(actual.bonus,Math.ceil(n/4)+1)
+      if(name==='Warlock') assert.deepEqual(actual.pact,{
+        count:n===1?1:n<11?2:n<17?3:4,level:Math.min(5,Math.ceil(n/2))})
+      // Independent full-caster table in the Wizard chapter.
+      assert.deepEqual(api.slots(n),get(wizard[n-1]).data.slots9)
+    }
+    assert.throws(()=>api.advance(state,choice(name),355000),/XP/)
+    assert.deepEqual(api.derive(JSON.parse(JSON.stringify(state))),api.derive(state))
+  }
+  const base=create('Fighter')
+  // Armor table order. Test both sides of the medium Dexterity cap and Strength thresholds.
+  const trained=['Light','Medium','Heavy','Shield'] as const
+  const armor=index.category.armor
+  assert.equal(armor.length,13)
+  for(const [i,key] of armor.slice(0,12).entries()){
+    for(const dex of [8,18]){
+      const equipment=api.armor({...scores,Dexterity:dex},key,null,trained,30,false)
+      const expected=dex===8?[10,10,11,11,12,13,13,14,14,16,17,18]:[15,15,16,14,15,16,16,17,14,16,17,18]
+      assert.equal(equipment.ac,expected[i])
+      assert.equal(equipment.speed,i>=10?20:30)
+      assert.equal(equipment.stealthDisadvantage,[0,5,7,8,9,10,11].includes(i))
+      assert.equal(api.armor(scores,key,armor[12],[],30,false).castingBlocked,true)
+    }
+  }
+  assert.equal(api.armor(scores,armor[11],armor[12],trained,30,true).ac,20)
+  assert.equal(api.armor(scores,armor[11],armor[12],trained,30,true).speed,30)
+  const shield=api.armor(scores,null,armor[12],[],30,false)
+  assert.equal(shield.ac,edition==='2014'?14:12)
+  assert.equal(shield.castingBlocked,edition==='2014')
+  assert.throws(()=>api.armor(scores,armor[12],null,trained,30,false),/ARMOR_SLOT/)
+  verifyAmp(catalog,base)
+  const travel={id:'march',hour:8,constitutionSave:1,exhaustion:0,advantage:false,disadvantage:false}
+  assert.deepEqual(march(catalog,travel),{exhaustion:0})
+  assert.equal(march(catalog,{...travel,hour:9}).target,11)
+  const proof={edition,id:'march',faces:[10]}
+  assert.equal(march(catalog,{...travel,hour:9},proof).exhaustion,0)
+  assert.equal(march(catalog,{...travel,hour:10},proof).exhaustion,1)
+  assert.throws(()=>march(catalog,travel,proof),/UNREQUESTED/)
+  if(edition==='2024'){
+    for(const [feet,days,native,units] of [[9999,0,false,1],[10000,29,false,2],[10000,30,false,1],
+      [20000,30,false,1],[20001,30,false,2],[20001,30,true,1]] as const)
+      assert.equal(durationUnits(catalog,feet,days,native,true),units)
+  } else assert.throws(()=>durationUnits(catalog,10000,30,false,true),/TRAVEL_RULE/)
+  const trait=index.progression['halfling:luck'][0]
+  assert.equal(get(trait).name,edition==='2014'?'Lucky':'Luck')
+  const test={op:'d20',purpose:'ability',id:'luck',target:14,modifier:0,
+    advantage:true,disadvantage:false,exhaustion:0} as const
+  const original={edition,id:'luck',faces:[1,13]}
+  const reroll=halflingReroll(catalog,trait,test,original,0)
+  assert.deepEqual(reroll,{edition,id:'luck/luck/0',purpose:'ability',sides:20,quantity:1,select:'single'})
+  for(const purpose of ['ability','save','attack'] as const){
+    for(const mode of ['higher','lower','single']){
+      const input={...test,purpose,advantage:mode==='higher',disadvantage:mode==='lower'}
+      const evidence=mode==='single'?{...original,faces:[1]}:original
+      for(let n=1;n<=20;n++){
+        const result=halflingReroll(catalog,trait,input,evidence,0,{edition,id:'luck/luck/0',faces:[n]})
+        const face=mode==='higher'?Math.max(13,n):mode==='lower'?Math.min(13,n):n
+        assert.deepEqual(result,{face,total:face,success:face>=14,critical:purpose==='attack'&&face===20})
+      }
+    }
+  }
+  assert.deepEqual(original.faces,[1,13])
+  assert.throws(()=>halflingReroll(catalog,trait,test,original,1),/REROLL/)
+  assert.throws(()=>halflingReroll(catalog,trait,test,original,0,original),/ROLL_BINDING/)
+  assert.throws(()=>halflingReroll(catalog,id('Wizard'),test,original,0),/TRAIT/)
+  assert.equal(api.derive(base).saves.Constitution,5)
+  assert.equal(api.derive(base).saves.Charisma,5)
+  assert.throws(()=>api.advance(base,choice('Rogue'),299),/XP/)
+  assert.equal(api.advance(base,choice('Rogue'),300).choices.length,2)
+  assert.equal(base.choices.length,1)
+  const poor={...scores,Strength:12}
+  assert(api.eligible(id('Fighter'),poor))
+  assert(!api.eligible(id('Paladin'),poor))
+  assert.throws(()=>api.derive({...create('Barbarian','Wizard'),scores:poor}),/MULTICLASS/)
+  assert.throws(()=>api.derive({...create('Wizard','Paladin'),scores:poor}),/MULTICLASS/)
+  assert.throws(()=>api.derive({...base,source:'foreign'}),/EDITION/)
+  assert.throws(()=>api.derive({...base,edition:edition==='2014'?'2024':'2014'}),/EDITION/)
+  assert.throws(()=>api.derive({...base,choices:[choice('Fighter'),{classId:id('Wizard'),hp:7}]}),/RANGE/)
+  const mixed=api.derive(create('Wizard','Paladin','Paladin','Paladin','Warlock'))
+  assert.equal(mixed.bonus,3)
+  assert.deepEqual(mixed.spellSlots,api.slots(edition==='2014'?2:3))
+  assert.deepEqual(mixed.pact,{level:1,count:1})
+  assert.equal(mixed.saves.Intelligence,7)
+  assert.equal(mixed.saves.Charisma,5)
+  assert(mixed.features.includes((get(wizard[0]).data.featureRefs as string[])[0]))
+  const empty={spell:Array(9).fill(0),pact:0}
+  const caster=api.derive(create(...Array(20).fill('Cleric')))
+  assert.equal(Object.keys(index.healing).length,2)
+  for(const spell of Object.keys(index.healing)){
+    const touch=get(spell).name==='Cure Wounds'
+    const target={health:{status:'dying' as const,hp:0,maximum:200,successes:1,failures:1,temporary:4},
+      type:'other' as const,visible:true,touched:true,feet:60}
+    const request={spell,id:'restore',rank:1,pool:'spell' as const,modifier:3,verbal:true,
+      somatic:true,castingBlocked:false,target}
+    const sides=touch?8:4
+    for(let rank=1;rank<=9;rank++){
+      const count=edition==='2014'?rank:rank*2
+      const cast={...request,rank}
+      assert.deepEqual(heal(catalog,caster,empty,cast),{kind:'roll',edition,id:'restore',sides,quantity:count,purpose:'healing'})
+      const resolved=heal(catalog,caster,empty,cast,{edition,id:'restore',faces:Array(count).fill(sides)})
+      assert.equal(resolved.kind,'resolved')
+      assert.equal(resolved.health.hp,count*sides+3)
+      assert.equal(resolved.health.failures,0)
+      assert.equal(resolved.health.temporary,4)
+      assert.equal(resolved.slots.spell[rank-1],1)
+    }
+    for(const type of ['construct','undead'] as const){
+      const effect=heal(catalog,caster,empty,{...request,target:{...target,type}})
+      assert.equal(effect.kind,edition==='2014'?'resolved':'roll')
+      if(effect.kind==='resolved') assert.deepEqual(effect.health,target.health)
+    }
+    assert.throws(()=>heal(catalog,caster,empty,{...request,verbal:false}),/COMPONENT/)
+    assert.throws(()=>heal(catalog,caster,empty,{...request,target:{...target,touched:false,feet:61}}),/RANGE/)
+    assert.throws(()=>heal(catalog,caster,empty,request,{edition,id:'bad',faces:[1]}),/ROLL_BINDING/)
+  }
+  const cast={kind:'cast',pool:'spell',rank:1,spellLevel:1} as const
+  const normal=changeSlots(mixed,empty,cast)
+  const both=changeSlots(mixed,normal,{...cast,pool:'pact'})
+  assert.deepEqual(changeSlots(mixed,both,{kind:'shortRest'}),normal)
+  assert.deepEqual(changeSlots(mixed,both,{kind:'longRest'}),empty)
+  assert.throws(()=>changeSlots(mixed,both,{...cast,pool:'pact'}),/RANGE/)
+  assert.throws(()=>changeSlots(mixed,both,{...cast,spellLevel:2}),/RANGE/)
+  assert.throws(()=>changeSlots(mixed,both,{...cast,pool:'pact',rank:2}),/PACT/)
+  assert.equal(empty.spell[0],0)
+  const array={Strength:15,Dexterity:14,Constitution:13,Intelligence:12,Wisdom:10,Charisma:8}
+  if(edition==='2024'){
+    const minimum={Strength:8,Dexterity:8,Constitution:8,Intelligence:8,Wisdom:8,Charisma:8}
+    for(const [offset,cost] of [0,1,2,3,4,5,7,9].entries())
+      assert.equal(api.pointBuy({...minimum,Strength:8+offset}).cost,cost)
+    assert.deepEqual(api.pointBuy(array),{cost:27,remaining:0})
+    assert.equal(api.pointBuy({...array,Strength:9,Dexterity:11}).remaining,12)
+    assert.throws(()=>api.pointBuy({...array,Charisma:9}),/RANGE/)
+    assert.throws(()=>api.pointBuy({...array,Strength:16}),/RANGE/)
+  } else assert.throws(()=>api.pointBuy(array),/EDITION/)
+  const spent=spend(mixed.spellSlots,Array(9).fill(0),1)
+  assert.equal(spent[0],1)
+  assert.throws(()=>spend(mixed.spellSlots,spent,9),/RANGE/)
+  // Skill table defaults, with an explicit alternate ability when adjudicated.
+  const groups=['Athletics','Acrobatics|Sleight of Hand|Stealth','',
+    'Arcana|History|Investigation|Nature|Religion','Animal Handling|Insight|Medicine|Perception|Survival',
+    'Deception|Intimidation|Performance|Persuasion']
+  for(const key of index.category.skill){
+    const i=groups.findIndex(group=>group.split('|').includes(get(key).name))
+    assert(i>=0)
+    const expected=Math.floor((scores[abilities[i]]-10)/2)
+    assert.equal(api.skill(base,key,'none'),expected)
+    assert.equal(api.skill(base,key,'proficient'),expected+2)
+    assert.equal(api.skill(base,key,'expertise'),expected+4)
+    assert.equal(api.skill(base,key,'none','Strength'),1)
+    const test={id:'check',target:expected+12,advantage:false,disadvantage:false,exhaustion:0}
+    for(const face of [9,10]) assert.deepEqual(api.skillTest(base,key,'proficient',test,{edition,id:'check',faces:[face]}),
+      {face,total:expected+2+face,success:face===10,critical:false})
+  }
+}

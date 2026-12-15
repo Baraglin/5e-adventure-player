@@ -146,18 +146,21 @@ for (const edition of Object.keys(editions) as Edition[]) {
   }
   const coverage={edition,source:pin.sha256,records:candidates}
   writeFileSync(root+'coverage.json',JSON.stringify(coverage))
+  const content=verifyContents(edition,stats.content.digest,stats.digest,records)
   editionsReport[edition]={source:pin.sha256,sourceBytes:readFileSync(root+'source.pdf').length,
-    content:verifyContents(edition,stats.content.digest,stats.digest,records),
+    content,
     pages:audit.length,differingPages:deviations.map((x:any)=>x.page),inventory:counts,
     candidates:candidates.length,compiledPrimitives:records.length,testedPrimitives:suite.size,
-    verifiedCompleteEntries:candidates.filter((r:any)=>r.verified).length,artifact:stats,coverageDigest:sha(JSON.stringify(coverage))}
+    verifiedCompleteEntries:content.verifiedRows,artifact:stats,coverageDigest:sha(JSON.stringify(coverage))}
   console.log(edition,suite.size,'primitive suites passed')
 }
 const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candidate-index','primitive-build','primitive-tests',
-    'ordered-pages','spell-and-class-links','class-progression','statblock-and-items','source-partitions','source-roundtrip','core-table-rows'],
+    'ordered-pages','spell-and-class-links','class-progression','statblock-and-items','source-partitions','source-roundtrip','core-table-rows','class-base-statistics','skill-rolls','slot-capacity-and-use','2024-point-buy','2024-hp-rows',
+    'four-citation-targets','armor-base','halfling-reroll','amp-slice-proposals','travel-duration','fixed-challenge-audit','single-target-healing-effects'],
   sourceInventory:'page-complete, five signature families reconciled, semantic denominator open',registration:'open',mechanics:'open',
-  indexes:'source partitions and primitive bindings',conformance:'primitive-only',editions:editionsReport,
-  findings:['preserve apostrophe mappings and reconcile all semantic boundaries, tables and references',
+  indexes:'source partitions and primitive bindings',conformance:'primitives, character components, travel, ratings, AMP proposals and isolated record tests',editions:editionsReport,
+  findings:['2024 publisher conflicts: Flaming Sphere school, Mind Spike and Phantasmal Force lists, Young White Dragon unsigned save. Archmage printed XP differs from CR table',
+    'preserve apostrophe mappings and reconcile all semantic boundaries, tables and references',
     'normalize and index remaining entries with edition-specific rules and adjudication evidence',
     'complete character, dice, combat, spells, equipment and all other mechanics',
     'complete AMP integration, interaction tests and full-catalogue performance qualification']}

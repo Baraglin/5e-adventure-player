@@ -12,18 +12,45 @@
     "statblock-and-items",
     "source-partitions",
     "source-roundtrip",
-    "core-table-rows"
+    "core-table-rows",
+    "class-base-statistics",
+    "skill-rolls",
+    "slot-capacity-and-use",
+    "2024-point-buy",
+    "2024-hp-rows",
+    "four-citation-targets",
+    "armor-base",
+    "halfling-reroll",
+    "amp-slice-proposals",
+    "travel-duration",
+    "fixed-challenge-audit",
+    "single-target-healing-effects"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
   "mechanics": "open",
   "indexes": "source partitions and primitive bindings",
-  "conformance": "primitive-only",
+  "conformance": "primitives, character components, travel, ratings, AMP proposals and isolated record tests",
   "editions": {
     "2014": {
       "source": "2504d2a0abb0a4d491a939be4f17910a2dde0312570ab8d208080225ccf0a1f0",
       "sourceBytes": 3158713,
       "content": {
+        "exercised": {
+          "inlineDefinition": 2,
+          "class": 12,
+          "classLevel": 240,
+          "multiclassSlots": 20,
+          "armor": 13,
+          "skill": 18,
+          "spell": 2,
+          "statblock": 317
+        },
+        "verifiedByCategory": {
+          "inlineDefinition": 1,
+          "multiclassSlots": 20
+        },
+        "verifiedRows": 21,
         "registered": 5470,
         "indexed": 5470,
         "byCategory": {
@@ -80,7 +107,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "f2398c88856bd580389e381d84d6e15fb7c2810a00c2c817a9b89edf9c35e099"
+        "sourceCoverage": "a7c424893169881808cae1598bae3d7c0b4222deefcbb62cf165f3c2bb84cd54"
       },
       "pages": 403,
       "differingPages": [
@@ -147,13 +174,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 0,
+      "verifiedCompleteEntries": 21,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "9f1834f7370d053b6c0c9309dc139a443bd5e7545a4646a64b1341ce6b12163b",
-          "indexBytes": 1311400,
-          "partitionBytes": 3030292
+          "digest": "d260ce9dd7ce6c0dec5e06c8825d3b0dcb446da2f86c87e1ce6666b8c3879648",
+          "indexBytes": 1357769,
+          "partitionBytes": 3074119
         },
         "bytes": 7899,
         "normalized": 4370,
@@ -165,8 +192,26 @@
       "source": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
       "sourceBytes": 6031375,
       "content": {
-        "registered": 6292,
-        "indexed": 6292,
+        "exercised": {
+          "skill": 18,
+          "tableRow": 16,
+          "multiclassSlots": 20,
+          "class": 12,
+          "classLevel": 240,
+          "inlineDefinition": 1,
+          "armor": 13,
+          "spell": 2,
+          "section": 2,
+          "statblock": 330
+        },
+        "verifiedByCategory": {
+          "tableRow": 16,
+          "multiclassSlots": 20,
+          "inlineDefinition": 1
+        },
+        "verifiedRows": 37,
+        "registered": 6300,
+        "indexed": 6300,
         "byCategory": {
           "legal": 1,
           "contents": 2,
@@ -175,7 +220,7 @@
           "section": 705,
           "inlineDefinition": 949,
           "table": 194,
-          "tableRow": 313,
+          "tableRow": 321,
           "skill": 18,
           "multiclassSlots": 20,
           "class": 12,
@@ -221,41 +266,7 @@
         "orderedPages": 364,
         "bodyLines": 46507,
         "directCitations": 118,
-        "ambiguousCitations": [
-          {
-            "at": 13142,
-            "matches": [
-              "776ab69fdfa5df98e559a932",
-              "b750fd1bb0ec551ba528d1aa"
-            ],
-            "title": "Improvised Weapons"
-          },
-          {
-            "at": 24694,
-            "matches": [
-              "8477ac6ce02c919fb406f796",
-              "642c303c4d9725c2b99524da"
-            ],
-            "title": "Vehicles."
-          },
-          {
-            "at": 24941,
-            "matches": [
-              "1dfeeace79b610693567b01b",
-              "e7342811d629d8715f3c083a",
-              "620c31833b5e7e9a2087ba02"
-            ],
-            "title": "Travel Pace"
-          },
-          {
-            "at": 25866,
-            "matches": [
-              "420aa40b30bb6068d773bc36",
-              "44233c8639e46dfee42734b9"
-            ],
-            "title": "Poison"
-          }
-        ],
+        "ambiguousCitations": [],
         "sourceFindings": [
           [
             "unsigned-save",
@@ -272,7 +283,9 @@
               44,
               139
             ],
-            "Evocation"
+            "Evocation",
+            "Flaming Sphere",
+            "conjuration"
           ],
           [
             "list-school",
@@ -280,7 +293,9 @@
               68,
               104
             ],
-            "Evocation"
+            "Evocation",
+            "Flaming Sphere",
+            "conjuration"
           ],
           [
             "list-school",
@@ -288,7 +303,9 @@
               80,
               49
             ],
-            "Evocation"
+            "Evocation",
+            "Flaming Sphere",
+            "conjuration"
           ],
           [
             "class-lists",
@@ -316,9 +333,19 @@
           [
             "no-class-list",
             "Phantasmal Force"
+          ],
+          [
+            "challenge-xp",
+            "Archmage",
+            [
+              305,
+              49
+            ],
+            8000,
+            8400
           ]
         ],
-        "sourceCoverage": "9065938027bb067dfd6a9d5782cf947783120fd298309ef8221ab0b3169bdb69"
+        "sourceCoverage": "85c2108933ad2a42228d1dabd0c133be225712ddf1022957af6dad3739e191b9"
       },
       "pages": 364,
       "differingPages": [],
@@ -387,13 +414,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 0,
+      "verifiedCompleteEntries": 37,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "4590f5ace01751f7f9b18ca724277ed674a215a726b24592d1d9ede645ba1ab5",
-          "indexBytes": 1481283,
-          "partitionBytes": 3251616
+          "digest": "c11eb15c9209c8a338688357688d17cdd13da5a0b9525e0f5e7deea9ee26deba",
+          "indexBytes": 1534104,
+          "partitionBytes": 3299887
         },
         "bytes": 7922,
         "normalized": 4396,
@@ -403,6 +430,7 @@
     }
   },
   "findings": [
+    "2024 publisher conflicts: Flaming Sphere school, Mind Spike and Phantasmal Force lists, Young White Dragon unsigned save. Archmage printed XP differs from CR table",
     "preserve apostrophe mappings and reconcile all semantic boundaries, tables and references",
     "normalize and index remaining entries with edition-specific rules and adjudication evidence",
     "complete character, dice, combat, spells, equipment and all other mechanics",

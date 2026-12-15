@@ -1,3 +1,5 @@
+import {verifyCharacter} from './character.ts'
+import {compile as compileRules} from '../../tools/srd/build.ts'
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {directory,json,pins,sha} from '../../tools/srd/build.ts'
@@ -65,6 +67,10 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const bySource=new Map(records.map(row=>[row.id,row]))
   const baseline=census(readFileSync(root+'poppler.txt','utf8'),edition)
   const byId=new Map(primitives.map(r=>[r.id,r]))
+  verifyCharacter({index,load,rules:compileRules(edition,primitives)})
+  const tested:Record<string,string>={armor:'armor',skill:'skillTest',multiclassSlots:'slots',class:'eligible',classLevel:'derive'}
+  const exercised:Record<string,number>={}
+  const verifiedByCategory:Record<string,number>={}
   const coverage=records.map(r=>{
     const row=resolveSource(index,edition,r.id,load)
     assert.deepEqual(row,r)
@@ -103,11 +109,20 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
       assert.equal(r.data.proficiency,2+Math.floor((Number(r.data.level)-1)/4))
     }
     const binding=byId.get(r.id)
+    const table=r.category==='tableRow'?bySource.get(String(r.data.parent))!.name:''
+    const op=Object.hasOwn(index.healing,r.id)?'heal':r.category==='statblock'&&r.data.rating&&!(r.data.rating as {review:boolean}).review?'challenge':
+      r.id===index.progression['travel:extended'][0]?'march':
+      r.id===index.progression['travel:altitude']?.[0]?'durationUnits':
+      r.id===index.progression['halfling:luck'][0]?'halflingReroll':table==='Ability Score Point Costs'?'pointBuy':
+      ['Level 1 Hit Points by Class','Fixed Hit Points by Class'].includes(table)?'fixedHP':tested[r.category]
+    if(op) exercised[r.category]=(exercised[r.category]??0)+1
+    const complete=r.category==='multiclassSlots'||op==='pointBuy'||op==='fixedHP'||op==='halflingReroll'
+    if(complete) verifiedByCategory[r.category]=(verifiedByCategory[r.category]??0)+1
     return {id:r.id,category:r.category,location:r.location,inventoried:true,normalized:true,
-      indexed:true,mechanicalStatus:binding?'primitive-tested':'unclassified',
-      handlers:binding?.capability==='deterministic'?[binding.rule.op]:[],
-      dependencies:index.dependencies[r.id]??[],tests:['content-roundtrip',...(binding?.tests??[])],
-      conformance:false,verified:false,finding:'review-meaning-and-exceptions'}
+      indexed:true,mechanicalStatus:complete?'verified':op?'partial':binding?'primitive-tested':'unclassified',
+      handlers:op?[op]:binding?.capability==='deterministic'?[binding.rule.op]:[],
+      dependencies:index.dependencies[r.id]??[],tests:['content-roundtrip',...(op?['character/'+op]:[]),...(binding?.tests??[])],
+      conformance:complete,verified:complete,finding:complete?null:'review-meaning-and-exceptions'}
   })
   for(const [key,n] of Object.entries(baseline)) assert.equal(counts[key],n,key)
   assert.equal(counts.multiclassSlots,20)
@@ -155,13 +170,15 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   assert.equal(get('skill','Performance').data.ability,'Charisma')
   assert.equal(count('spellListRow').length,edition==='2014'?778:875)
   if(edition==='2024'){
+    assert.deepEqual(corpus.citations.filter(c=>c.matches.length!==1).map(c=>c.title),[])
+    assert.equal(corpus.findings.length,8)
     assert.equal(get('spell','Flaming Sphere').data.school,'conjuration')
     assert.deepEqual(get('spell','Phantasmal Force').data.lists,[])
     assert.equal(corpus.findings.filter(x=>Array.isArray(x)&&x[0]==='list-school').length,3)
   } else assert.equal(corpus.findings.length,0)
   const content=JSON.stringify({edition,source:index.source,records:coverage})
   writeFileSync(root+'source-coverage.json',content)
-  return {registered:coverage.length,indexed,byCategory:counts,creatureSections:parts,
+  return {exercised,verifiedByCategory,verifiedRows:coverage.filter(r=>r.verified).length,registered:coverage.length,indexed,byCategory:counts,creatureSections:parts,
     progressionLinks:{baseLinks,subclassLinks},publisherStatIndex:independentlyNamed.size,
     reconciledSignatures:baseline,orderedPages:index.pages.length,bodyLines:corpus.lines.length,
     directCitations:corpus.citations.length,ambiguousCitations:corpus.citations.filter(c=>c.matches.length!==1),
