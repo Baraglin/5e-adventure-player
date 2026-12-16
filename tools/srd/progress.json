@@ -41,7 +41,12 @@
     "fighter-resources-and-rerolls",
     "timed-potions-and-study",
     "class-spell-casting-checks",
-    "six-cantrip-effect-proposals"
+    "six-cantrip-effect-proposals",
+    "atomic-healing-restoration-protection-speed",
+    "area-healing-and-cantrip-impacts",
+    "form-restricted-melee-and-series-commit",
+    "second-wind-and-tactical-shift",
+    "inventory-dose-and-study-commit"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -104,16 +109,17 @@
         },
         "verifiedByCategory": {
           "inlineDefinition": 1,
-          "classSection": 1,
+          "classSection": 2,
           "multiclassSlots": 20,
           "tableRow": 80,
           "section": 3,
+          "spell": 15,
           "magicItem": 20,
           "resistanceOption": 30,
-          "creaturePart": 176,
+          "creaturePart": 539,
           "condition": 4
         },
-        "verifiedRows": 335,
+        "verifiedRows": 714,
         "registered": 5500,
         "indexed": 5500,
         "byCategory": {
@@ -171,7 +177,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "474c5156da4be51a8e5491d59e3f586beb17113b29b75b5dae0a62e8db3d6174"
+        "sourceCoverage": "c4dc91e50d390bee937cc7d299b2c64610a462dbe3776b1ffabd495b69bf1115"
       },
       "pages": 403,
       "differingPages": [
@@ -238,13 +244,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 335,
+      "verifiedCompleteEntries": 714,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "e3916a13c22701f98bc5327320e2cd1c811eb44cc2c66ae89b2b3512b5697276",
+          "digest": "0cc9d2c887212a8b73636756d014f37a91f75e2b75dd2401c4417aba66339c55",
           "indexBytes": 1431160,
-          "partitionBytes": 3425740
+          "partitionBytes": 3425982
         },
         "bytes": 7899,
         "normalized": 4370,
@@ -309,15 +315,16 @@
           "tableRow": 90,
           "section": 1,
           "multiclassSlots": 20,
-          "levelFeature": 3,
+          "levelFeature": 5,
           "inlineDefinition": 1,
-          "creaturePart": 145,
+          "spell": 15,
+          "creaturePart": 414,
           "condition": 4,
           "glossary": 2,
           "magicItem": 20,
           "resistanceOption": 30
         },
-        "verifiedRows": 316,
+        "verifiedRows": 602,
         "registered": 6330,
         "indexed": 6330,
         "byCategory": {
@@ -454,7 +461,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "3085bb2474da0cf4370deff20eb7e03e9fe9152412b888d8e6ed2797c95d171a"
+        "sourceCoverage": "af2d8d0bf50b5248a181bb51da06d5a397312ab5a0108eaa986eae1c149aff70"
       },
       "pages": 364,
       "differingPages": [],
@@ -523,13 +530,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 316,
+      "verifiedCompleteEntries": 602,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "237d85c99629de4c8d2b448f002277f8c9b0b2dd3427b4563050bcba41bdf903",
+          "digest": "421cffea776f1123c8e7fd7d3b64ddadf17df6bf81f3b77ff77e8a61d60ad37d",
           "indexBytes": 1615521,
-          "partitionBytes": 3652299
+          "partitionBytes": 3652325
         },
         "bytes": 7922,
         "normalized": 4396,
@@ -543,7 +550,7 @@
     "preserve apostrophe mappings and reconcile all semantic boundaries, tables and references",
     "normalize and index remaining entries with edition-specific rules and adjudication evidence",
     "complete character, dice, combat, spells, equipment and all other mechanics",
-    "resolve duration stacking, reaction sequencing, creature actions and class feature effects",
+    "complete exceptional stacking, interrupts beyond Shield, action riders, object recovery and class features",
     "complete AMP integration, interaction tests and full-catalogue performance qualification"
   ]
 }

@@ -205,6 +205,12 @@ export function timedDose(catalog:Catalog,event:TimedDose){
   return {remaining,effect:{item:event.item,start,giant:event.giant}}
 }
 
+export function doseActive(catalog:Catalog,dose:ReturnType<typeof timedDose>['effect'],now:number){
+  const entry=rule(catalog,dose.item)
+  if(entry.kind!=='giant'&&entry.kind!=='duration') throw Error('POTION')
+  return now-bounded(dose.start,0,now)<(entry.kind==='giant'?3600:entry.seconds)
+}
+
 export function potionEffects(catalog:Catalog,effects:readonly ReturnType<typeof timedDose>['effect'][],
   now:number,strength:number,speed:number){
   bounded(effects.length,0,256)
@@ -213,11 +219,10 @@ export function potionEffects(catalog:Catalog,effects:readonly ReturnType<typeof
   let water=false,climb=false
   for(const dose of effects){
     const entry=rule(catalog,dose.item)
-    const age=now-bounded(dose.start,0,now)
+    if(!doseActive(catalog,dose,now)) continue
     if(entry.kind==='giant'){
-      if(age<3600) score=Math.max(score,giantScore(entry.scores,dose.giant))
+      score=Math.max(score,giantScore(entry.scores,dose.giant))
     }else if(entry.kind==='duration'){
-      if(age>=entry.seconds) continue
       if(entry.effect==='water') water=true
       else climb=true
     }else throw Error('POTION')

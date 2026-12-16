@@ -21,6 +21,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     advantage:false,disadvantage:false,surprised:false,exhaustion:0}],[{id:'start/0',edition,faces:[5]}])
   assert.equal(start.kind,'ready')
   const turn={actor:'a',speed:30,incapacitated:false}
+  const maxima=new Map<string,number>()
   let simple=0,paired=0,multi=0
   for(const action of index.category.creaturePart){
     const row=load(index.primary[action]).values[action]
@@ -55,7 +56,13 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     const [header,hit]=text.split(' Hit: ')
     const reach=Number(header.split('reach ')[1].split(' ')[0])
     const bonus=Number(header.split(': ')[1].split(/[ ,]/)[0].replace('−','-'))
-    const intent={...base,attacker:String(row.data.parent),action,context:{...context,distance:reach}}
+    const form=header.split('(')[1]?.split(' ')[0]
+    const intent={...base,form,attacker:String(row.data.parent),action,context:{...context,distance:reach}}
+    if(form){
+      assert.throws(()=>strike(catalog,{...intent,form:undefined}),/FORM/)
+      assert.throws(()=>strike(catalog,{...intent,form:'Other'}),/FORM/)
+      if(header.includes(' or Hybrid Form Only')) assert.equal(strike(catalog,{...intent,form:'Hybrid'}).kind,'attack')
+    }
     const parts=hit.slice(0,-1).split(' plus ')
     assert.equal(parts.length,row.strike.components.length)
     if(parts.length===1) simple++
@@ -88,10 +95,11 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.roll.total,face+bonus)
       assert.equal(result.roll.critical,face===20)
       assert.deepEqual(result.components.map(c=>({type:c.damage.toLowerCase(),raw:c.value})),expected)
+      if(face===15) maxima.set(action,expected.reduce((n,c)=>n+c.raw,0))
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
   assert.deepEqual([simple,paired],edition==='2014'?[289,40]:[132,89])
   assert.equal(multi,edition==='2014'?34:48)
-  return {simple,paired,multi}
+  return {counts:{simple,paired,multi},maxima}
 }

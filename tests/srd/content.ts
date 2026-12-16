@@ -1,3 +1,4 @@
+import {verifyEffects} from './effects.ts'
 import {verifyCasting} from './casting.ts'
 import {verifyFighter} from './fighter.ts'
 import {verifyStrikes} from './strikes.ts'
@@ -87,7 +88,8 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   verifyConditions(catalog)
   const creatureChecks=verifyCreatures(catalog)
   const traitChecks=verifyTraits(catalog,corpus)
-  const strikeChecks=verifyStrikes(catalog,corpus)
+  const {counts:strikeChecks,maxima}=verifyStrikes(catalog,corpus)
+  const resolved=verifyEffects(catalog,maxima)
   const fighterBindings=new Map(Object.entries(index.progression)
     .filter(([k])=>k.startsWith('fighter:')&&k!=='fighter:class')
     .map(([k,v])=>[v[0],k.slice(8)]))
@@ -167,11 +169,12 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
         r.id===index.progression['halfling:luck'][0]?'halflingReroll':table==='Ability Score Point Costs'?'pointBuy':
         ['Level 1 Hit Points by Class','Fixed Hit Points by Class'].includes(table)?'fixedHP':tested[r.category])
     if(op) exercised[r.category]=(exercised[r.category]??0)+1
-    const complete=Boolean(feature&&['Indomitable','Tactical Mind','Studied Attacks'].includes(feature))||Boolean(trait)||op==='resistanceOption'||op==='conditions'&&['Blinded','Deafened','Poisoned','Restrained'].includes(name)||
+    const complete=resolved.has(r.id)||Boolean(feature&&['Indomitable','Tactical Mind','Studied Attacks'].includes(feature))||Boolean(trait)||op==='resistanceOption'||op==='conditions'&&['Blinded','Deafened','Poisoned','Restrained'].includes(name)||
       ['Dodge','Disengage','Difficult Terrain'].includes(action??'')||Boolean(item)||tables.has(table)||
       r.category==='multiclassSlots'||op==='pointBuy'||op==='fixedHP'||op==='halflingReroll'
     if(complete) verifiedByCategory[r.category]=(verifiedByCategory[r.category]??0)+1
     const handlers=op?[op]:binding?.capability==='deterministic'?[binding.rule.op]:[]
+    if(resolved.has(r.id)) handlers.push(resolved.get(r.id)!)
     if(casting?.cantrip) handlers.push('cantrip')
     if(index.healing[r.id]) handlers.push('heal')
     if(multi) handlers.push('nextStrike')
@@ -190,7 +193,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     return {id:r.id,category:r.category,location:r.location,inventoried:true,normalized:true,
       indexed:true,mechanicalStatus:complete?'verified':op?'partial':binding?'primitive-tested':'unclassified',
       handlers,
-      dependencies:index.dependencies[r.id]??[],tests:['content-roundtrip',...(op?handlers.map(h=>suite+'/'+h):[]),...(binding?.tests??[])],
+      dependencies:index.dependencies[r.id]??[],tests:['content-roundtrip',...(op?handlers.map(h=>(resolved.get(r.id)===h?'effects':suite)+'/'+h):[]),...(binding?.tests??[])],
       conformance:complete,verified:complete,finding:complete?null:'review-meaning-and-exceptions'}
   })
   for(const [key,n] of Object.entries(baseline)) assert.equal(counts[key],n,key)

@@ -85,6 +85,7 @@ export function occupied(catalog:Catalog,space:Space){
 type Event=
   | {kind:'end'}
   | {kind:'attack'}
+  | {kind:'spend',cost:'action'|'bonus'}
   | {kind:'react',trigger:string}
   | {kind:'move',feet:number,difficult:boolean,space?:Space,stopInside?:boolean}
   | {kind:'condition'}
@@ -133,9 +134,11 @@ export function turn(catalog:Catalog,state:Battle,context:Context,event:Event):B
     next.spent+=cost
     return next
   }
-  if(event.kind==='attack'){
-    if(incapacitated||!state.action) throw Error('ACTION')
-    next.action=false
+  if(event.kind==='attack'||event.kind==='spend'){
+    const cost=event.kind==='attack'?'action':event.cost
+    if(incapacitated||!['action','bonus'].includes(cost)||!state[cost]) throw Error('ACTION')
+    if(cost==='bonus') requireRule(catalog,'Bonus Actions')
+    next[cost]=false
     return next
   }
   if(event.kind!=='act'||incapacitated||!['action','bonus'].includes(event.cost)||

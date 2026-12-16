@@ -79,7 +79,7 @@ export type CreatureStats={
   initiative:number,score:number|null,saves:Record<string,number|null>
 }
 export type Strike={
-  modifier:number,reach:number,creatureOnly:boolean,
+  modifier:number,reach:number,creatureOnly:boolean,forms?:string[],
   components:{damage:Damage,amount:number,dice:null|{count:number,sides:4|6|8|10|12|20,modifier:number}}[]
 }
 export type Cantrip={

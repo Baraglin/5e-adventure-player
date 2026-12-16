@@ -161,14 +161,16 @@ const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candid
     'resistance-options','combat-turn-costs','condition-projection','concentration-saves',
     'creature-skills-senses-defenses','creature-ac-and-movement','eight-trait-families',
     'plain-melee-effects','fully-linked-multiattack-sequences','fighter-resources-and-rerolls',
-    'timed-potions-and-study','class-spell-casting-checks','six-cantrip-effect-proposals'],
+    'timed-potions-and-study','class-spell-casting-checks','six-cantrip-effect-proposals','atomic-healing-restoration-protection-speed',
+    'area-healing-and-cantrip-impacts','form-restricted-melee-and-series-commit',
+    'second-wind-and-tactical-shift','inventory-dose-and-study-commit'],
   sourceInventory:'page-complete, five signature families reconciled, semantic denominator open',registration:'open',mechanics:'open',
   indexes:'source partitions and primitive bindings',conformance:'partial, see content.verifiedByCategory and creatureChecks',editions:editionsReport,
   findings:['2024 publisher conflicts: Flaming Sphere school, Mind Spike and Phantasmal Force lists, Young White Dragon unsigned save. Archmage printed XP differs from CR table',
     'preserve apostrophe mappings and reconcile all semantic boundaries, tables and references',
     'normalize and index remaining entries with edition-specific rules and adjudication evidence',
     'complete character, dice, combat, spells, equipment and all other mechanics',
-    'resolve duration stacking, reaction sequencing, creature actions and class feature effects',
+    'complete exceptional stacking, interrupts beyond Shield, action riders, object recovery and class features',
     'complete AMP integration, interaction tests and full-catalogue performance qualification']}
 const file='tools/srd/progress.json'
 const serialized=JSON.stringify(manifest,null,2)+'\n'

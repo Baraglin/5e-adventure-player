@@ -15,7 +15,7 @@ type Target={
   health:Health,statblock?:string,defenses:Partial<Record<Damage,Flags>>
 }
 type Intent={
-  id:string,attacker:string,action:string,actor:Parameters<typeof attack>[1],
+  id:string,attacker:string,form?:string,action:string,actor:Parameters<typeof attack>[1],
   allies:Parameters<typeof packAdvantage>[2],context:Parameters<typeof attack>[3],
   advantage:boolean,disadvantage:boolean,exhaustion:number,source:Parameters<typeof creatureDamage>[4],
   target:Target
@@ -31,6 +31,7 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   const spec=row.strike
   if(!id||id.length>96||!target.id||!spec||row.data.parent!==attacker||index.source!==rules.source)
     throw Error('STRIKE_BINDING')
+  if(spec.forms&&(!intent.form||!spec.forms.includes(intent.form))) throw Error('FORM')
   if(!['object','creature'].includes(target.kind)||target.kind==='object'&&(spec.creatureOnly||target.statblock)||
     context.distance>spec.reach||!intent.source.attack) throw Error('TARGET')
   validateHealth(target.health)

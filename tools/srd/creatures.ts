@@ -220,6 +220,8 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition):Stri
     /^[^.]+\. Melee Attack Roll: ([+−-]\d+), reach (\d+) ft\. Hit: (.+)\.$/
   const match=header.exec(body)
   if(!match) return
+  const restriction=/\(([A-Za-z]+(?: or [A-Za-z]+)?) Form Only\)$/.exec(row.name)
+  if(row.name.includes('(')&&!restriction) return
   const components:Strike['components']=[]
   for(const part of match.at(-1)!.split(' plus ')){
     const m=/^(\d+) (?:\((\d+)d(\d+)(?: ([+−-]) (\d+))?\) )?([A-Za-z]+) damage$/.exec(part)
@@ -237,7 +239,7 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition):Stri
     }
   }
   assert(components.length<=2)
-  return {modifier:Number(match[1].replace('−','-')),reach:Number(match[2]),
+  return {forms:restriction?.[1].split(' or '),modifier:Number(match[1].replace('−','-')),reach:Number(match[2]),
     creatureOnly:edition==='2014'&&match[3]==='creature',components}
 }
 

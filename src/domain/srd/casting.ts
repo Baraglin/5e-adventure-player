@@ -68,7 +68,7 @@ export function planCast(catalog:Catalog,cast:Cast,context:Context){
     else if(cast.growth!=='overgrowth') throw Error('GROWTH')
   }else if(cast.growth!==undefined) throw Error('GROWTH')
   if(cast.ritual) seconds+=600
-  const cost=entry.timing==='bonus'?'bonus':entry.timing==='reaction'?'reaction':'action'
+  const cost:'action'|'bonus'|'reaction'=entry.timing==='bonus'?'bonus':entry.timing==='reaction'?'reaction':'action'
   if(context.available[cost]!==true) throw Error('ACTION')
   const {turn}=context
   const actionCantrip=cost==='action'&&entry.level===0
