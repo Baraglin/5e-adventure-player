@@ -171,7 +171,7 @@ const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candid
     'extra-attacks-and-action-surge','edition-grapple-shove-and-escape','monster-grip-and-linked-restraint',
     'subclass-spell-grant-rows','class-spell-training-and-base-selection',
     'death-save-turns','stabilization-and-recovery','spare-the-dying-and-revivify',
-    'rest-windows-and-hit-dice-settlement'],
+    'rest-windows-and-hit-dice-settlement','aid-overlap-and-expiration','false-life-and-retreat','vision-spells','blur-and-protection-from-energy'],
   sourceInventory:'page-complete, five signature families reconciled, semantic denominator open',registration:'open',mechanics:'open',
   indexes:'source partitions and primitive bindings',conformance:'partial, see content.verifiedByCategory and creatureChecks',editions:editionsReport,
   findings:['2024 publisher conflicts: Flaming Sphere school, Mind Spike and Phantasmal Force lists, Young White Dragon unsigned save. Archmage printed XP differs from CR table',

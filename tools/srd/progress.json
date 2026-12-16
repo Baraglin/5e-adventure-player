@@ -69,7 +69,11 @@
     "death-save-turns",
     "stabilization-and-recovery",
     "spare-the-dying-and-revivify",
-    "rest-windows-and-hit-dice-settlement"
+    "rest-windows-and-hit-dice-settlement",
+    "aid-overlap-and-expiration",
+    "false-life-and-retreat",
+    "vision-spells",
+    "blur-and-protection-from-energy"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -141,14 +145,14 @@
           "tableRow": 123,
           "multiclassSlots": 20,
           "section": 8,
-          "spell": 24,
+          "spell": 31,
           "magicItem": 22,
           "resistanceOption": 30,
           "creaturePart": 647,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 928,
+        "verifiedRows": 935,
         "registered": 5573,
         "indexed": 5573,
         "byCategory": {
@@ -207,7 +211,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "4debbcd30345ad9ea8b0fb025a2978fdfda1ddd5b26e0222d9004c2cd14d1717"
+        "sourceCoverage": "aec2bd3a7226d04ae2b5ee00bd5250d5facb09454b901f704bdefb5d98ade361"
       },
       "pages": 403,
       "differingPages": [
@@ -274,7 +278,7 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 928,
+      "verifiedCompleteEntries": 935,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
@@ -352,7 +356,7 @@
           "multiclassSlots": 20,
           "levelFeature": 23,
           "inlineDefinition": 1,
-          "spell": 25,
+          "spell": 32,
           "creaturePart": 556,
           "condition": 5,
           "glossary": 4,
@@ -360,7 +364,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 842,
+        "verifiedRows": 849,
         "registered": 6393,
         "indexed": 6393,
         "byCategory": {
@@ -498,7 +502,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "2317f1745473d7670b22affa5134cffd80906b5b34aea6ab72249705941275da"
+        "sourceCoverage": "63dae1866a0d32b62bf34e3d458a393f5e65be7b13030aabb49e97da87cbf051"
       },
       "pages": 364,
       "differingPages": [],
@@ -567,7 +571,7 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 842,
+      "verifiedCompleteEntries": 849,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {

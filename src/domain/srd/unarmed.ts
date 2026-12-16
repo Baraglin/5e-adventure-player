@@ -1,5 +1,5 @@
 import type {CheckInput} from './effects.ts'
-import {contest,Transition,distance,grappler,releaseBeyondReach,takeAttack} from './effects.ts'
+import {blurred,contest,Transition,distance,grappler,releaseBeyondReach,takeAttack} from './effects.ts'
 import type {Frame,Catalog,Sight} from './effects.ts'
 import {attack} from './conditions.ts'
 import {conditionImmune,creatureDamage,creatureSave} from './creatures.ts'
@@ -37,8 +37,8 @@ export function unarmed(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
     const result=attack(c,a.status,b.status,{distance:Math.ceil(feet),attackerVisibleToTarget:sight.visible(target,from,actor),
       attackerCanSeeTarget:sight.visible(actor,to,target),defenderDodging:f.battle.actors.find(x=>x.id===target)!.dodging,
       againstGrappler:grappler(attacker,target,false),againstCharmer:cmd.againstCharmer,
-      fearVisible:cmd.fearVisible,canSeeInvisible:cmd.canSeeInvisible},
-      {id,target:b.armor+cmd.cover,modifier,advantage:cmd.advantage,disadvantage:cmd.disadvantage,
+      fearVisible:cmd.fearVisible,canSeeInvisible:a.seeInvisible||cmd.canSeeInvisible},
+      {id,target:b.armor+cmd.cover,modifier,advantage:cmd.advantage,disadvantage:cmd.disadvantage||blurred(c,sight,actor,target,victim),
         exhaustion:attacker.exhaustion},proof)
     if(typeof result!=='object') throw Error('ATTACK')
     if(!('success' in result)) return {kind:'roll',request:result} as const

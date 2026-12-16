@@ -1,6 +1,6 @@
 import {character} from './character.ts'
 import type {Breath} from './registry.ts'
-import {Transition,distance,pay} from './effects.ts'
+import {protectedFrom,Transition,distance,pay} from './effects.ts'
 import type {Frame,Catalog,Sight} from './effects.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {execute} from './rules.ts'
@@ -113,7 +113,7 @@ function impact(t:Transition,spec:Breath,spell:boolean,inside:(id:string,p:Point
   if(typeof total!=='number') return {kind:'damage',roll:total} as const
   for(const [i,{id,response,saved,evasion}] of results.entries()){
     const amount=saved&&evasion?0:saved||evasion?Math.floor(total/2):total
-    const defenses={...response.defenses,resistant:response.defenses.resistant||t.view(id).status.resistant}
+    const defenses={...response.defenses,resistant:response.defenses.resistant||protectedFrom(t.get(id),spec.damage)||t.view(id).status.resistant}
     const block=t.get(id).statblock
     const value=block?creatureDamage(c,block,spec.damage,amount,{attack:false,magic:spell,weapon:false,
       spell,silvered:false,adamantine:false,good:false,blessed:false},defenses):
