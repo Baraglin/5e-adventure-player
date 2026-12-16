@@ -170,8 +170,28 @@ function mobility(data:SourceRow['data']){
 
 export function compileTrait(row:SourceRow,lines:string[],edition:Edition):Trait|undefined{
   const {name}=row
-  if(!/^(Swarm$|Illumination$|False Appearance$|Stone Camouflage$|Sunlight Sensitivity$|Parry$|Reactive$|Devil’s Sight|Echolocation|Web Sense|Blood Frenzy|Ice Walk|Amorphous|Flyby|Magic Weapons|Siege Monster|Standing Leap|Web Walker|Magic Resistance|Pack Tactics|Amphibious|Water Breathing|Spider Climb|Legendary Resistance|Keen |Hold Breath)/.test(name)) return
+  if(!/^(Regeneration$|Incorporeal Movement$|Swarm$|Illumination$|False Appearance$|Stone Camouflage$|Sunlight Sensitivity$|Parry$|Reactive$|Devil’s Sight|Echolocation|Web Sense|Blood Frenzy|Ice Walk|Amorphous|Flyby|Magic Weapons|Siege Monster|Standing Leap|Web Walker|Magic Resistance|Pack Tactics|Amphibious|Water Breathing|Spider Climb|Legendary Resistance|Keen |Hold Breath)/.test(name)) return
   const body=lines.slice(...row.span).join(' ').replaceAll('- ','').toLowerCase()
+  if(name==='Regeneration'){
+    const amount=/regains (\d+) hit points at the start of (?:each of its turns|its turn)/.exec(body)
+    assert(amount)
+    const points=Number(amount[1])
+    if(body.includes('acid or fire damage')){
+      assert(body.endsWith('dies only if it starts its turn with 0 hit points and doesn’t regenerate.'))
+      return {kind:'regeneration',points,mode:'troll'}
+    }
+    assert(body.includes('if it has at least 1 hit point'))
+    if(body.includes('sunlight or running water')){
+      assert(body.includes('radiant damage or damage from holy water'))
+      return {kind:'regeneration',points,mode:'vampire'}
+    }
+    assert(body.endsWith('at least 1 hit point.'))
+    return {kind:'regeneration',points,mode:'living'}
+  }
+  if(name==='Incorporeal Movement'){
+    assert(body.endsWith('can move through other creatures and objects as if they were difficult terrain. it takes 5 (1d10) force damage if it ends its turn inside an object.'))
+    return {kind:'incorporeal'}
+  }
   if(name==='Swarm'){
     const match=/^swarm\. the swarm can occupy another creature’s space and vice versa, and the swarm can move through any opening large enough for a tiny (\w+)\. the swarm can’t regain hit points or gain temporary hit points\.$/.exec(body)
     assert(match)

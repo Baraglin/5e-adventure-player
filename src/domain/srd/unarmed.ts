@@ -53,7 +53,7 @@ export function unarmed(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
       const damage=victim.statblock?creatureDamage(c,victim.statblock,'Bludgeoning',raw,
         {magic:false,attack:true,weapon:false,spell:false,silvered:false,adamantine:false,good:false,blessed:false},flags):
         execute(c.rules,edition,{...flags,op:'defenses',damage:raw}) as number
-      t.hit(target,damage,!!result.critical,cmd.focus)
+      t.hit(target,damage,!!result.critical,cmd.focus,undefined,{types:['Bludgeoning']})
     }else if(cmd.focus) throw Error('UNREQUESTED')
     return {kind:'resolved',frame:t.frame,success:result.success} as const
   }

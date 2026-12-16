@@ -518,7 +518,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         const exhausted=new Transition(c,tx.frame,1)
         exhausted.get('b').legendary!.round=0
         assert.throws(()=>legendaryCost(exhausted,'b',option.id,inLair),/COST/)
-        tx.advance(0,true)
+        tx.advance(0,true,undefined,[],undefined,!modern&&get(owner).name==="Vampire"?{vampire:{sunlight:false,runningWater:false}}:{})
         assert.equal(tx.get('b').legendary,undefined)
         assert.throws(()=>legendaryCost(tx,'b',option.id,inLair),/WINDOW/)
       }
@@ -566,6 +566,80 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const creature=structuredClone(base)
       creature.units.a.statblock=String(row.data.parent)
       const segment={kind:'segment' as const,destination:[5,0,0] as const,feet:5,difficult:false}
+      if(row.trait.kind==='incorporeal'){
+        const enter={...segment,objectPassage:'inside' as const}
+        assert.throws(()=>locomotion(c,base,0,'a',enter),/PHASE/)
+        const inside=locomotion(c,creature,0,'a',enter)
+        assert.equal(inside.battle.spent,10)
+        assert.deepEqual(new Transition(c,inside,1).phaseRequest(),
+          {edition,id:'event/1/phase',quantity:1,sides:10,average:5})
+        assert.throws(()=>advance(inside,1,true),/PHASE_DAMAGE/)
+        const exit=locomotion(c,inside,1,'a',{...segment,destination:[10,0,0],objectPassage:'through'})
+        assert.equal(advance(exit,1,true).units.a.health.hp,30)
+        for(const roll of ['average' as const,{edition,id:'event/1/phase',faces:[8]}]){
+          const turn=new Transition(c,inside,1)
+          turn.advance(1,true,undefined,[],undefined,{phase:{roll,
+            defenses:{resistant:false,immune:false,vulnerable:false}}})
+          assert.equal(turn.get('a').health.hp,roll==='average'?25:22)
+        }
+        creature.units.a.size='Medium'
+        creature.units.b.size='Medium'
+        const occupiedBy={id:'b',stop:false,relation:'hostile' as const}
+        assert.equal(locomotion(c,creature,0,'a',{...segment,occupiedBy}).battle.spent,10)
+      }
+      if(row.trait.kind==='regeneration'){
+        const text=lines.slice(...row.span).join(' ').toLowerCase()
+        const amount=Number(text.split('regains ')[1].split(' ')[0])
+        const vampire=text.includes('holy water')
+        const environment=vampire?{vampire:{sunlight:false,runningWater:false}}:{}
+        const start=advance(creature,0,true)
+        const activate=(type:'Cold'|'Fire'|'Acid'|'Radiant',damage=5,holyWater=false)=>{
+          const turn=new Transition(c,start,1)
+          turn.hit('a',damage,false,undefined,undefined,{types:[type],holyWater})
+          turn.advance(1,true,undefined,[],undefined,environment)
+          return turn.frame
+        }
+        assert.equal(activate('Cold').units.a.health.hp,25+amount)
+        if(text.includes('acid or fire')){
+          const dilemma=word(100)
+          dilemma.units.b.statblock=creature.units.a.statblock
+          const cast=cmd('Power Word Kill')
+          const pending=powerWord(c,dilemma,0,sight,cast,'b',kill)
+          assert.equal(pending.kind,'adjudication')
+          assert.equal(pending.trait,id)
+          assert.equal(dilemma.units.a.resources.spent.spell[8],0)
+          const settle=(priority:'regeneration'|'instantDeath',request=pending.request)=>
+            powerWord(c,dilemma,0,sight,cast,'b',{...kill,ruling:{priority,request}})
+          assert.throws(()=>settle('instantDeath','wrong'),/RULING_BINDING/)
+          for(const priority of pending.choices){
+            const result=settle(priority)
+            assert.equal(result.kind,'resolved')
+            assert.equal(result.frame.units.b.health.hp,priority==='instantDeath'?0:100)
+            assert.equal(result.frame.units.a.resources.spent.spell[8],1)
+          }
+          for(const d of ['Acid','Fire'] as const){
+            assert.equal(activate(d).units.a.health.hp,25)
+            assert.equal(activate(d,30).units.a.health.status,'dead')
+            assert.equal(next(activate(d)).units.a.health.hp,25+amount)
+          }
+          assert.equal(activate('Cold',30).units.a.health.hp,amount)
+          const prevented=new Transition(c,start,1)
+          prevented.add('a',{kind:'noHealing',owner:'b',source:spell('Chill Touch').id,until:{kind:'time',at:10}})
+          prevented.hit('a',30,false,undefined,undefined,{types:['Cold']})
+          prevented.advance(1,true)
+          assert.equal(prevented.get('a').health.status,'dead')
+          assert.equal(prevented.get('a').diedAt,1)
+        }else if(vampire){
+          assert.throws(()=>advance(start,1,true),/VAMPIRE_ENVIRONMENT/)
+          assert.equal(activate('Radiant').units.a.health.hp,25)
+          assert.equal(activate('Cold',5,true).units.a.health.hp,25)
+          for(const sunlight of [true,false]){
+            const turn=new Transition(c,start,1)
+            turn.advance(1,true,undefined,[],undefined,{vampire:{sunlight,runningWater:!sunlight}})
+            assert.equal(turn.get('a').health.hp,30)
+          }
+        }else assert.equal(activate('Fire').units.a.health.hp,25+amount)
+      }
       if(row.trait.kind==='swarm'){
         creature.units.a.size='Medium'
         creature.units.b.size='Medium'

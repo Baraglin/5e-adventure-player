@@ -105,7 +105,7 @@ export function descend(c:Catalog,f:Frame,revision:number,actor:string,input:Lan
   const amount=u.statblock?creatureDamage(c,u.statblock,'Bludgeoning',reduced,
     {attack:false,magic:false,weapon:false,spell:false,silvered:false,adamantine:false,good:false,blessed:false},flags):
     execute(c.rules,edition,{...flags,op:'defenses',damage:reduced}) as number
-  t.hit(actor,amount,false,proof.focus)
+  t.hit(actor,amount,false,proof.focus,undefined,{types:['Bludgeoning']})
   if(amount&&!status.has('Prone')&&(!u.statblock||!conditionImmune(c,u.statblock,prone,{})))
     t.add(actor,{owner:actor,source:hazard[0],kind:'condition',id:prone,until:{kind:'permanent'}})
   delete u.falling

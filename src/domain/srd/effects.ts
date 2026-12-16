@@ -1,6 +1,7 @@
 import {execute} from './rules.ts'
-import {sizes} from './registry.ts'
-import {swarmMember,sunPenalty,reactive,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
+import type {Damage} from './registry.ts'
+import {damageTypes,sizes} from './registry.ts'
+import {regeneration,incorporeal,swarmMember,sunPenalty,reactive,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
 import {character,changeSlots,spellTraining,prepareClass} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {turn} from './combat.ts'
@@ -35,6 +36,7 @@ type Effect={source:string,owner:string,until:Deadline,focus?:string}&(
   | {kind:'speed'|'armor',amount:number}
   | {kind:'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
 export type Unit={
+  regenerationBlocked?:boolean,insideObject?:boolean,
   wakeAt?:number,diedAt?:number,diamonds?:Record<string,number>,deathModifier?:number,
   falling?:{feet:number,remaining:number,round?:number,slow?:boolean,expires?:number},
   size?:typeof sizes[number],strengthSave?:number,hero?:Hero,discharged?:string,legendary?:{spent:number,round:number,turn:number},
@@ -114,6 +116,11 @@ function adjustAid(u:Unit,previous:number){
   h.successes=h.failures=0
 }
 
+type DamageOrigin={types:Damage[],holyWater?:boolean}
+type Boundary={
+  vampire?:{sunlight:boolean,runningWater:boolean},
+  phase?:{roll:Evidence|'average',defenses:Parameters<typeof creatureDamage>[5],focus?:Evidence}
+}
 export class Transition {
   readonly frame:Frame
   readonly catalog:Catalog
@@ -189,9 +196,17 @@ export class Transition {
     if(result.ended) for(const target of Object.values(this.frame.units))
       target.effects=target.effects.filter(e=>e.owner!==actor||e.focus!==result.ended)
   }
-  hit(target:string,amount:number,critical:boolean,proof?:Evidence,request=this.id+'/focus'){
+  hit(target:string,amount:number,critical:boolean,proof?:Evidence,request=this.id+'/focus',origin?:DamageOrigin){
     const u=this.get(target)
+    const regen=u.statblock?regeneration(this.catalog,u.statblock):undefined
+    if(amount>0&&regen&&regen.mode!=='living'){
+      if(!origin||!origin.types.length||origin.types.length>damageTypes.length||
+        !origin.types.every(d=>damageTypes.includes(d))) throw Error('DAMAGE_ORIGIN')
+      if(regen.mode==='troll'?origin.types.some(d=>d==='Acid'||d==='Fire'):
+        origin.holyWater||origin.types.includes('Radiant')) u.regenerationBlocked=true
+    }
     u.health=changeHealth(u.health,{kind:'hit',amount,critical})
+    if(regen?.mode==='troll'&&!u.health.hp) u.health={...u.health,status:'stable',successes:0,failures:0}
     if(u.health.status==='dead') u.diedAt=this.frame.time
     this.refresh(target)
     if(u.focus&&amount>0) this.focus(target,{kind:'damage',amount,id:request,
@@ -209,12 +224,32 @@ export class Transition {
     u.health=changeHealth(u.health,{kind:'stabilize'})
     u.wakeAt=bounded(this.frame.time+3600*bounded(evidence.faces[0],1,4),0,Number.MAX_SAFE_INTEGER)
   }
-  advance(to:number,endTurn:boolean,recharge?:Evidence,saves:Evidence[]=[],death?:{die:Evidence,wake?:Evidence}){
+  phaseRequest(){
+    const actor=this.frame.battle.actors[this.frame.battle.current].id
+    const u=this.get(actor)
+    if(!u.insideObject||u.health.status==='dead') return null
+    if(!u.statblock||!incorporeal(this.catalog,u.statblock)) throw Error('PHASE_DAMAGE')
+    return {edition:this.catalog.index.edition,id:this.id+'/phase',quantity:1,sides:10,average:5} as const
+  }
+  advance(to:number,endTurn:boolean,recharge?:Evidence,saves:Evidence[]=[],death?:{die:Evidence,wake?:Evidence},boundary:Boundary={}){
     const f=this.frame
     f.time=bounded(to,f.time,Number.MAX_SAFE_INTEGER)
     const old=f.battle
     const actor=old.actors[old.current].id
     const u=this.get(actor)
+    const request=endTurn?this.phaseRequest():null
+    if(request){
+      const phase=boundary.phase
+      if(!phase||!u.statblock) throw Error('PHASE_DAMAGE')
+      const die=phase.roll
+      if(die!=='average'&&(die.edition!==request.edition||die.id!==request.id||
+        die.faces.length!==request.quantity)) throw Error('ROLL_BINDING')
+      const amount=die==='average'?request.average:bounded(die.faces[0],1,request.sides)
+      const damage=creatureDamage(this.catalog,u.statblock,'Force',amount,
+        {magic:false,attack:false,weapon:false,spell:false,silvered:false,adamantine:false,good:false,blessed:false},
+        {...phase.defenses,resistant:phase.defenses.resistant||this.view(actor).status.resistant})
+      this.hit(actor,damage,false,phase.focus)
+    }else if(boundary.phase) throw Error('UNREQUESTED')
     const ending=endTurn&&u.health.status!=='dead'?u.effects.filter(e=>e.kind==='condition'&&e.endSave!==undefined):[]
     if(saves.length!==ending.length) throw Error('END_SAVES')
     for(const [i,e] of ending.entries()){
@@ -262,6 +297,22 @@ export class Transition {
       if(unit.health.status==='stable'&&unit.wakeAt!==undefined&&unit.wakeAt<=to) this.heal(key,1)
       this.refresh(key)
     }
+    const regen=endTurn&&active.statblock&&active.health.status!=='dead'?regeneration(this.catalog,active.statblock):undefined
+    const environment=boundary.vampire
+    if(regen?.mode==='vampire'){
+      if(!environment||typeof environment.sunlight!=='boolean'||typeof environment.runningWater!=='boolean')
+        throw Error('VAMPIRE_ENVIRONMENT')
+    }else if(environment) throw Error('UNREQUESTED')
+    if(regen){
+      if(!active.regenerationBlocked&&!environment?.sunlight&&!environment?.runningWater&&
+        (active.health.hp>0||regen.mode==='troll')) this.heal(next,regen.points)
+      delete active.regenerationBlocked
+      if(regen.mode==='troll'&&!active.health.hp){
+        active.health={...active.health,status:'dead',successes:0,failures:0}
+        active.diedAt=f.time
+      }
+      this.refresh(next)
+    }
     if(endTurn&&active.health.status==='dying'){
       if(!death?.die) throw Error('DEATH_SAVE')
       const h=active.health
@@ -294,7 +345,7 @@ export class Transition {
 type Slot=NonNullable<Parameters<typeof planCast>[1]['slot']>
 type Casting={actor:string,spell:string,classId:string,slot:Slot}
 type Selection={target:string,amount?:number,remove?:string}
-type Incoming={kind:'hit',total:number,critical:boolean}|{kind:'magicMissile'}
+type Incoming={kind:'hit',origin?:DamageOrigin,total:number,critical:boolean}|{kind:'magicMissile'}
 
 function repertoire(c:Catalog,caster:Unit,spell:string,classId:string){
   const prepared=caster.ready.find(x=>x.spell===spell&&x.classId===classId)
@@ -367,7 +418,7 @@ export function incoming(c:Catalog,f:Frame,revision:number,target:string,event:I
   if(reaction) interrupt(t,target,reaction,event.kind)
   const view=t.view(target)
   const blocked=event.kind==='magicMissile'?view.shield:!event.critical&&event.total<view.armor
-  if(!blocked) t.hit(target,damage,event.kind==='hit'&&event.critical,proof)
+  if(!blocked) t.hit(target,damage,event.kind==='hit'&&event.critical,proof,undefined,event.kind==='hit'?event.origin:{types:['Force']})
   else if(proof) throw Error('UNREQUESTED')
   return {frame:t.frame,blocked}
 }
@@ -497,7 +548,7 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
       if(result.effects.some(e=>e.kind==='ignite')) obj.burning=true
       return {kind:result.kind,frame:t.frame} as const
     }
-    t.hit(target,result.damage,result.critical,proof.focus)
+    t.hit(target,result.damage,result.critical,proof.focus,undefined,{types:[result.type]})
     for(const e of result.effects){
       if(e.kind==='ignite') throw Error('OBJECT')
       const until=t.until(e.expiry==='targetStart'?target:actor,e.expiry==='casterEnd'?'end':'start')
@@ -710,7 +761,8 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     if(obj){
       hurtObject(obj,result.amount)
     }else{
-      t.hit(target,result.amount,result.roll.critical!,focus)
+      t.hit(target,result.amount,result.roll.critical!,focus,undefined,
+        {types:[...new Set(result.components.filter(p=>p.value>0).map(p=>p.damage))]})
       if(grapple&&victim&&!held&&victim.health.status!=='dead'&&sizes.indexOf(victim.size!)<=sizes.indexOf(grapple.max)&&
         (!victim.statblock||!conditionImmune(c,victim.statblock,grapple.condition,{}))){
         const hold={key:t.id,reach:spec!.reach,dc:grapple.dc}
@@ -867,7 +919,7 @@ export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest
 export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
   event:{kind:'stand'}|{kind:'segment',destination:Point,feet:number,difficult:boolean,drag?:string,
     leap?:'long'|'high',web?:'blocked'|'difficult',narrowInches?:number,
-    frozen?:'ice'|'snow',opening?:{member:string,admitsTiny:boolean},
+    objectPassage?:'inside'|'through',frozen?:'ice'|'snow',opening?:{member:string,admitsTiny:boolean},
     occupiedBy?:{id:string,relation:'ally'|'neutral'|'hostile',stop:boolean}}){
   const t=new Transition(c,f,revision)
   const u=t.get(actor)
@@ -887,6 +939,10 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
       if(event.leap==='long'?event.destination[2]!==z:
         event.destination[0]!==x||event.destination[1]!==y||event.destination[2]<=z) throw Error('LEAP')
     }
+    const phasing=!!event.objectPassage||!!u.insideObject
+    if(phasing&&(!u.statblock||!incorporeal(c,u.statblock)||!['inside','through'].includes(event.objectPassage!)))
+      throw Error('PHASE')
+    if(phasing) u.insideObject=event.objectPassage==='inside'
     if(event.opening){
       const member=t.view(actor).swarm
       if(!member||member!==event.opening.member||event.opening.admitsTiny!==true) throw Error('OPENING')
@@ -916,7 +972,7 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
       other.position=[x,y,z]
     }
     t.frame.battle=turn(c,f.battle,context,{kind:'move',feet:event.feet,drag,space,stopInside:occupant?.stop,
-      difficult:event.difficult||!!web||!!frozen,crawl:status.has('Prone')})
+      difficult:event.difficult||phasing||!!web||!!frozen,crawl:status.has('Prone')})
     u.position=[...event.destination]
     releaseBeyondReach(t,actor)
     if(event.drag) releaseBeyondReach(t,event.drag)
@@ -925,7 +981,7 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
 }
 
 type Word={kind:'stun',dc:number}|{kind:'heal',stand:boolean}|
-  {kind:'kill',defenses:Parameters<typeof creatureDamage>[5],damage?:Evidence,focus?:Evidence}
+  {kind:'kill',ruling?:{request:string,priority:'regeneration'|'instantDeath'},defenses:Parameters<typeof creatureDamage>[5],damage?:Evidence,focus?:Evidence}
 
 export function powerWord(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Casting,target:string,input:Word){
   const t=new Transition(c,f,revision)
@@ -963,9 +1019,20 @@ export function powerWord(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast
     }
     case 'kill':{
       if(name!=='Power Word Kill') throw Error('WORD')
+      const conflict=u.health.hp<=100&&u.statblock&&regeneration(c,u.statblock)?.mode==='troll'
+      if(!conflict&&input.ruling) throw Error('UNREQUESTED')
       if(u.health.hp<=100||!modern){
         if(input.damage||input.focus) throw Error('UNREQUESTED')
         if(u.health.hp<=100){
+          if(conflict&&u.statblock){
+            const trait=resolveSource(c.index,c.index.edition,u.statblock,c.load).creature!.traits.regeneration!
+            const request=JSON.stringify([c.index.source,revision,actor,target,trait,spell,cmd.classId,cmd.slot])
+            if(!input.ruling) return {kind:'adjudication',request,trait,spell,
+              choices:['regeneration','instantDeath']} as const
+            if(input.ruling.request!==request) throw Error('RULING_BINDING')
+            if(input.ruling.priority==='regeneration') break
+            if(input.ruling.priority!=='instantDeath') throw Error('RULING')
+          }
           u.diedAt=f.time
           u.health={...u.health,hp:0,status:'dead',successes:0,failures:0}
         }
@@ -978,7 +1045,7 @@ export function powerWord(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast
       const amount=u.statblock?creatureDamage(c,u.statblock,'Psychic',raw,
         {magic:true,attack:false,weapon:false,spell:true,silvered:false,adamantine:false,good:false,blessed:false},flags):
         execute(c.rules,c.index.edition,{op:'defenses',damage:raw,...flags}) as number
-      t.hit(target,amount,false,input.focus)
+      t.hit(target,amount,false,input.focus,undefined,{types:['Psychic']})
       break
     }
     default:throw Error('WORD')

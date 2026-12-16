@@ -80,7 +80,9 @@
     "siege-magic-and-frenzy",
     "parry-and-reactive",
     "illumination-appearance-stone-camouflage-and-sunlight",
-    "swarm-occupancy-and-health"
+    "swarm-occupancy-and-health",
+    "regeneration-boundaries-and-instant-death-ruling",
+    "incorporeal-movement"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -109,6 +111,7 @@
           "grips": 0
         },
         "traitChecks": {
+          "incorporeal": 5,
           "amphibious": 30,
           "magic": 31,
           "appearance": 15,
@@ -130,6 +133,7 @@
           "keen": 48,
           "stone": 5,
           "pack": 16,
+          "regeneration": 5,
           "amorphous": 4,
           "frenzy": 5,
           "flyby": 3,
@@ -160,7 +164,7 @@
           "magicItem": 26,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 749,
+          "creaturePart": 759,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -173,11 +177,11 @@
           "spell": 32,
           "magicItem": 26,
           "resistanceOption": 30,
-          "creaturePart": 749,
+          "creaturePart": 759,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1043,
+        "verifiedRows": 1053,
         "registered": 5573,
         "indexed": 5573,
         "byCategory": {
@@ -236,7 +240,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "31d138e9697ec9862958a2ffafa37d11b78ae3fcc1a34c5c283e820cb22f6e4a"
+        "sourceCoverage": "134ca732e136df780d87b972bd3590bcd82219f66397c9cf2b1bdb208050a71a"
       },
       "pages": 403,
       "differingPages": [
@@ -303,13 +307,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1043,
+      "verifiedCompleteEntries": 1053,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "767968d981e4798336d28b08c9b650c536749bfd3ee3b540e42da65427dec7a4",
+          "digest": "98b8c083ef9ee9b3f295b476a8873d96fa71387dbb5683fdc7a6e8adae9d03ee",
           "indexBytes": 1464494,
-          "partitionBytes": 3469892
+          "partitionBytes": 3470759
         },
         "bytes": 7899,
         "normalized": 4370,
@@ -339,6 +343,7 @@
         },
         "traitChecks": {
           "spider": 15,
+          "incorporeal": 5,
           "amphibious": 31,
           "legendary": 32,
           "illumination": 5,
@@ -353,6 +358,7 @@
           "pack": 18,
           "breath": 6,
           "reactive": 1,
+          "regeneration": 4,
           "frenzy": 1,
           "ice": 4,
           "leap": 3,
@@ -380,7 +386,7 @@
           "armor": 13,
           "spell": 336,
           "statblock": 336,
-          "creaturePart": 609,
+          "creaturePart": 618,
           "condition": 14,
           "glossary": 11,
           "magicItem": 26,
@@ -394,14 +400,14 @@
           "levelFeature": 23,
           "inlineDefinition": 1,
           "spell": 33,
-          "creaturePart": 609,
+          "creaturePart": 618,
           "condition": 5,
           "glossary": 7,
           "magicItem": 26,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 910,
+        "verifiedRows": 919,
         "registered": 6393,
         "indexed": 6393,
         "byCategory": {
@@ -539,7 +545,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "6ea12187efee4df556ab067575aa4181229bfb9be1d94bdf36337d46325a2b26"
+        "sourceCoverage": "e593e75794ac72991ed6c0e30bfc823f1f725b1d9ee802e6259d0cdadf7ef3ec"
       },
       "pages": 364,
       "differingPages": [],
@@ -608,13 +614,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 910,
+      "verifiedCompleteEntries": 919,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "0e9fb86964e71ce5e0360e14542f7d4aa199fd828bd5d727daafdc72e43abf60",
+          "digest": "5163515b52bc409e642f1497680aa8227f9e6281ca8e34ef63b93abc24f97550",
           "indexBytes": 1644934,
-          "partitionBytes": 3697713
+          "partitionBytes": 3698472
         },
         "bytes": 7922,
         "normalized": 4396,

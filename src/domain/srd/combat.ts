@@ -1,4 +1,4 @@
-import {swarmMember,flyby} from './creatures.ts'
+import {incorporeal,swarmMember,flyby} from './creatures.ts'
 import {bounded,resolveSource} from './registry.ts'
 import type {character} from './character.ts'
 import {execute} from './rules.ts'
@@ -80,8 +80,9 @@ export function occupied(catalog:Catalog,space:Space){
   if(!['ally','neutral','hostile'].includes(relation)||typeof incapacitated!=='boolean') throw Error('SPACE')
   const ally=relation==='ally'
   const share=[space.moverBlock,space.occupantBlock].some(id=>id!==undefined&&!!swarmMember(catalog,id))
-  return {share,pass:share||gap>=2||(legacy?relation!=='hostile':ally||incapacitated||occupantSize===0),
-    difficult:legacy||!ally&&occupantSize!==0,proneOnOverlap:!share&&!legacy&&size>0&&size<=occupantSize}
+  const phase=space.moverBlock!==undefined&&incorporeal(catalog,space.moverBlock)
+  return {share,pass:phase||share||gap>=2||(legacy?relation!=='hostile':ally||incapacitated||occupantSize===0),
+    difficult:phase||legacy||!ally&&occupantSize!==0,proneOnOverlap:!share&&!legacy&&size>0&&size<=occupantSize}
 }
 
 type Event=

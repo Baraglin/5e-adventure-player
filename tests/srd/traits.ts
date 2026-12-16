@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {swarmMember,appearance,illumination,sunPenalty,reactive,parryBonus,iceWalk,amorphousPassage,bloodFrenzy,senses,flyby,strikeTraits,standingLeap,webContact,breathing,creatureSave,creatureSkill,legendarySave,packAdvantage,spiderClimb} from '../../src/domain/srd/creatures.ts'
+import {regeneration,incorporeal,swarmMember,appearance,illumination,sunPenalty,reactive,parryBonus,iceWalk,amorphousPassage,bloodFrenzy,senses,flyby,strikeTraits,standingLeap,webContact,breathing,creatureSave,creatureSkill,legendarySave,packAdvantage,spiderClimb} from '../../src/domain/srd/creatures.ts'
 import type {Corpus} from '../../tools/srd/content.ts'
 
 export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corpus){
@@ -18,6 +18,13 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
     assert.equal(get(id).creature?.traits[kind],key)
     counts[kind]=(counts[kind]??0)+1
     switch(kind){
+      case 'regeneration':
+        assert.equal(regeneration(catalog,id)?.points,Number(source.split('regains ')[1].split(' ')[0]))
+        break
+      case 'incorporeal':
+        assert(incorporeal(catalog,id))
+        assert(source.toLowerCase().includes('5 (1d10) force damage'))
+        break
       case 'swarm':
         assert.equal(swarmMember(catalog,id),source.split('Tiny ')[1].split('.')[0])
         break
@@ -178,7 +185,7 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
     }
   }
   assert.deepEqual(counts,index.edition==='2014'?
-    {swarm:6,stone:5,appearance:15,illumination:4,sun:7,reactive:1,parry:6,ice:3,devil:8,echo:5,webSense:4,amorphous:4,frenzy:5,leap:4,web:6,siege:4,enchanted:12,flyby:3,magic:31,pack:16,keen:48,spider:11,amphibious:30,water:9,breath:8,legendary:23}:
-    {swarm:7,illumination:5,sun:5,reactive:1,parry:7,ice:4,amorphous:4,frenzy:1,leap:3,web:5,siege:4,flyby:7,magic:34,pack:18,spider:15,amphibious:31,water:9,breath:6,legendary:32})
+    {regeneration:5,incorporeal:5,swarm:6,stone:5,appearance:15,illumination:4,sun:7,reactive:1,parry:6,ice:3,devil:8,echo:5,webSense:4,amorphous:4,frenzy:5,leap:4,web:6,siege:4,enchanted:12,flyby:3,magic:31,pack:16,keen:48,spider:11,amphibious:30,water:9,breath:8,legendary:23}:
+    {regeneration:4,incorporeal:5,swarm:7,illumination:5,sun:5,reactive:1,parry:7,ice:4,amorphous:4,frenzy:1,leap:3,web:5,siege:4,flyby:7,magic:34,pack:18,spider:15,amphibious:31,water:9,breath:6,legendary:32})
   return counts
 }

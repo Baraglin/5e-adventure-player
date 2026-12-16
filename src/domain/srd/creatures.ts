@@ -279,3 +279,12 @@ export function swarmMember(c:Catalog,id:string){
   const entry=trait(c,id,'swarm')
   return entry?.kind==='swarm'?entry.member:null
 }
+
+export function regeneration(c:Catalog,id:string){
+  const entry=trait(c,id,'regeneration')
+  if(entry?.kind==='regeneration') return entry
+}
+
+export function incorporeal(c:Catalog,id:string){
+  return !!trait(c,id,'incorporeal')
+}

@@ -86,3 +86,5 @@ Creature traits resolve through the parent statblock. Supply flight context on o
 Illumination supplies local bright and dim radii before occlusion. False Appearance projects a disguise only while its stated conditions hold. Callers must distinguish sunlight from bright light and provide rocky hiding context for Stone Camouflage.
 
 Swarm movement accepts a world-verified opening for the indexed Tiny member and permits shared occupancy in either direction. The unit projection blocks regained HP and temporary HP for swarms.
+
+Turn boundaries process Incorporeal Movement damage from the printed average or recorded d10, then start-turn regeneration. Supply post-defense damage types, holy water provenance and vampire exposure. For Power Word Kill versus a troll’s exclusive death condition, the trusted scenario authority must choose which source clause takes precedence. The pending request commits nothing. Only a matching ruling may resume the cast within the same session revision.

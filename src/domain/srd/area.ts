@@ -118,7 +118,7 @@ function impact(t:Transition,spec:Breath,spell:boolean,inside:(id:string,p:Point
     const value=block?creatureDamage(c,block,spec.damage,amount,{attack:false,magic:spell,weapon:false,
       spell,silvered:false,adamantine:false,good:false,blessed:false},defenses):
       execute(c.rules,c.index.edition,{op:'defenses',damage:amount,...defenses}) as number
-    t.hit(id,value,false,response.focus,t.id+'/focus/'+i)
+    t.hit(id,value,false,response.focus,t.id+'/focus/'+i,{types:[spec.damage]})
   }
   return {kind:'resolved',frame:t.frame} as const
 }
