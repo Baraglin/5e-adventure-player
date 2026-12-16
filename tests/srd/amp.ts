@@ -23,6 +23,16 @@ export function verifyAmp(catalog:Parameters<typeof adjudicate>[0],progression:P
   assert.throws(()=>adjudicate(catalog,check,{...input,evidence:[roll(1,5)]}),/ROLL_BINDING/)
   assert.throws(()=>adjudicate(catalog,{...check,compatibility:{...base.compatibility,srd:'wrong'}},input),/PIN/)
   assert.equal(adjudicate(catalog,{...save,heroes:[]},input).tag,'unavailable')
+  const asClass=(name:string,levels:number)=>{
+    const classId=index.category.class.find(k=>load(index.primary[k]).values[k].name===name)!
+    return {...hero,progression:{...progression,choices:Array(levels).fill({classId,hp:'fixed' as const})}}
+  }
+  const alert={...asClass('Barbarian',2),effectVisible:true}
+  const danger=adjudicate(catalog,{...save,heroes:[alert]},input)
+  assert.equal((danger.rolls[0] as {roll:{quantity:number}}).roll.quantity,2)
+  const expert={...asClass('Rogue',11),checkOptions:{jack:false,reliable:true}}
+  const automatic=adjudicate(catalog,{...check,heroes:[expert]},{...input,evidence:[roll(0,1)]})
+  assert.equal((automatic.results[0].roll as {face:number}).face,10)
   const outcome=adjudicate(catalog,save,{...input,evidence:[roll(0,10),roll(1,11)]})
   assert.equal(outcome.tag,'failure')
   assert.deepEqual(outcome.failedSave?.failures,['a'])

@@ -61,6 +61,37 @@ export function verifyCharacter(catalog:Parameters<typeof character>[0]){
     assert.deepEqual(api.derive(JSON.parse(JSON.stringify(state))),api.derive(state))
   }
   const base=create('Fighter')
+  const trainedAs=(name:string,n:number)=>create(...Array(n).fill(name))
+  const roll={id:'ability',modifier:4,advantage:false,disadvantage:false,target:14,exhaustion:0}
+  const choiceProof={id:'ability',edition,faces:[2]}
+  const reliable={kind:'skill' as const,proficient:true,reliable:true,jack:false}
+  const acquired=edition==='2014'?11:7
+  const rogue=trainedAs('Rogue',acquired)
+  assert.throws(()=>api.abilityCheck(trainedAs('Rogue',acquired-1),reliable,roll,choiceProof),/RELIABLE/)
+  assert.throws(()=>api.abilityCheck(rogue,{...reliable,proficient:false},roll,choiceProof),/RELIABLE/)
+  for(const kind of ['skill','tool','other'] as const){
+    const checked=()=>api.abilityCheck(rogue,{...reliable,kind},roll,choiceProof)
+    if(kind==='other'&&edition==='2024') assert.throws(checked,/RELIABLE/)
+    else assert.deepEqual(checked(),{original:2,face:10,total:14,success:true,critical:false})
+  }
+  assert.deepEqual(api.abilityCheck(rogue,reliable,{...roll,advantage:true},{...choiceProof,faces:[1,15]}),
+    {face:15,total:19,success:true,critical:false})
+  const jack={kind:'skill' as const,proficient:false,reliable:false,jack:true}
+  assert.throws(()=>api.abilityCheck(create('Bard'),jack,roll,choiceProof),/JACK/)
+  const bard=trainedAs('Bard',5)
+  assert.throws(()=>api.abilityCheck(bard,{...jack,proficient:true},roll,choiceProof),/JACK/)
+  for(const kind of ['skill','tool','other'] as const){
+    const checked=()=>api.abilityCheck(bard,{...jack,kind},roll,choiceProof)
+    if(kind!=='skill'&&edition==='2024') assert.throws(checked,/JACK/)
+    else assert.deepEqual(checked(),{face:2,total:7,success:false,critical:false})
+  }
+  const alert={incapacitated:false,canSee:true,canHear:true}
+  const barbarian2=trainedAs('Barbarian',2)
+  assert.equal(api.dexterityTraits(create('Barbarian'),alert,true).advantage,false)
+  assert.equal(api.dexterityTraits(barbarian2,alert,true).advantage,true)
+  for(const state of [{...alert,canSee:false},{...alert,canHear:false},alert])
+    assert.equal(api.dexterityTraits(barbarian2,state,false).advantage,edition==='2024')
+  assert.equal(api.dexterityTraits(barbarian2,{...alert,incapacitated:true},true).advantage,false)
   // Armor table order. Test both sides of the medium Dexterity cap and Strength thresholds.
   const trained=['Light','Medium','Heavy','Shield'] as const
   const armor=index.category.armor

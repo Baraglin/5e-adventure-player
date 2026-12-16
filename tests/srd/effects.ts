@@ -2,7 +2,7 @@ import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {areaSpell,exhale} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
-import {locomotion,detect,recoverPools,legendaryAttack,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
+import {powerWord,locomotion,detect,recoverPools,legendaryAttack,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 import {initiative} from '../../src/domain/srd/combat.ts'
 
@@ -14,6 +14,8 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const spell=(name:string)=>get(index.names[name.toLowerCase()].find(k=>get(k).category==='spell')!)
   const cond=(name:string)=>index.category.condition.find(k=>get(k).name.split(' ')[0]===name)!
   const names=['Feather Fall','Shield','Longstrider','Shield of Faith','Cure Wounds','Healing Word','Heal','Mass Heal','Lesser Restoration']
+  names.push('Power Word Stun','Power Word Kill')
+  if(modern) names.push('Power Word Heal')
   const offensive=['Fire Bolt','Ray of Frost','Shocking Grasp','Sacred Flame','Poison Spray','Chill Touch']
   const areas=['Burning Hands','Lightning Bolt','Fireball','Circle of Death']
   names.push(...areas)
@@ -207,6 +209,55 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   // Execute each printed attack through the state owner. Independent dice
   // maxima and modifiers come from the source witnesses in verifyStrikes.
   const verified=new Map<string,string>()
+  const word=(hp:number)=>{
+    const start=structuredClone(base)
+    start.units.b.health.hp=hp
+    return start
+  }
+  const stun=(hp:number)=>powerWord(c,word(hp),0,sight,cmd('Power Word Stun'),'b',{kind:'stun',dc:15})
+  const stunned=stun(150)
+  assert.equal(stunned.kind,'resolved')
+  assert.ok(project(c,stunned.frame,'b').status.incapacitated)
+  const affected=advance(stunned.frame,0,true)
+  assert.throws(()=>advance(affected,0,true),/END_SAVES/)
+  for(const n of [14,15]){
+    const end=new Transition(c,affected,2)
+    end.advance(6,true,undefined,[{edition,id:'event/2/end/0',faces:[n]}])
+    assert.equal(end.view('b').status.has('Stunned'),n===14)
+  }
+  const powerful=stun(151)
+  assert.equal(powerful.kind,'resolved')
+  assert.equal(project(c,powerful.frame,'b').speed,modern?0:30)
+  assert.equal(project(c,next(powerful.frame),'b').speed,30)
+  const kill={kind:'kill',defenses:{immune:false,vulnerable:false,resistant:false}} as const
+  const victim=word(100)
+  victim.units.b.health.temporary=200
+  const dead=powerWord(c,victim,0,sight,cmd('Power Word Kill'),'b',kill)
+  assert.equal(dead.kind,'resolved')
+  assert.equal(dead.frame.units.b.health.status,'dead')
+  assert.equal(dead.frame.units.a.resources.spent.spell[8],1)
+  const high=powerWord(c,word(101),0,sight,cmd('Power Word Kill'),'b',kill)
+  if(modern){
+    assert.equal(high.kind,'damage')
+    const hit=powerWord(c,word(101),0,sight,cmd('Power Word Kill'),'b',
+      {...kill,damage:{edition,id:'event/0/damage',faces:Array(12).fill(8)}})
+    assert.equal(hit.kind,'resolved')
+    assert.equal(hit.frame.units.b.health.hp,5)
+    const prone=word(3)
+    prone.units.b.effects=['Charmed','Frightened','Paralyzed','Poisoned','Stunned','Prone','Blinded']
+      .map(n=>({...permanent,kind:'condition',id:cond(n)}))
+    for(const stand of [true,false]){
+      const done=powerWord(c,prone,0,sight,cmd('Power Word Heal'),'b',{kind:'heal',stand})
+      assert.equal(done.kind,'resolved')
+      assert.equal(done.frame.units.b.health.hp,800)
+      assert.equal(done.frame.units.b.effects.length,stand?1:2)
+      assert.equal(done.frame.battle.actors[1].reactionUsed,stand)
+      assert.equal(project(c,done.frame,'b').status.has('Prone'),!stand)
+    }
+  }else{
+    assert.equal(high.kind,'resolved')
+    assert.equal(high.frame.units.b.health.hp,101)
+  }
   const fallen=new Transition(c,base,0)
   fallen.add('a',{...permanent,kind:'condition',id:cond('Prone')})
   const crawl={kind:'segment',feet:5,destination:[0,5,0],difficult:true} as const
@@ -475,6 +526,35 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const evidence={edition,id:'event/0',faces:[7]}
   const book=structuredClone(player)
   const ground={liquid:false,defenses:{immune:false,vulnerable:false,resistant:false}}
+  for(const cls of ['Rogue','Monk','Barbarian']){
+    const classId=index.category.class.find(id=>get(id).name===cls)!
+    for(const level of [6,7]){
+      const group=structuredClone(player)
+      group.units.b.hero=group.units.a.hero
+      delete group.units.a.hero
+      group.units.b.hero!.training.choices=Array(level).fill({classId,hp:'fixed'})
+      const evasion=cls!=='Barbarian'&&level===7
+      for(const saved of [false,true]){
+        const face=saved?15:14
+        const ability=areaSpell(c,group,0,{...cmd('Burning Hands'),dc:15,aim:[3,4,0]},sight,
+          new Map([['b',{visible:true,modifier:0,cover:0,advantage:false,disadvantage:false,
+            defenses:ground.defenses,save:{edition,id:'event/0/save/0',faces:cls==='Barbarian'?[1,face]:[face]}}]]),
+          {edition,id:'event/0/damage',faces:[3,3,3]})
+        assert.equal(ability.kind,'resolved')
+        assert.equal(ability.frame.units.b.health.hp,30-(saved&&evasion?0:saved||evasion?4:9))
+      }
+      if(evasion){
+        group.units.b.effects.push({...permanent,kind:'condition',id:cond('Paralyzed')})
+        const automatic=areaSpell(c,group,0,{...cmd('Burning Hands'),dc:15,aim:[3,4,0]},sight,
+          new Map([['b',{modifier:0,cover:0,advantage:false,disadvantage:false,defenses:ground.defenses}]]),
+          {edition,id:'event/0/damage',faces:[3,3,3]})
+        assert.equal(automatic.kind,'resolved')
+        assert.equal(automatic.frame.units.b.health.hp,modern?21:26)
+      }
+    }
+    const key='training:'+cls+':'+(cls==='Barbarian'?'Danger Sense':'Evasion')
+    verified.set(index.progression[key][0],'dexterityTraits')
+  }
   const begin=(feet:number)=>beginFall(c,base,0,[{actor:'a',feet}],sight)
   const dice=(faces:number[])=>({edition,id:'event/1/damage',faces})
   for(const [feet,count] of [[9,0],[10,1],[19,1],[200,20],[500,20]]){
@@ -630,7 +710,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
 
   assert.deepEqual(base,before)
   for(const n of names.filter(n=>n!=='Chill Touch')) verified.set(spell(n).id,
-    n==='Feather Fall'?'descend':areas.includes(n)?'areaSpell':offensive.includes(n)?'castCantrip':n==='Shield'?'incoming':
+    n.startsWith('Power Word')?'powerWord':n==='Feather Fall'?'descend':areas.includes(n)?'areaSpell':offensive.includes(n)?'castCantrip':n==='Shield'?'incoming':
       ['Mass Healing Word','Mass Cure Wounds'].includes(n)?'groupHealing':'resolveSpell')
   return verified
 }

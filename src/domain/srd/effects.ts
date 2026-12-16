@@ -1,6 +1,6 @@
 import {execute} from './rules.ts'
 import {sizes} from './registry.ts'
-import {conditionImmune,creatureSave,creatureSkill} from './creatures.ts'
+import {conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
 import {character,changeSlots} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {turn} from './combat.ts'
@@ -22,10 +22,10 @@ type Battle=Parameters<typeof turn>[1]
 type Point=readonly [number,number,number]
 type Deadline={kind:'time',at:number}|{kind:'start'|'end',actor:string,round:number}|{kind:'permanent'}
 type Effect={source:string,owner:string,until:Deadline,focus?:string}&(
-  | {kind:'condition',id:string}
+  | {kind:'condition',id:string,endSave?:number}
   | {kind:'disease',id:string}
   | {kind:'speed'|'armor',amount:number}
-  | {kind:'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
+  | {kind:'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
 export type Unit={
   falling?:{feet:number,remaining:number,round?:number,slow?:boolean,expires?:number},
   size?:typeof sizes[number],strengthSave?:number,hero?:Hero,discharged?:string,legendary?:{spent:number,round:number,turn:number},
@@ -70,7 +70,7 @@ export function project(c:Catalog,f:Frame,key:string){
   let armor=u.armor+(shield?5:0),speed=u.speed
   for(const [k,v] of bonuses) if(k.startsWith('speed:')) speed+=v
   else armor+=v
-  return {status,armor,speed:status.zeroSpeed||status.cannotMove?0:Math.max(0,speed),
+  return {status,armor,speed:u.effects.some(e=>e.kind==='immobile')||status.zeroSpeed||status.cannotMove?0:Math.max(0,speed),
     shield,noHealing,noReaction:noReaction||status.incapacitated,
     noOpportunity:noOpportunity||noReaction||status.incapacitated}
 }
@@ -152,11 +152,23 @@ export class Transition {
     const u=this.get(target)
     if(!this.view(target).noHealing) u.health=changeHealth(u.health,{kind:'heal',amount})
   }
-  advance(to:number,endTurn:boolean,recharge?:Evidence){
+  advance(to:number,endTurn:boolean,recharge?:Evidence,saves:Evidence[]=[]){
     const f=this.frame
     f.time=bounded(to,f.time,Number.MAX_SAFE_INTEGER)
     const old=f.battle
     const actor=old.actors[old.current].id
+    const u=this.get(actor)
+    const ending=endTurn&&u.health.status!=='dead'?u.effects.filter(e=>e.kind==='condition'&&e.endSave!==undefined):[]
+    if(saves.length!==ending.length) throw Error('END_SAVES')
+    for(const [i,e] of ending.entries()){
+      if(e.kind!=='condition'||e.endSave===undefined||!saves[i]) throw Error('END_SAVE')
+      const test={id:this.id+'/end/'+i,target:e.endSave,advantage:u.saveAdvantage,
+        disadvantage:u.saveDisadvantage,exhaustion:u.exhaustion}
+      const roll=u.statblock?creatureSave(this.catalog,u.statblock,'Con',{...test,magical:true},saves[i]):
+        execute(this.catalog.rules,this.catalog.index.edition,{...test,op:'d20',purpose:'save',modifier:u.constitutionSave},saves[i])
+      if(typeof roll!=='object'||!('success' in roll)) throw Error('END_SAVE')
+      if(roll.success) u.effects=u.effects.filter(x=>x!==e)
+    }
     if(endTurn){
       delete f.series
       const view=this.view(actor)
@@ -329,9 +341,11 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
     defenderDodging:f.battle.actors.find(x=>x.id===target)?.dodging??false}
   const r=caster.resources
   t.action(actor,'action')
+  const danger=spec.mode==='Dexterity'&&victim?.hero&&character(c,c.index.edition)
+    .dexterityTraits(victim.hero.training,b.status,context.attackerVisibleToTarget).advantage
   const resolve=(armor:number,evidence:typeof proof)=>cantrip(c,{spell,classId,slot:null,ritual:false,access:'ready'},
     {...r,available:{...r.available,action:f.battle.action},canSpeak:r.canSpeak&&!a.status.cannotSpeak},
-    {...input,context,id:t.id,actor:a.status,target:b.status,exhaustion:caster.exhaustion,
+    {...input,save:{...input.save,advantage:input.save.advantage||!!danger},context,id:t.id,actor:a.status,target:b.status,exhaustion:caster.exhaustion,
       armor:armor+cover(input.coverAC),object:!!obj,flammable:!!obj?.flammable,carriedOrWorn:!!obj?.carriedOrWorn,
       undead:victim?.type==='undead',health,
       blocked:!sight.clear(caster.position,position)||spec.range==='touch'&&!sight.touch(actor,target),
@@ -708,4 +722,64 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
     u.position=[...event.destination]
   }
   return t.frame
+}
+
+type Word={kind:'stun',dc:number}|{kind:'heal',stand:boolean}|
+  {kind:'kill',defenses:Parameters<typeof creatureDamage>[5],damage?:Evidence,focus?:Evidence}
+
+export function powerWord(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Casting,target:string,input:Word){
+  const t=new Transition(c,f,revision)
+  const {actor,spell}=cmd
+  const caster=t.get(actor),u=t.get(target)
+  if(u.health.status==='dead'||distance(caster.position,u.position)>60||!t.view(actor).status.canSee||
+    !sight.visible(actor,u.position,target)||!sight.clear(caster.position,u.position)) throw Error('TARGET')
+  const {name}=pay(t,cmd)
+  const modern=c.index.edition==='2024'
+  const source={owner:actor,source:spell}
+  switch(input.kind){
+    case 'stun':{
+      if(name!=='Power Word Stun') throw Error('WORD')
+      const endSave=bounded(input.dc,1,99)
+      if(u.health.hp<=150){
+        const id=c.index.progression['power:stunned'][0]
+        if(!u.statblock||!conditionImmune(c,u.statblock,id,{}))
+          t.add(target,{...source,kind:'condition',id,endSave,until:{kind:'permanent'}})
+      }else if(modern) t.add(target,{...source,kind:'immobile',until:t.until(actor,'start')})
+      break
+    }
+    case 'heal':{
+      if(!modern||name!=='Power Word Heal') throw Error('WORD')
+      t.heal(target,u.health.maximum)
+      const remove=['Charmed','Frightened','Paralyzed','Poisoned','Stunned']
+      if(input.stand) remove.push('Prone')
+      const wasProne=t.view(target).status.has('Prone')
+      u.effects=u.effects.filter(e=>e.kind!=='condition'||
+        !remove.includes(resolveSource(c.index,c.index.edition,e.id,c.load).name.split(' ')[0]))
+      if(input.stand){
+        if(!wasProne) throw Error('POSTURE')
+        t.action(target,'reaction')
+      }
+      break
+    }
+    case 'kill':{
+      if(name!=='Power Word Kill') throw Error('WORD')
+      if(u.health.hp<=100||!modern){
+        if(input.damage||input.focus) throw Error('UNREQUESTED')
+        if(u.health.hp<=100) u.health={...u.health,hp:0,status:'dead',successes:0,failures:0}
+        break
+      }
+      const raw=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/damage',critical:false,
+        modifier:0,pool:[{count:12,sides:12}]},input.damage)
+      if(typeof raw!=='number') return {kind:'damage',roll:raw} as const
+      const flags={...input.defenses,resistant:input.defenses.resistant||t.view(target).status.resistant}
+      const amount=u.statblock?creatureDamage(c,u.statblock,'Psychic',raw,
+        {magic:true,attack:false,weapon:false,spell:true,silvered:false,adamantine:false,good:false,blessed:false},flags):
+        execute(c.rules,c.index.edition,{op:'defenses',damage:raw,...flags}) as number
+      t.hit(target,amount,false,input.focus)
+      break
+    }
+    default:throw Error('WORD')
+  }
+  t.refresh(target)
+  return {kind:'resolved',frame:t.frame} as const
 }

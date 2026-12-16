@@ -1,3 +1,4 @@
+import {character} from './character.ts'
 import type {Breath} from './registry.ts'
 import {Transition,distance,pay} from './effects.ts'
 import type {Frame,Catalog,Sight} from './effects.ts'
@@ -8,7 +9,7 @@ import {creatureDamage,creatureSave} from './creatures.ts'
 
 type Point=Frame['units'][string]['position']
 type Response={
-  modifier:number,cover:0|2|5,advantage:boolean,disadvantage:boolean,
+  visible?:boolean,modifier:number,cover:0|2|5,advantage:boolean,disadvantage:boolean,
   defenses:Parameters<typeof creatureDamage>[5],save?:Evidence,focus?:Evidence
 }
 
@@ -92,25 +93,26 @@ function impact(t:Transition,spec:Breath,spell:boolean,inside:(id:string,p:Point
     const u=t.get(id)
     const status=t.view(id).status
     const dex=spec.ability==='Dex'
+    const traits=dex&&u.hero?character(c,c.index.edition).dexterityTraits(u.hero.training,status,response.visible):undefined
     const auto=dex&&status.automatic
     if(auto&&response.save) throw Error('UNREQUESTED')
     const cover=dex?response.cover:0
     const test={id:t.id+'/save/'+i,target:spec.dc-cover,exhaustion:u.exhaustion,
-      advantage:response.advantage||dex&&targets[i].dodging,
+      advantage:response.advantage||!!traits?.advantage||dex&&targets[i].dodging,
       disadvantage:response.disadvantage||dex&&status.dexDisadvantage}
     const result=auto?{success:false}:u.statblock?creatureSave(c,u.statblock,spec.ability,
       {...test,magical:spell},response.save):execute(c.rules,c.index.edition,
       {...test,op:'d20',purpose:'save',modifier:bounded(response.modifier,-100,100)},response.save)
     if(typeof result!=='object') throw Error('SAVE')
     if(!('success' in result)) pending.push({id,roll:result})
-    else results.push({id,response,saved:result.success})
+    else results.push({id,response,evasion:traits?.evasion,saved:result.success})
   }
   if(pending.length) return {kind:'saves',pending} as const
   const total=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/damage',
     critical:false,modifier:0,pool:[{count:spec.count,sides:spec.sides}]},damage)
   if(typeof total!=='number') return {kind:'damage',roll:total} as const
-  for(const [i,{id,response,saved}] of results.entries()){
-    const amount=saved?Math.floor(total/2):total
+  for(const [i,{id,response,saved,evasion}] of results.entries()){
+    const amount=saved&&evasion?0:saved||evasion?Math.floor(total/2):total
     const defenses={...response.defenses,resistant:response.defenses.resistant||t.view(id).status.resistant}
     const block=t.get(id).statblock
     const value=block?creatureDamage(c,block,spec.damage,amount,{attack:false,magic:spell,weapon:false,

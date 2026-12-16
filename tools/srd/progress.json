@@ -57,7 +57,10 @@
     "unarmored-and-draconic-defense",
     "arcane-recovery",
     "defense-bracers",
-    "falling-slow-fall-feather-spell-ring"
+    "falling-slow-fall-feather-spell-ring",
+    "danger-sense-and-evasion",
+    "reliable-talent-and-jack-of-all-trades",
+    "power-word-thresholds-and-turn-saves"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -107,7 +110,7 @@
           "inlineDefinition": 2,
           "class": 12,
           "classLevel": 240,
-          "classSection": 9,
+          "classSection": 14,
           "multiclassSlots": 20,
           "armor": 13,
           "tableRow": 80,
@@ -124,18 +127,18 @@
         },
         "verifiedByCategory": {
           "inlineDefinition": 1,
-          "classSection": 7,
+          "classSection": 12,
           "multiclassSlots": 20,
           "tableRow": 80,
           "section": 4,
-          "spell": 20,
+          "spell": 22,
           "magicItem": 22,
           "resistanceOption": 30,
           "creaturePart": 647,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 866,
+        "verifiedRows": 873,
         "registered": 5530,
         "indexed": 5530,
         "byCategory": {
@@ -194,7 +197,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "b0c102a7a0e2f2f4886ddb59499ea245e68f48915f14a06e6fa44418f74ffdcb"
+        "sourceCoverage": "68f579f11e3ac68597441f66a678629ad77ef79a7fa5afceb19e5e20c8781eef"
       },
       "pages": 403,
       "differingPages": [
@@ -261,12 +264,12 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 866,
+      "verifiedCompleteEntries": 873,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "813461bbbebfedeae69707c4a2fe30c1809a81d8c9cf2f40510ff2bfa65a7a20",
-          "indexBytes": 1444059,
+          "digest": "2fd4cf3d2123ea2324e2bd4bd1b96418f70ddeaffe271476257d50b14787eddf",
+          "indexBytes": 1444454,
           "partitionBytes": 3447745
         },
         "bytes": 7899,
@@ -320,7 +323,7 @@
           "multiclassSlots": 20,
           "class": 12,
           "classLevel": 240,
-          "levelFeature": 14,
+          "levelFeature": 19,
           "spellListRow": 870,
           "armor": 13,
           "spell": 336,
@@ -336,9 +339,9 @@
           "tableRow": 90,
           "section": 1,
           "multiclassSlots": 20,
-          "levelFeature": 10,
+          "levelFeature": 15,
           "inlineDefinition": 1,
-          "spell": 20,
+          "spell": 23,
           "creaturePart": 542,
           "condition": 5,
           "glossary": 3,
@@ -346,7 +349,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 774,
+        "verifiedRows": 782,
         "registered": 6360,
         "indexed": 6360,
         "byCategory": {
@@ -484,7 +487,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "5192e0a9ba203eeb3a0555510f2adbb877ee006e73ded3df6a43fdbb4733ac1b"
+        "sourceCoverage": "a594dd9df8cfab12ec20b15be0e66b25e7d05b579aad3030dd881caf6782e970"
       },
       "pages": 364,
       "differingPages": [],
@@ -553,12 +556,12 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 774,
+      "verifiedCompleteEntries": 782,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "6aae311acb7db94126e2318d7181eeec94a413470af7f8663502e6a147c78c21",
-          "indexBytes": 1628017,
+          "digest": "6cf3d876b0c56e90e8352eac2650f722269c3f21e329142b0d90a4b30deae3ec",
+          "indexBytes": 1628412,
           "partitionBytes": 3679717
         },
         "bytes": 7922,

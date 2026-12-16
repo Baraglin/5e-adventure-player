@@ -192,6 +192,11 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       assert.equal(name.split(' [')[0],action)
       put(index.progression,'combat:'+action,id)
     }
+    if((category==='classSection'||category==='levelFeature')&&['Evasion','Danger Sense','Reliable Talent','Jack of All Trades'].includes(name)){
+      const owner=rows.get(String(data.owner??data.parent))!
+      assert.equal(owner.category,'class')
+      put(index.progression,'training:'+owner.name+':'+name,id)
+    }
     if(name==='Slow Fall'&&(category==='classSection'||category==='levelFeature'))
       put(index.progression,'monk:slowFall',id)
     if(edition==='2014'?name==='Falling'&&category==='section':name==='Falling [Hazard]'&&category==='glossary'){
@@ -449,6 +454,10 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         break
       }
       case 'spell':
+        if(name==='Power Word Stun'){
+          edge('condition',conditionIds.get('Stunned'),['condition'])
+          put(index.progression,'power:stunned',conditionIds.get('Stunned')!)
+        }
         if(name==='Cure Wounds'||name==='Healing Word'){
           const body=lines.slice(Number(data.description),row.span[1]).join(' ')
           const dice=[...body.matchAll(/\b(\d+)d(\d+)\b/g)]

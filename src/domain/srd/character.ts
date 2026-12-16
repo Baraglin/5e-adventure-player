@@ -114,9 +114,39 @@ export function character(catalog:Catalog,edition:Edition) {
     const {bonus}=derive(state)
     return modifier(state.scores[ability])+bonus*(training==='none'?0:training==='expertise'?2:1)
   }
+  function dexterityTraits(state:Progression,status:{incapacitated:boolean,canSee:boolean,canHear:boolean},visible?:boolean){
+    const sheet=derive(state)
+    const has=(key:string)=>sheet.features.includes(index.progression['training:'+key][0])
+    const danger=has('Barbarian:Danger Sense')&&!status.incapacitated
+    if(danger&&edition==='2014'&&status.canSee&&status.canHear&&typeof visible!=='boolean') throw Error('VISIBILITY')
+    return {
+      advantage:danger&&(edition==='2024'||status.canSee&&status.canHear&&visible===true),
+      evasion:(edition==='2014'||!status.incapacitated)&&(has('Monk:Evasion')||has('Rogue:Evasion'))
+    }
+  }
+  function abilityCheck(state:Progression,check:{kind:'skill'|'tool'|'other',proficient:boolean,
+    reliable:boolean,jack:boolean},test:Omit<Test,'op'|'purpose'>,proof?:Evidence){
+    const sheet=derive(state)
+    if(!['skill','tool','other'].includes(check.kind)||
+      ![check.jack,check.reliable,check.proficient].every(v=>typeof v==='boolean')) throw Error('CHECK')
+    const trained=(key:string)=>sheet.features.includes(index.progression['training:'+key][0])
+    if(check.reliable&&(!trained('Rogue:Reliable Talent')||!check.proficient||
+      edition==='2024'&&check.kind==='other')) throw Error('RELIABLE')
+    if(check.jack&&(!trained('Bard:Jack of All Trades')||check.proficient||
+      edition==='2024'&&check.kind!=='skill')) throw Error('JACK')
+    const modifier=test.modifier+(check.jack?Math.floor(sheet.bonus/2):0)
+    const result=execute(rules,edition,{...test,op:'d20',purpose:'ability',modifier},proof)
+    if(!check.reliable||typeof result!=='object'||!('face' in result)) return result
+    if(typeof result.face!=='number'||typeof result.total!=='number') throw Error('ABILITY_RESULT')
+    if(result.face>=10) return result
+    const total=bounded(result.total+10-result.face,-2147483648,2147483647)
+    return {...result,original:result.face,face:10,total,success:total>=test.target}
+  }
   function skillTest(state:Progression,id:string,training:Training,
-    test:Omit<Test,'op'|'modifier'|'purpose'>,evidence?:Evidence){
-    return execute(rules,edition,{...test,op:'d20',purpose:'ability',modifier:skill(state,id,training)},evidence)
+    test:Omit<Test,'op'|'modifier'|'purpose'>,evidence?:Evidence,options?:{jack:boolean,reliable:boolean}){
+    const modifier=skill(state,id,training)
+    if(options) return abilityCheck(state,{...options,kind:'skill',proficient:training!=='none'},{...test,modifier},evidence)
+    return execute(rules,edition,{...test,op:'d20',purpose:'ability',modifier},evidence)
   }
   function advance(state:Progression,choice:LevelChoice,xp:number){
     const attained=execute(rules,edition,{op:'advancement',xp}) as {level:number}
@@ -165,7 +195,7 @@ export function character(catalog:Catalog,edition:Edition) {
     else throw Error('AC_BASE')
     return {...result,ac:result.ac+change}
   }
-  return {defense,armor,pointBuy,derive,advance,skill,skillTest,eligible,slots}
+  return {dexterityTraits,abilityCheck,defense,armor,pointBuy,derive,advance,skill,skillTest,eligible,slots}
 }
 
 // The caller resolves cast eligibility before committing slot expenditure.

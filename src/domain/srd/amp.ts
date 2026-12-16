@@ -16,7 +16,7 @@ type Operation=
   | {op:'damage.slashing',actor:'saveFailures',dice:'1d6'}
 export type Hero={
   id:string,version:number,progression:Progression,health:Health,conditions:string[],
-  entitled:boolean,training:'none'|'proficient'|'expertise',exhaustion:number,
+  effectVisible?:boolean,checkOptions?:{jack:boolean,reliable:boolean},entitled:boolean,training:'none'|'proficient'|'expertise',exhaustion:number,
   advantage:boolean,disadvantage:boolean,resistant:boolean,immune:boolean,vulnerable:boolean
 }
 type Request={
@@ -87,13 +87,14 @@ export function adjudicate(catalog:Catalog,request:Request,input:Input){
       for(const [i,h] of heroes.entries()){
         if(h.health.status==='dead'||!save&&(h.id!==request.active||!available(h))) continue
         if(save&&status(h).automatic){results.push({target:h.id,success:false});continue}
-        const test={id:id+'/'+revision+'/'+i,target,advantage:h.advantage,exhaustion:h.exhaustion,
+        const test={id:id+'/'+revision+'/'+i,target,advantage:h.advantage||save&&
+          api.dexterityTraits(h.progression,status(h),h.effectVisible).advantage,exhaustion:h.exhaustion,
           disadvantage:h.disadvantage||(save?status(h).dexDisadvantage:status(h).poisoned)}
         const e=evidence()
         const roll=save?execute(rules,edition,{...test,op:'d20',purpose:'save',
           modifier:api.derive(h.progression).saves.Dexterity},e):
           api.skillTest(h.progression,index.names.performance.find(k=>index.category.skill.includes(k))!,
-            h.training,test,e)
+            h.training,test,e,h.checkOptions)
         if(!e) rolls.push({target:h.id,roll})
         else results.push({target:h.id,roll,success:(roll as {success:boolean}).success})
       }
