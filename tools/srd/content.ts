@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {compileCasting} from './casting.ts'
 import {compileBreath,compileStats,compileTrait,compileStrike,compileMulti} from './creatures.ts'
 import {abilities} from '../../src/domain/srd/character.ts'
-import {editions} from '../../src/domain/srd/registry.ts'
+import {editions,sizes} from '../../src/domain/srd/registry.ts'
 import type {SourceIndex,SourceRow,Edition,Index} from '../../src/domain/srd/registry.ts'
 
 export type Corpus={
@@ -198,7 +198,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       put(index.progression,'combat:'+action,id)
     }
     if((category==='levelFeature'||category==='classSection')&&
-      ['Survivor','Slippery Mind','Elusive','Fast Movement','Unarmored Movement','Acrobatic Movement',
+      ['Stillness of Mind','Purity of Body','Self-Restoration','Uncanny Dodge','Survivor','Slippery Mind','Elusive','Fast Movement','Unarmored Movement','Acrobatic Movement',
         'Diamond Soul','Disciplined Survivor'].includes(name)) put(index.progression,'passive:'+name,id)
     if(category==='class'&&name==='Paladin') put(index.progression,'class:Paladin',id)
     if((category==='classSection'||category==='levelFeature')&&
@@ -210,6 +210,28 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         name==='Divine Health'?[]:['Poisoned']
       for(const effect of targets) edge('condition',conditionIds.get(effect),['condition'])
     }
+    if(category==='condition'&&name==='Exhaustion') put(index.progression,'needs:exhaustion',id)
+    if(edition==='2024'&&category==='table'&&['Food Needs per Day','Water Needs per Day'].includes(name)){
+      const cells=lines.slice(...row.span)
+      const water=name.startsWith('Water')
+      compiled(row).quarters=sizes.map(size=>{
+        const i=cells.indexOf(size)
+        assert(i>=0&&i===cells.lastIndexOf(size))
+        const [n,unit]=cells[i+1].split(' ')
+        assert.equal(unit,(water?'gallon':'pound')+(Number(n)>1?'s':''))
+        assert(/^(1\/4|1|4|16|64)$/.test(n))
+        return n==='1/4'?1:Number(n)*4
+      })
+      put(index.progression,water?'needs:waterTable':'needs:foodTable',id)
+    }
+    if(edition==='2024'&&category==='glossary'&&['Dehydration [Hazard]','Malnutrition [Hazard]'].includes(name)){
+      const water=name.startsWith('Dehydration')
+      put(index.progression,water?'needs:water':'needs:food',id)
+      const title=(water?'Water':'Food')+' Needs per Day'
+      edge('dailyAmounts',sorted.find(r=>r.category==='table'&&r.name===title)?.id,['table'])
+    }
+    if(edition==='2014'&&category==='section'&&['Food','Water','Food and Water'].includes(name))
+      put(index.progression,'needs:'+name.toLowerCase(),id)
     if(category==='table'&&name==='Creating Spell Slots'){
       const cells=lines.slice(...row.span).filter(x=>/^\d+(?:st|nd|rd|th)?$/.test(x)).map(x=>parseInt(x))
       const columns=edition==='2014'?2:3

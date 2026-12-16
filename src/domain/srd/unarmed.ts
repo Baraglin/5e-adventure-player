@@ -1,5 +1,5 @@
-import type {CheckInput} from './effects.ts'
-import {elusive,parry,blurred,contest,Transition,distance,grappler,releaseBeyondReach,takeAttack} from './effects.ts'
+import type {DodgeChoice,CheckInput} from './effects.ts'
+import {uncanny,elusive,parry,blurred,contest,Transition,distance,grappler,releaseBeyondReach,takeAttack} from './effects.ts'
 import type {Frame,Catalog,Sight} from './effects.ts'
 import {attack} from './conditions.ts'
 import {conditionImmune,creatureDamage,creatureSave} from './creatures.ts'
@@ -9,7 +9,7 @@ import type {Evidence} from './rules.ts'
 
 type Intent={actor:string,target:string,start:boolean,advantage:boolean,disadvantage:boolean,
   proof?:Evidence,againstCharmer:boolean}&(
-  {kind:'damage',reaction?:Parameters<typeof parry>[2],fearVisible:boolean,canSeeInvisible:boolean,cover:0|2|5,
+  {kind:'damage',reaction?:DodgeChoice|Parameters<typeof parry>[2],fearVisible:boolean,canSeeInvisible:boolean,cover:0|2|5,
     defenses:Parameters<typeof creatureDamage>[5],focus?:Evidence}|
   (({save:'Str'|'Dex',modifier:number}|{opposed:CheckInput,skill:'Athletics'|'Acrobatics',athletics:number})&(
     {kind:'grapple',hand:string,free:boolean}|{kind:'prone'}|
@@ -43,13 +43,17 @@ export function unarmed(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
     let result=resolve(0)
     if(cmd.reaction){
       if(typeof result!=='object'||!('success' in result)||!result.success) throw Error('TRIGGER')
-      result=resolve(parry(t,target,cmd.reaction,false,sight.visible(target,from,actor)))
+      if('uncanny' in cmd.reaction){
+        if(cmd.reaction.roundUp?.length) throw Error('ROUNDING')
+        uncanny(t,target,sight.visible(target,from,actor),cmd.reaction)
+      }else result=resolve(parry(t,target,cmd.reaction,false,sight.visible(target,from,actor)))
     }
     if(typeof result!=='object') throw Error('ATTACK')
     if(!('success' in result)) return {kind:'roll',request:result} as const
     if(result.success){
       const flags={...cmd.defenses,resistant:b.status.resistant||cmd.defenses.resistant}
-      const raw=Math.max(0,1+strength)
+      const amount=Math.max(0,1+strength)
+      const raw=cmd.reaction&&'uncanny' in cmd.reaction?Math.floor(amount/2):amount
       const damage=victim.statblock?creatureDamage(c,victim.statblock,'Bludgeoning',raw,
         {magic:false,attack:true,weapon:false,spell:false,silvered:false,adamantine:false,good:false,blessed:false},flags):
         execute(c.rules,edition,{...flags,op:'defenses',damage:raw}) as number

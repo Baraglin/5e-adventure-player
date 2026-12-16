@@ -118,6 +118,7 @@ export type Casting={
   classes:string[]
 }
 export type SourceRow = {
+  quarters?:number[]
   creation?:{cost:number,minimum:number}[]
   casting?:Casting
   strike?:Strike

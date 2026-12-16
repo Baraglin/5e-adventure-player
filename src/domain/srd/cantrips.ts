@@ -11,7 +11,7 @@ type Intent={
   actor:Parameters<typeof attack>[1],target:Parameters<typeof attack>[1],
   context:Parameters<typeof attack>[3],advantage:boolean,disadvantage:boolean,exhaustion:number,
   armor:number,object:boolean,flammable:boolean,carriedOrWorn:boolean,undead:boolean,metalArmor:boolean,
-  blocked:boolean,health:Health,save:{base:number,cover:number,advantage:boolean,disadvantage:boolean,exhaustion:number},
+  halved?:boolean,blocked:boolean,health:Health,save:{base:number,cover:number,advantage:boolean,disadvantage:boolean,exhaustion:number},
   defenses:{resistant:boolean,vulnerable:boolean,immune:boolean}
 }
 type Effect={kind:'speedMinus10'|'blockHealing'|'cannotReact'|'cannotOpportunity'|'disadvantageAgainstCaster',
@@ -62,7 +62,7 @@ export function cantrip(catalog:Parameters<typeof planCast>[0],cast:Parameters<t
   const amount=execute(rules,edition,{op:'damageDice',id:input.id+'/damage',critical,
     modifier:0,pool:[{count,sides:spec.sides}]},proof.damage)
   if(typeof amount!=='number') return {kind:'damage',roll:amount} as const
-  const damage=execute(rules,edition,{...input.defenses,op:'defenses',damage:amount,
+  const damage=execute(rules,edition,{...input.defenses,op:'defenses',damage:input.halved?Math.floor(amount/2):amount,
     resistant:input.defenses.resistant||input.target.resistant}) as number
   const effects:Effect[]=[]
   if(name==='Ray of Frost') effects.push({kind:'speedMinus10',expiry:'casterStart'})

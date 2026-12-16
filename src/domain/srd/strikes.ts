@@ -15,7 +15,7 @@ type Target={
   health:Health,statblock?:string,defenses:Partial<Record<Damage,Flags>>
 }
 type Intent={
-  id:string,attacker:string,sunlight?:boolean,form?:string,ranged?:{threatened:boolean},action:string,actor:Parameters<typeof attack>[1],
+  halve?:{roundUp:number[]},id:string,attacker:string,sunlight?:boolean,form?:string,ranged?:{threatened:boolean},action:string,actor:Parameters<typeof attack>[1],
   allies:Parameters<typeof packAdvantage>[2],context:Parameters<typeof attack>[3],
   advantage:boolean,disadvantage:boolean,exhaustion:number,source:Parameters<typeof creatureDamage>[4],
   target:Target
@@ -66,8 +66,11 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   if(pending.length) return {kind:'damage',roll,pending} as const
   let amount=0
   const traits=strikeTraits(catalog,attacker,intent.source,target.kind==='object')
-  const components=spec.components.map(({damage,dice,amount:fixed})=>{
-    const raw=bounded((dice?amounts.shift()!:fixed)*traits.multiplier,0,2147483647)
+  const rawAmounts=spec.components.map(({dice,amount:fixed})=>
+    bounded((dice?amounts.shift()!:fixed)*traits.multiplier,0,2147483647))
+  const adjusted=intent.halve?halveAttack(rawAmounts,intent.halve.roundUp):rawAmounts
+  const components=spec.components.map(({damage},i)=>{
+    const raw=adjusted[i]
     const flags=target.defenses[damage]
     if(!flags) throw Error('DEFENSE_CONTEXT')
     const effects={...flags,resistant:flags.resistant||target.status.resistant}
@@ -105,4 +108,16 @@ export function nextStrike(catalog:Catalog,battle:Battle,series:Series,
   const remaining=series.remaining.slice()
   remaining.splice(position,1)
   return {result,series:{...series,remaining,step:series.step+1}}
+}
+
+// Halve one hit before applying type defenses. When more than one component
+// is odd, the scenario assigns the otherwise ambiguous residual points.
+export function halveAttack(amounts:readonly number[],roundUp:readonly number[]){
+  bounded(amounts.length,1,16)
+  bounded(roundUp.length,0,amounts.length)
+  const odd=amounts.filter(n=>bounded(n,0,2147483647)%2===1).length
+  const chosen=new Set(roundUp)
+  if(chosen.size!==roundUp.length||chosen.size!==Math.floor(odd/2)||
+    roundUp.some(i=>amounts[bounded(i,0,amounts.length-1)]%2!==1)) throw Error('ROUNDING')
+  return amounts.map((n,i)=>Math.floor(n/2)+Number(chosen.has(i)))
 }

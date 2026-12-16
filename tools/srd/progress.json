@@ -86,7 +86,10 @@
     "font-of-magic-and-sorcerous-restoration",
     "lay-on-hands-divine-health-and-restoring-touch",
     "champion-survivor-rogue-saves-elusive",
-    "monk-discipline-and-class-movement"
+    "monk-discipline-and-class-movement",
+    "uncanny-dodge",
+    "monk-condition-removal-and-purity",
+    "nutrition-and-exhaustion-locks"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -157,13 +160,13 @@
           "inlineDefinition": 2,
           "class": 12,
           "classLevel": 240,
-          "classSection": 28,
+          "classSection": 31,
           "tableRow": 123,
           "table": 1,
           "multiclassSlots": 20,
           "armor": 13,
           "skill": 18,
-          "section": 20,
+          "section": 23,
           "spellListRow": 778,
           "spell": 319,
           "magicItem": 26,
@@ -175,11 +178,11 @@
         },
         "verifiedByCategory": {
           "inlineDefinition": 1,
-          "classSection": 28,
+          "classSection": 31,
           "tableRow": 123,
           "table": 1,
           "multiclassSlots": 20,
-          "section": 9,
+          "section": 12,
           "spell": 32,
           "magicItem": 26,
           "resistanceOption": 30,
@@ -187,7 +190,7 @@
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1064,
+        "verifiedRows": 1070,
         "registered": 5573,
         "indexed": 5573,
         "byCategory": {
@@ -246,7 +249,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "9a5607ea7ec2ffa13bea29a89aac50452bfd87a30049d5339cc55b8861361d42"
+        "sourceCoverage": "7302c2d10c852446f0f4643b564d0c62d2a86e127c3ae73057f30e5d7dd21b9b"
       },
       "pages": 403,
       "differingPages": [
@@ -313,12 +316,12 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1064,
+      "verifiedCompleteEntries": 1070,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "01bccf86881676da3f95cc43703e22145f57e1fc10c0e69b81db0e5121e43908",
-          "indexBytes": 1465254,
+          "digest": "f1cda3bc625a050d626e60a62c925fce4b6d09b70e8a098311bc68ea272fbc21",
+          "indexBytes": 1465603,
           "partitionBytes": 3470887
         },
         "bytes": 7899,
@@ -387,15 +390,15 @@
           "multiclassSlots": 20,
           "class": 12,
           "classLevel": 240,
-          "levelFeature": 34,
+          "levelFeature": 36,
           "spellListRow": 870,
-          "table": 1,
+          "table": 3,
           "armor": 13,
           "spell": 336,
           "statblock": 336,
           "creaturePart": 618,
           "condition": 14,
-          "glossary": 11,
+          "glossary": 13,
           "magicItem": 26,
           "resistanceOption": 30,
           "legendaryBudget": 30
@@ -404,18 +407,18 @@
           "tableRow": 123,
           "section": 3,
           "multiclassSlots": 20,
-          "levelFeature": 34,
-          "table": 1,
+          "levelFeature": 36,
+          "table": 3,
           "inlineDefinition": 1,
           "spell": 33,
           "creaturePart": 618,
           "condition": 5,
-          "glossary": 7,
+          "glossary": 9,
           "magicItem": 26,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 931,
+        "verifiedRows": 937,
         "registered": 6393,
         "indexed": 6393,
         "byCategory": {
@@ -553,7 +556,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "c69829c5b6602ee13c0f599d74f2c0204bd9f0c6a775ba0159001b470726ed26"
+        "sourceCoverage": "ec9fa09ffebf091823a628edf6d907a5a21c4513c6aeeaf1ee16b9dffa5a2f7a"
       },
       "pages": 364,
       "differingPages": [],
@@ -622,13 +625,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 931,
+      "verifiedCompleteEntries": 937,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "5007874a22d0dafeb07078dfa3736d0f2c9dd8ebed3fb0b16c04175ac7f3266c",
-          "indexBytes": 1646086,
-          "partitionBytes": 3698600
+          "digest": "0740bfb7dbcd345be462c5b1a72a39332fecaca65e55f9dca7bea63b861fd9ec",
+          "indexBytes": 1646618,
+          "partitionBytes": 3698658
         },
         "bytes": 7922,
         "normalized": 4396,

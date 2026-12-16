@@ -1,9 +1,11 @@
+import {verifyNeeds} from './needs.ts'
+import {halveAttack} from '../../src/domain/srd/strikes.ts'
 import {layHands} from '../../src/domain/srd/paladin.ts'
 import {verifySorcery} from './sorcery.ts'
 import {traverse,stealth} from '../../src/domain/srd/traverse.ts'
 import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
-import {augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
+import {stillness,augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
 import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {areaSpell,exhale} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
@@ -855,6 +857,12 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const evidence={edition,id:'event/0',faces:[7]}
   const book=structuredClone(player)
   verifyRest(c,player)
+  verifyNeeds(c,player)
+  for(const key of ['food','water',...modern?['foodTable','waterTable']:['food and water']]){
+    const ids=index.progression['needs:'+key]
+    assert.equal(ids.length,1)
+    verified.set(ids[0],key.endsWith('Table')?'dailyNeeds':'provision')
+  }
   verifySorcery(c,player,sight,spell('False Life').id)
   for(const name of ['creation','Font of Magic','Sorcerous Restoration']){
     const ids=index.progression['sorcery:'+name]
@@ -1025,6 +1033,83 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     assert.throws(()=>retry(14,15))
   }
   verified.set(index.progression[modern?'passive:Disciplined Survivor':'passive:Diamond Soul'][0],'disciplineSave')
+  assert.deepEqual(halveAttack([3,5,4],[1]),[1,3,2])
+  assert.deepEqual(halveAttack([3,5,4],[0]),[2,2,2])
+  assert.throws(()=>halveAttack([3,5,4],[]),/ROUNDING/)
+  assert.throws(()=>halveAttack([3,5,4],[2]),/ROUNDING/)
+  const uncanny={uncanny:true} as const
+  for(const n of [4,5]){
+    const dodge=trained('Fighter',5)
+    dodge.units.b.hero=trained('Rogue',n).units.a.hero
+    const dodgeAttack=(visible:boolean,face=12)=>unarmed(c,dodge,0,
+      {...sight,visible:actor=>actor==='a'||visible},{...assault,start:true,reaction:uncanny,
+        proof:{edition,id:'event/0/unarmed',faces:visible?[face]:[face,face]}})
+    assert.throws(()=>dodgeAttack(false),/UNCANNY/)
+    assert.throws(()=>dodgeAttack(true,1),/TRIGGER/)
+    if(n===4){
+      assert.throws(()=>dodgeAttack(true),/UNCANNY/)
+      continue
+    }
+    const blocked=dodgeAttack(true)
+    assert.equal(blocked.kind,'resolved')
+    assert.equal(blocked.frame.units.b.health.hp,798)
+    assert.equal(blocked.frame.battle.actors[1].reactionUsed,true)
+    assert.equal(dodge.units.b.health.hp,800)
+    const bolt=structuredClone(base)
+    bolt.units.b.hero=dodge.units.b.hero
+    const spellHit=castCantrip(c,bolt,0,sight,{...cmd('Fire Bolt'),target:'b'},
+      {level:5,attackModifier:5,dc:15,reach:5,againstGrappler:false,againstCharmer:false,
+        fearVisible:false,canSeeInvisible:true,threatened:false,coverAC:0,metalArmor:false,
+        advantage:false,disadvantage:false,save:{base:0,cover:0,advantage:false,disadvantage:false,exhaustion:0},
+        defenses:{resistant:false,vulnerable:true,immune:false}},
+      {test:{edition,id:'event/0/test',faces:[10]},damage:{edition,id:'event/0/damage',faces:[2,3]}},uncanny)
+    assert.equal(spellHit.kind,'hit')
+    assert.equal(spellHit.frame.units.b.health.hp,26)
+    assert.equal(spellHit.frame.battle.actors[1].reactionUsed,true)
+  }
+  verified.set(index.progression['passive:Uncanny Dodge'][0],'uncanny')
+  for(const n of [6,7,9,10]){
+    const f=trained('Monk',n)
+    const tx=new Transition(c,f,0)
+    for(const name of ['Charmed','Charmed','Frightened','Poisoned'])
+      tx.add('a',{...permanent,kind:'condition',id:cond(name)})
+    tx.add('a',{...permanent,kind:'disease',id:'sick'})
+    if(modern){
+      const remove=(name:string)=>tx.advance(1,true,undefined,[],undefined,{selfRestoration:cond(name)})
+      if(n<10) assert.throws(()=>remove('Charmed'),/SELF_RESTORATION/)
+      else{
+        assert.throws(()=>remove('Prone'),/SELF_RESTORATION/)
+        remove('Charmed')
+        assert.equal(tx.get('a').effects.length,3)
+        assert(!tx.view('a').status.has('Charmed'))
+        assert(tx.view('a').status.has('Frightened'))
+      }
+    }else{
+      assert.equal(tx.get('a').effects.length,n<10?5:3)
+      if(n<7) assert.throws(()=>stillness(c,tx.frame,1,'a',1),/STILLNESS/)
+      else{
+        const calm=stillness(c,tx.frame,1,'a',1)
+        assert.equal(calm.battle.action,false)
+        assert.equal(calm.units.a.effects.length,tx.get('a').effects.length-1)
+        assert(project(c,calm,'a').status.has('Charmed'))
+      }
+    }
+  }
+  if(modern) verified.set(index.progression['passive:Self-Restoration'][0],'advance')
+  else{
+    verified.set(index.progression['passive:Stillness of Mind'][0],'stillness')
+    verified.set(index.progression['passive:Purity of Body'][0],'pure')
+    const immune=structuredClone(base)
+    immune.units.b.hero=trained('Monk',10).units.a.hero
+    const poisonHit=castCantrip(c,immune,0,sight,{...cmd('Poison Spray'),target:'b'},
+      {level:1,attackModifier:5,dc:15,reach:5,againstGrappler:false,againstCharmer:false,
+        fearVisible:false,canSeeInvisible:true,threatened:false,coverAC:0,metalArmor:false,
+        advantage:false,disadvantage:false,save:{base:0,cover:0,advantage:false,disadvantage:false,exhaustion:0},
+        defenses:ground.defenses},
+      {test:{edition,id:'event/0/test',faces:[3]},damage:{edition,id:'event/0/damage',faces:[10]}})
+    assert.equal(poisonHit.kind,'hit')
+    assert.equal(poisonHit.frame.units.b.health.hp,30)
+  }
   const touch=(f:Frame,points:number,target='b')=>layHands(c,f,f.revision,sight,'a',target,
     modern?{kind:'modern',points,conditions:[]}:{kind:'legacy',points,afflictions:[]})
   for(let n=1;n<=20;n++){

@@ -1,5 +1,5 @@
 import {character} from './character.ts'
-import {recoverPools,project,unit} from './effects.ts'
+import {syncMaximum,recoverPools,project,unit} from './effects.ts'
 import type {Frame,Catalog} from './effects.ts'
 import {bounded} from './registry.ts'
 import {execute} from './rules.ts'
@@ -109,7 +109,10 @@ export function finishRest(c:Catalog,f:Frame,revision:number,actor:string,log:Le
       if(i<0) throw Error('RESTORE_SELECTION')
       spent.splice(i,1)
     }
-    if(modern||options.foodAndDrink) u.exhaustion=Math.max(0,u.exhaustion-1)
+    const locked=(u.nutrition?.foodLocks??0)+(u.nutrition?.waterLocks??0)
+    bounded(locked,0,u.exhaustion)
+    if((modern||options.foodAndDrink)&&u.exhaustion>locked) u.exhaustion--
+    syncMaximum(c,u)
     u.health.temporary=0
     if(!project(c,frame,actor).noHealing) u.health=changeHealth(u.health,{kind:'heal',amount:u.health.maximum})
     h.lastLongRest=f.time

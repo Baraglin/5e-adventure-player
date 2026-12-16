@@ -1,3 +1,4 @@
+import type {Nutrition} from './needs.ts'
 import {exchange,restoreSorcery} from './sorcery.ts'
 import {execute} from './rules.ts'
 import type {Damage} from './registry.ts'
@@ -37,7 +38,7 @@ type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:str
   | {kind:'speed'|'armor',amount:number}
   | {kind:'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
 export type Unit={
-  regenerationBlocked?:boolean,insideObject?:boolean,
+  nutrition?:Nutrition,exhaustionLoss?:number,regenerationBlocked?:boolean,insideObject?:boolean,
   wakeAt?:number,diedAt?:number,diamonds?:Record<string,number>,deathModifier?:number,
   falling?:{feet:number,remaining:number,round?:number,slow?:boolean,expires?:number},
   size?:typeof sizes[number],strengthSave?:number,hero?:Hero,discharged?:string,legendary?:{spent:number,round:number,turn:number},
@@ -66,6 +67,10 @@ export function blurred(c:Catalog,sight:Sight,actor:string,target:string,victim?
   if(sense==='nonvisual') return c.index.edition==='2024'
   if(sense!=='sight') throw Error('PERCEPTION')
   return true
+}
+export function pure(c:Catalog,u:Unit){
+  return c.index.edition==='2014'&&!!u.hero&&character(c,'2014').derive(u.hero.training)
+    .features.includes(c.index.progression['passive:Purity of Body'][0])
 }
 export function protectedFrom(u:Unit|undefined,damage:string){
   return !!u?.effects.some(e=>e.kind==='energy'&&e.damage===damage)
@@ -98,6 +103,11 @@ export function project(c:Catalog,f:Frame,key:string){
   let armor=u.armor+(shield?5:0),speed=u.speed
   for(const [k,v] of bonuses) if(k.startsWith('speed:')) speed+=v
   else armor+=v
+  if(u.exhaustion){
+    const limit=execute(c.rules,c.index.edition,{op:'exhaustion',level:u.exhaustion,speed:Math.max(0,speed),maximum:u.health.maximum})
+    if(typeof limit!=='object'||!('dead' in limit)) throw Error('EXHAUSTION')
+    speed=limit.dead?0:limit.speed!
+  }
   const seeInvisible=u.effects.some(e=>e.kind==='seeInvisible')
   const darkvision=u.effects.reduce((n,e)=>e.kind==='darkvision'?Math.max(n,e.feet):n,0)
   return {status,armor,swarm,spider:u.effects.some(e=>e.kind==='spider'),seeInvisible,etherealSight:seeInvisible,darkvision,speed:u.effects.some(e=>e.kind==='immobile')||status.zeroSpeed||status.cannotMove?0:Math.max(0,speed),
@@ -114,15 +124,29 @@ function adjustAid(u:Unit,previous:number){
   const delta=aidBonus(u)-previous
   if(!delta) return
   const h=u.health
-  h.maximum=bounded(h.maximum+delta,1,2147483647)
+  const total=bounded(h.maximum+(u.exhaustionLoss??0)+delta,1,2147483647)
+  h.maximum=u.exhaustionLoss?bounded(Math.floor(total/2),1,2147483647):total
+  if(u.exhaustionLoss) u.exhaustionLoss=total-h.maximum
   if(h.status==='dead'||delta<0&&!h.hp) return
   h.hp=Math.max(0,h.hp+delta)
   h.status=h.hp?'alive':'dying'
   h.successes=h.failures=0
 }
 
+export function syncMaximum(c:Catalog,u:Unit){
+  const h=u.health
+  const base=bounded(h.maximum+(u.exhaustionLoss??0),1,2147483647)
+  const result=execute(c.rules,c.index.edition,{op:'exhaustion',level:u.exhaustion,speed:0,maximum:base})
+  if(typeof result!=='object'||!('dead' in result)||result.dead) return
+  h.maximum=bounded(result.maximum!,1,2147483647)
+  h.hp=Math.min(h.hp,h.maximum)
+  if(base>h.maximum) u.exhaustionLoss=base-h.maximum
+  else delete u.exhaustionLoss
+}
+
 type DamageOrigin={types:Damage[],holyWater?:boolean}
 type Boundary={
+  selfRestoration?:string,
   vampire?:{sunlight:boolean,runningWater:boolean},
   phase?:{roll:Evidence|'average',defenses:Parameters<typeof creatureDamage>[5],focus?:Evidence}
 }
@@ -181,11 +205,13 @@ export class Transition {
     const u=this.get(target)
     if(u.effects.length>=128) throw Error('EFFECT_LIMIT')
     if(e.until.kind==='time') bounded(e.until.at,this.frame.time+1,Number.MAX_SAFE_INTEGER)
+    if((e.kind==='disease'||e.poison)&&pure(this.catalog,u)) return
     if(e.kind==='disease'&&u.hero&&this.catalog.index.edition==='2014'&&
       character(this.catalog,'2014').derive(u.hero.training).features.includes(
         this.catalog.index.progression['paladin:divine health'][0])) return
     if(e.kind==='condition'){
       const row=resolveSource(this.catalog.index,this.catalog.rules.edition,e.id,this.catalog.load)
+      if(row.name.startsWith('Poisoned')&&row.category==='condition'&&pure(this.catalog,u)) return
       if(row.category!=='condition'||row.name.startsWith('Exhaustion')) throw Error('CONDITION')
     }
     const prior=e.kind==='aid'?aidBonus(u):0
@@ -275,6 +301,17 @@ export class Transition {
         execute(this.catalog.rules,this.catalog.index.edition,{...test,op:'d20',purpose:'save',modifier:u.constitutionSave},saves[i])
       if(typeof roll!=='object'||!('success' in roll)) throw Error('END_SAVE')
       if(roll.success) u.effects=u.effects.filter(x=>x!==e)
+    }
+    if(boundary.selfRestoration!==undefined){
+      const c=this.catalog
+      const condition=boundary.selfRestoration
+      if(!endTurn||u.health.status==='dead'||c.index.edition!=='2024'||!u.hero||
+        !character(c,'2024').derive(u.hero.training).features.includes(c.index.progression['passive:Self-Restoration'][0])||
+        !['Charmed','Frightened','Poisoned'].includes(resolveSource(c.index,'2024',condition,c.load).name.split(' ')[0]))
+        throw Error('SELF_RESTORATION')
+      const previous=u.effects.length
+      u.effects=u.effects.filter(e=>e.kind!=='condition'||e.id!==condition)
+      if(u.effects.length===previous) throw Error('ABSENT')
     }
     if(endTurn){
       delete f.series
@@ -410,7 +447,16 @@ export function pay(t:Transition,cmd:Casting,event?:Incoming['kind']|{kind:'fall
 }
 
 type Parry={parry:'melee'|'other'}
-type DefenseReaction=Parry|Omit<Casting,'actor'>
+export type DodgeChoice={uncanny:true,roundUp?:number[]}
+export function uncanny(t:Transition,target:string,visible:boolean,choice:DodgeChoice){
+  const u=t.get(target)
+  const c=t.catalog
+  if(!u.hero||!visible||!t.view(target).status.canSee||choice.uncanny!==true||
+    !character(c,c.index.edition).derive(u.hero.training).features.includes(c.index.progression['passive:Uncanny Dodge'][0]))
+    throw Error('UNCANNY')
+  t.action(target,'reaction')
+}
+type DefenseReaction=DodgeChoice|Parry|Omit<Casting,'actor'>
 
 // Run only after a hit is established. This AC change belongs to one attack.
 export function parry(t:Transition,target:string,choice:Parry,ranged:boolean,visible:boolean){
@@ -540,11 +586,12 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
   t.action(actor,'action',true)
   const danger=spec.mode==='Dexterity'&&victim?.hero&&character(c,c.index.edition)
     .dexterityTraits(victim.hero.training,b.status,context.attackerVisibleToTarget).advantage
+  let halved=false
   const resolve=(armor:number,evidence:typeof proof)=>cantrip(c,{spell,classId,slot:null,ritual:false,access:'ready'},
     {...r,owner,available:{...r.available,action:true},canSpeak:r.canSpeak&&!a.status.cannotSpeak},
-    {...input,advantage:input.advantage||!!(victim&&caster.statblock&&spec.mode==='attack'&&
+    {...input,halved,advantage:input.advantage||!!(victim&&caster.statblock&&spec.mode==='attack'&&
         bloodFrenzy(c,caster.statblock,ranged,health.hp,health.maximum)),
-      defenses:{...input.defenses,resistant:input.defenses.resistant||protectedFrom(victim,spec.damage)},
+      defenses:{...input.defenses,immune:input.defenses.immune||!!(victim&&spec.damage==='Poison'&&pure(c,victim)),resistant:input.defenses.resistant||protectedFrom(victim,spec.damage)},
       save:{...input.save,advantage:input.save.advantage||!!danger},context,id:t.id,actor:a.status,target:b.status,exhaustion:caster.exhaustion,
       armor:armor+cover(input.coverAC),object:!!obj,flammable:!!obj?.flammable,carriedOrWorn:!!obj?.carriedOrWorn,
       undead:victim?.type==='undead',health,
@@ -554,7 +601,11 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
         caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target)},evidence)
   if(reaction){
     if(spec.mode!=='attack'||!proof.test||resolve(b.armor,{test:proof.test}).kind!=='damage') throw Error('TRIGGER')
-    if('parry' in reaction) b.armor+=parry(t,target,reaction,ranged,context.attackerVisibleToTarget)
+    if('uncanny' in reaction){
+      if(reaction.roundUp?.length) throw Error('ROUNDING')
+      uncanny(t,target,context.attackerVisibleToTarget,reaction)
+      halved=true
+    }else if('parry' in reaction) b.armor+=parry(t,target,reaction,ranged,context.attackerVisibleToTarget)
     else{
       interrupt(t,target,reaction)
       b.armor=t.view(target).armor
@@ -731,10 +782,11 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     if(victim&&(!victim.size||!sizes.includes(victim.size))) throw Error('SIZE')
   }
   const defenses={...cmd.defenses}
+  if(defenses.Poison&&victim&&pure(c,victim)) defenses.Poison={...defenses.Poison,immune:true}
   for(const e of victim?.effects??[]){
     if(e.kind==='energy'&&defenses[e.damage]) defenses[e.damage]={...defenses[e.damage]!,resistant:true}
   }
-  const intent:StrikeIntent={...cmd,sunlight:sight.sunlit?.(caster.position),form:caster.form,context,actor:a.status,exhaustion:caster.exhaustion,
+  const intent:StrikeIntent={...cmd,halve:undefined,sunlight:sight.sunlit?.(caster.position),form:caster.form,context,actor:a.status,exhaustion:caster.exhaustion,
     disadvantage:cmd.disadvantage||blurred(c,sight,actor,target,victim)||caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target),
     target:{id:target,kind:obj?'object':'creature',armor:(obj?.armor??view!.armor)+cover(cmd.coverAC),
       statblock:victim?.statblock,defenses,health,status:view?.status??conditions(c,[])}}
@@ -744,7 +796,10 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     if(!proof) throw Error('TRIGGER')
     const check=resolve({attack:proof.attack}).result
     if(check.kind!=='hit'&&check.kind!=='damage') throw Error('TRIGGER')
-    if('parry' in reaction)
+    if('uncanny' in reaction){
+      uncanny(t,target,context.attackerVisibleToTarget,reaction)
+      intent.halve={roundUp:reaction.roundUp??[]}
+    }else if('parry' in reaction)
       intent.target.armor+=parry(t,target,reaction,!!cmd.ranged,context.attackerVisibleToTarget)
     else{
       interrupt(t,target,reaction)
@@ -1372,4 +1427,20 @@ export function disciplineSave(t:Transition,actor:string,test:Test,prior:Evidenc
   const result=execute(c.rules,edition,{...test,id:test.id+'/discipline'},replacement)
   if(replacement) h.disciplineSpent=spent+1
   return result
+}
+
+
+// End one selected effect, preserving independent sources of the same condition.
+export function stillness(c:Catalog,f:Frame,revision:number,actor:string,effect:number){
+  const t=new Transition(c,f,revision)
+  const u=t.get(actor)
+  const e=u.effects[bounded(effect,0,u.effects.length-1)]
+  if(c.index.edition!=='2014'||!u.hero||e.kind!=='condition'||
+    !character(c,'2014').derive(u.hero.training).features.includes(c.index.progression['passive:Stillness of Mind'][0])||
+    !['Charmed','Frightened'].includes(resolveSource(c.index,'2014',e.id,c.load).name.split(' ')[0]))
+    throw Error('STILLNESS')
+  t.action(actor,'action')
+  u.effects.splice(effect,1)
+  t.refresh(actor)
+  return t.frame
 }
