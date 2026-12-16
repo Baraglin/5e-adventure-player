@@ -68,7 +68,8 @@
     "class-spell-training-and-base-selection",
     "death-save-turns",
     "stabilization-and-recovery",
-    "spare-the-dying-and-revivify"
+    "spare-the-dying-and-revivify",
+    "rest-windows-and-hit-dice-settlement"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -124,7 +125,7 @@
           "multiclassSlots": 20,
           "armor": 13,
           "skill": 18,
-          "section": 17,
+          "section": 19,
           "spellListRow": 778,
           "spell": 319,
           "magicItem": 22,
@@ -206,7 +207,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "5932f9e7b7b042776c8f56e1ed847608ae5574cc1d4b49dd8495df19a1edd70b"
+        "sourceCoverage": "4debbcd30345ad9ea8b0fb025a2978fdfda1ddd5b26e0222d9004c2cd14d1717"
       },
       "pages": 403,
       "differingPages": [
@@ -277,8 +278,8 @@
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "484c6f19e1bbbc9a82d46002a8b8c8c704b6f78914bde89fc6eaabd0f961f5d9",
-          "indexBytes": 1463988,
+          "digest": "1c3fc64e7480422c9797879d07d390c8edcaaf5b1106c211438ead8d1d07ec10",
+          "indexBytes": 1464081,
           "partitionBytes": 3462192
         },
         "bytes": 7899,
@@ -340,7 +341,7 @@
           "statblock": 336,
           "creaturePart": 556,
           "condition": 14,
-          "glossary": 6,
+          "glossary": 8,
           "magicItem": 22,
           "resistanceOption": 30,
           "legendaryBudget": 30
@@ -497,7 +498,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "b4f17f0d6b7dfa7c8e8975525e9015aab3d678ef0fc4a0640764b7efdd8879fb"
+        "sourceCoverage": "2317f1745473d7670b22affa5134cffd80906b5b34aea6ab72249705941275da"
       },
       "pages": 364,
       "differingPages": [],
@@ -570,8 +571,8 @@
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "5cb0a732066171c16ec568e1cff4439d94970900a2a02e472acf40fcba31a427",
-          "indexBytes": 1644380,
+          "digest": "7e0ec08f9bf6d94e1198615fd34836d53df78eb94e42e42267d0aa4d96dc4eed",
+          "indexBytes": 1644473,
           "partitionBytes": 3693984
         },
         "bytes": 7922,
@@ -587,6 +588,7 @@
     "normalize and index remaining entries with edition-specific rules and adjudication evidence",
     "complete character, dice, combat, spells, equipment and all other mechanics",
     "complete exceptional stacking, interrupts beyond Shield, action riders, object recovery and class features",
+    "rest: interrupted short credits, sleep projection, restoration of reduced abilities and maximum HP, exceptional rest features",
     "complete AMP integration, interaction tests and full-catalogue performance qualification"
   ]
 }

@@ -215,6 +215,8 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     if(category==='section'&&['Death Saving Throws','Stabilizing a Creature','Stabilizing a Character'].includes(name)){
       put(index.progression,name==='Death Saving Throws'?'life:death':'life:stable',id)
     }
+    if(category===(edition==='2014'?'section':'glossary')&&['Long Rest','Short Rest'].includes(name))
+      put(index.progression,'rest:'+name,id)
     if(name==='Slow Fall'&&(category==='classSection'||category==='levelFeature'))
       put(index.progression,'monk:slowFall',id)
     if(edition==='2014'?name==='Falling'&&category==='section':name==='Falling [Hazard]'&&category==='glossary'){

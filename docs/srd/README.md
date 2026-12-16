@@ -70,3 +70,5 @@ Defer full performance qualification until both inventories close. Existing prim
 ## Resume
 
 Review remaining wrapped and uncaptioned tables, embedded content, inline exceptions, ambiguous citations and implicit cross-references against page layouts. Split composite headings into stable semantic IDs with explicit source spans. Review each non-mechanical classification and each justified adjudication input. Complete the domain mechanics, character lifecycle, dice and AMP bindings against that inventory. Extend independent conformance and load tests through every entry and exception. No unreviewed content may enter a playable release.
+
+`finishRest` settles hero recovery from trusted, time-aligned activity segments and ordered Hit Die evidence. It reports interruption credits through `restWindow`. Sleep projection, automatic interruption settlement and reduced-stat restoration remain open.

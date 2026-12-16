@@ -97,6 +97,9 @@ export class Transition {
       bounded(u.ready.length,0,1024)
       bounded(Object.keys(u.diamonds??{}).length,0,512)
       if(u.hero){
+        bounded(u.hero.restCredit??0,0,previous.time)
+        bounded(u.hero.lastLongRest??0,0,previous.time)
+        bounded(u.hero.spentDice?.length??0,0,20)
         bounded(u.hero.training.choices.length,1,20)
         bounded(Object.keys(u.hero.books).length,0,256)
         bounded(Object.keys(u.hero.bottles).length,0,256)
@@ -652,6 +655,7 @@ type Bottle={item:string,quantity:number}&(
   {kind:'healing',potency:Parameters<typeof drink>[1]['potency']}|
   {kind:'timed',giant?:Parameters<typeof timedDose>[1]['giant']})
 type Hero={
+  spentDice?:number[],lastLongRest?:number,restCredit?:number,
   land?:string,arcaneDay?:number,training:Training,maximum:Training['scores'],spent:Parameters<ReturnType<typeof fighter>['wind']>[0],
   bottles:Record<string,Bottle>,doses:ReturnType<typeof timedDose>['effect'][],
   books:Record<string,{item:string,availableAt:number}>

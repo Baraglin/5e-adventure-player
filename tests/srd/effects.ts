@@ -1,3 +1,4 @@
+import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
 import {setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
 import {beginFall,descend} from '../../src/domain/srd/falling.ts'
@@ -630,6 +631,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     spent:{wind:0,surge:0,indomitable:0,lastSurgeTurn:null},doses:[],books:{},bottles:{}}
   const evidence={edition,id:'event/0',faces:[7]}
   const book=structuredClone(player)
+  verifyRest(c,player)
   const ground={liquid:false,defenses:{immune:false,vulnerable:false,resistant:false}}
   const assault={actor:'a',target:'b',kind:'damage' as const,advantage:false,disadvantage:false,
     fearVisible:false,againstCharmer:false,canSeeInvisible:true,cover:0 as const,defenses:ground.defenses}
