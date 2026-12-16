@@ -322,6 +322,23 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         edge('parent',data.parent,['table'])
         const title=rows.get(String(data.parent))!.name
         const cells=data.cells as Record<string,unknown>
+        if(cells.spells!==undefined){
+          edge('owner',cells.owner,['class'])
+          const cls=rows.get(String(cells.owner))!
+          assert.equal(cells.threshold,Number(name))
+          assert(Number.isInteger(cells.threshold)&&Number(name)>0&&Number(name)<=20)
+          const expanded=edition==='2014'&&cls.name==='Warlock'
+          assert.equal(cells.mode,expanded?'expanded':'prepared')
+          assert.equal(cells.choice,cls.name==='Druid'?title:null)
+          assert(Array.isArray(cells.spells)&&cells.spells.length>0&&cells.spells.length<=4)
+          assert.equal(new Set(cells.spells).size,cells.spells.length)
+          for(const k of cells.spells){
+            edge('spells',k,['spell'])
+            if(expanded) assert.equal(rows.get(k)!.data.level,cells.threshold)
+          }
+          put(index.progression,'grant:'+cls.id+':'+(cells.choice??''),id)
+          if(cells.choice&&cells.threshold===3) put(index.progression,'land:'+cls.id,String(data.parent))
+        }
         if(title==='Typical Difficulty Classes'){
           assert.equal(cells.difficulty,name)
           assert(Number.isInteger(cells.dc)&&Number(cells.dc)>0&&Number(cells.dc)<=30)

@@ -1,3 +1,4 @@
+import {verifyGrants} from './grants.ts'
 import {verifyEffects} from './effects.ts'
 import {verifyCasting} from './casting.ts'
 import {verifyFighter} from './fighter.ts'
@@ -90,6 +91,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const traitChecks=verifyTraits(catalog,corpus)
   const {counts:strikeChecks,maxima}=verifyStrikes(catalog,corpus)
   const resolved=verifyEffects(catalog,maxima,corpus.lines)
+  const grants=verifyGrants(catalog,corpus.lines)
   const defenses=new Set(Object.entries(index.progression).filter(([k])=>k.startsWith('feature:')&&
     !k.endsWith('Arcane Recovery')).map(([,ids])=>ids[0]))
   assert.equal(defenses.size,3)
@@ -158,8 +160,11 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     const action=combat.get(r.id)
     const item=index.items[r.id]
     const feature=fighterBindings.get(r.id)
-    const op=resolved.get(r.id)==='unarmed'?'unarmed':!feature&&resolved.get(r.id)==='takeAttack'?'takeAttack':checks.has(r.id)?'abilityCheck':resolved.get(r.id)==='dexterityTraits'?'dexterityTraits':
-      resolved.get(r.id)==='descend'&&!casting?'descend':resolved.get(r.id)==='recoverPools'?'recoverPools':defenses.has(r.id)?'defense':casts.tested.has(r.id)?'planCast':feature?(['Second Wind','Tactical Mind','Tactical Shift'].includes(feature)?'wind':
+    const effect=resolved.get(r.id)
+    const primaryEffect=!feature&&!casting&&!item&&!strike&&!multi&&!legendary&&effect
+    const op=grants.has(r.id)?'subclassSpells':checks.has(r.id)?'abilityCheck':defenses.has(r.id)?'defense':
+      primaryEffect&&r.category!=='condition'?primaryEffect:
+      casts.tested.has(r.id)?'planCast':feature?(['Second Wind','Tactical Mind','Tactical Shift'].includes(feature)?'wind':
       feature==='Action Surge'?'surge':feature==='Studied Attacks'?'study':feature==='Indomitable'?'indomitable':'attacks'):
       legendary?.skill?'detect':legendary?.attack?'legendaryAttack':r.category==='legendaryBudget'?'legendaryCost':breath?'exhale':multi?'beginSeries':strike?'strike':trait?traitHandlers[trait.kind]:r.category==='resistanceOption'?'resistanceOption':
       r.id===index.progression['casting:concentration'][0]?'concentrate':
@@ -174,7 +179,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
         r.id===index.progression['halfling:luck'][0]?'halflingReroll':table==='Ability Score Point Costs'?'pointBuy':
         ['Level 1 Hit Points by Class','Fixed Hit Points by Class'].includes(table)?'fixedHP':tested[r.category])
     if(op) exercised[r.category]=(exercised[r.category]??0)+1
-    const complete=checks.has(r.id)||defenses.has(r.id)||resolved.has(r.id)||Boolean(feature&&['Indomitable','Tactical Mind','Studied Attacks'].includes(feature))||Boolean(trait)||op==='resistanceOption'||op==='conditions'&&['Blinded','Deafened','Poisoned','Restrained'].includes(name)||
+    const complete=grants.has(r.id)||checks.has(r.id)||defenses.has(r.id)||resolved.has(r.id)||Boolean(feature&&['Indomitable','Tactical Mind','Studied Attacks'].includes(feature))||Boolean(trait)||op==='resistanceOption'||op==='conditions'&&['Blinded','Deafened','Poisoned','Restrained'].includes(name)||
       ['Dodge','Disengage','Difficult Terrain'].includes(action??'')||Boolean(item)||tables.has(table)||
       r.category==='multiclassSlots'||op==='pointBuy'||op==='fixedHP'||op==='halflingReroll'
     if(complete) verifiedByCategory[r.category]=(verifiedByCategory[r.category]??0)+1
@@ -193,7 +198,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     if(action==='Dodge') handlers.push('dodge')
     if(action?.startsWith('Moving')) handlers.push('occupied')
     if(op==='conditions') handlers.push('attack','checkEffects')
-    const suite=casts.tested.has(r.id)?'casting':feature?'fighter':strike||multi?'strikes':trait?'traits':creature?'creatures':item||op==='resistanceOption'?'items':action?'combat':
+    const suite=grants.has(r.id)?'grants':casts.tested.has(r.id)?'casting':feature?'fighter':strike||multi?'strikes':trait?'traits':creature?'creatures':item||op==='resistanceOption'?'items':action?'combat':
       op==='conditions'||op==='concentrate'?'conditions':tables.has(table)?'challenge':'character'
     return {id:r.id,category:r.category,location:r.location,inventoried:true,normalized:true,
       indexed:true,mechanicalStatus:complete?'verified':op?'partial':binding?'primitive-tested':'unclassified',

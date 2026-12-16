@@ -248,3 +248,74 @@ export function halflingReroll(catalog:Catalog,trait:string,test:Test,original:E
   faces[die]=bounded(replacement.faces[0],1,20)
   return execute(rules,edition,test,{...original,faces})
 }
+
+// The SRD has one subclass per class. Expanded choices are eligible for
+// learning only. They never enter the automatically prepared repertoire.
+export function subclassSpells(c:Catalog,state:Progression,classId:string,land?:string){
+  const {index,load}=c
+  const get=(id:string)=>resolveSource(index,state.edition,id,load)
+  const sheet=character(c,state.edition).derive(state)
+  const level=sheet.levels[classId]
+  if(!level||get(classId).category!=='class') throw Error('CLASS')
+  const lands=index.progression['land:'+classId]
+  if(lands&&(level>=3&&land===undefined||land!==undefined&&!lands.includes(land))) throw Error('LAND')
+  const rows=index.progression['grant:'+classId+':'+(lands&&land?get(land).name:'')]??[]
+  const prepared=new Set<string>(),expanded=new Set<string>()
+  for(const id of rows){
+    const row=get(id)
+    const cells=row.data.cells as {threshold:number,spells:string[],mode:'expanded'|'prepared'}
+    const limit=cells.mode==='expanded'?sheet.pact.level:level
+    if(limit<cells.threshold) continue
+    for(const spell of cells.spells) (cells.mode==='expanded'?expanded:prepared).add(spell)
+  }
+  return {prepared,expanded}
+}
+
+// Limits use the chosen class's own progression, even when multiclass
+// spell slots permit upcasting a lower-level spell.
+export function spellTraining(c:Catalog,state:Progression,classId:string,land?:string){
+  const {index,load}=c
+  const get=(id:string)=>resolveSource(index,state.edition,id,load)
+  const sheet=character(c,state.edition).derive(state)
+  const level=sheet.levels[classId]
+  const cls=get(classId)
+  if(!level||cls.category!=='class') throw Error('CLASS')
+  const name=cls.name
+  const table=get((cls.data.levels as string[])[level-1]).data
+  const modern=state.edition==='2024'
+  const half=name==='Paladin'||name==='Ranger'
+  const pact=name==='Warlock'
+  const slots=(table.slots9??table.slots5) as number[]|undefined
+  if(!pact&&(!slots||!modern&&half&&level===1)) throw Error('CASTER_LEVEL')
+  const highest=pact?sheet.pact.level:slots!.findLastIndex(n=>n>0)+1
+  const ability=name==='Wizard'?'Intelligence':['Cleric','Druid','Ranger'].includes(name)?'Wisdom':'Charisma'
+  const modifier=Math.floor((state.scores[ability]-10)/2)
+  const count=modern?Number(table.prepared):table.known!==undefined?Number(table.known):
+    Math.max(1,modifier+(half?Math.floor(level/2):level))
+  const cantrips=Number(table.cantrips??0)
+  return {name,ability,modifier,attack:modifier+sheet.bonus,dc:8+modifier+sheet.bonus,
+    level,highest:bounded(highest,1,9),count:bounded(count,1,30),cantrips:bounded(cantrips,0,10),
+    ...subclassSpells(c,state,classId,land)}
+}
+
+export function prepareClass(c:Catalog,state:Progression,classId:string,
+  selection:{land?:string,cantrips:string[],spells:string[],book?:ReadonlySet<string>}){
+  const limits=spellTraining(c,state,classId,selection.land)
+  const {cantrips,spells,book}=selection
+  if(cantrips.length!==limits.cantrips||spells.length!==limits.count||
+    (limits.name==='Wizard')!==!!book) throw Error('SELECTION')
+  const seen=new Set<string>()
+  for(const list of [cantrips,spells]){
+    for(const id of list){
+      const row=resolveSource(c.index,state.edition,id,c.load)
+      if(!row.casting||seen.has(id)||limits.prepared.has(id)) throw Error('DUPLICATE_OR_INVALID')
+      if(!row.casting.classes.includes(classId)&&!limits.expanded.has(id)) throw Error('SPELL_LIST')
+      if((list===cantrips)!==(row.casting.level===0)||row.casting.level>limits.highest) throw Error('SPELL_LEVEL')
+      if(book&&list===spells&&!book.has(id)) throw Error('SPELLBOOK')
+      if(state.edition==='2024'&&['Flaming Sphere','Phantasmal Force','Mind Spike'].includes(row.name))
+        throw Error('SOURCE_REVIEW')
+      seen.add(id)
+    }
+  }
+  return [...seen,...limits.prepared].map(spell=>({spell,classId,modifier:limits.modifier}))
+}

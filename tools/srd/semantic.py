@@ -761,6 +761,41 @@ class Source:
             data['challenge']=cr.split()[0] if cr else None
             data['attributes']=fields
 
+    def subclass_spells(self):
+        names={letters(r['name']).casefold():r for r in self.records if r['category']=='spell'}
+        classes={r['name']:r for r in self.records if r['category']=='class'}
+        lands=('Arctic','Coast','Desert','Forest','Grassland','Mountain','Swamp') if self.old else (
+            'Arid Land','Polar Land','Temperate Land','Tropical Land')
+        tables={'Life Domain Spells':'Cleric','Oath of Devotion Spells':'Paladin',
+                **{land:'Druid' for land in lands}}
+        if self.old:tables['Fiend Expanded Spells']='Warlock'
+        else:tables.update({'Draconic Spells':'Sorcerer','Fiend Spells':'Warlock'})
+        seen=set()
+        for table in list(self.records):
+            title=table['name']
+            if table['category']!='table' or title not in tables:continue
+            check(title not in seen,'duplicate grant table',title)
+            seen.add(title)
+            cls=tables[title]
+            a,b=table['span']
+            expanded=title=='Fiend Expanded Spells'
+            levels=([1,2,3,4,5] if expanded else [3,5,9,13,17] if cls=='Paladin' else
+                    [1,3,5,7,9] if self.old and cls=='Cleric' else [3,5,7,9])
+            starts=[i for i in range(a+1,b) if re.fullmatch(r'\d+(?:st|nd|rd|th)?',self.words[i])]
+            check([int(re.match(r'\d+',self.words[i])[0]) for i in starts]==levels,'grant levels',title)
+            for level,i,end in zip(levels,starts,starts[1:]+[b],strict=True):
+                spells=[]
+                for printed in ' '.join(self.words[i+1:end]).split(','):
+                    entry=names.get(letters(printed).casefold())
+                    check(entry,'grant spell',title,printed)
+                    if expanded:check(entry['data']['level']==level,'expanded rank',title,printed)
+                    spells.append(entry['id'])
+                check(spells and len(set(spells))==len(spells),'grant row',title)
+                self.record(i,end,'tableRow',str(level),parent=table['id'],cells=dict(
+                    threshold=level,spells=spells,owner=classes[cls]['id'],choice=title if title in lands else None,
+                    mode='expanded' if expanded else 'prepared'))
+        check(seen==set(tables),'grant tables',seen^set(tables))
+
     def table_rows(self):
         # The two-column CR tables interleave left and right pairs in print order.
         formats={
@@ -944,6 +979,7 @@ class Source:
         self.sections()
         self.character_options()
         self.progression_links()
+        self.subclass_spells()
         self.table_rows()
         self.challenges()
         self.reconcile()

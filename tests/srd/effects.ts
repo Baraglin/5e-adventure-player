@@ -1,5 +1,5 @@
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
-import {actionSurge} from '../../src/domain/srd/effects.ts'
+import {setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
 import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {areaSpell,exhale} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
@@ -592,6 +592,50 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     }
   }
   const combined=trained('Fighter',5)
+  const beginner=trained('Wizard',1)
+  beginner.units.a.ready=[]
+  const classId=beginner.units.a.hero!.training.choices[0].classId
+  const cantrips=['Fire Bolt','Ray of Frost','Shocking Grasp'].map(n=>spell(n).id)
+  const spells=['Shield','Burning Hands','Magic Missile','Feather Fall'].slice(0,modern?4:1).map(n=>spell(n).id)
+  const plan={cantrips,spells,book:new Set(spells)}
+  const prepared=setRepertoire(c,beginner,0,'a',classId,plan,'initial')
+  assert.equal(prepared.units.a.ready.length,modern?7:4)
+  assert.equal(beginner.units.a.ready.length,0)
+  assert.throws(()=>setRepertoire(c,beginner,0,'a',classId,{...plan,book:new Set()},'initial'),/SPELLBOOK/)
+  assert.throws(()=>setRepertoire(c,beginner,0,'a',classId,{...plan,spells:[]},'initial'),/SELECTION/)
+  assert.throws(()=>setRepertoire(c,beginner,0,'a',classId,{...plan,spells:[spell('Fireball').id,...spells.slice(1)]},'initial'),/SPELL_LEVEL/)
+  assert.throws(()=>setRepertoire(c,beginner,0,'a',classId,{...plan,cantrips:Array(3).fill(cantrips[0])},'initial'),/DUPLICATE/)
+  const cleric=trained('Cleric',3)
+  cleric.units.a.ready=[]
+  cleric.units.b.health.hp=30
+  const priest=cleric.units.a.hero!.training.choices[0].classId
+  const domainCure=resolveSpell(c,cleric,0,sight,{...cmd('Cure Wounds'),classId:priest},[b],
+    {edition,id:'event/0',faces:modern?[4,4]:[4]})
+  assert.equal(domainCure.kind,'resolved')
+  assert.equal(domainCure.frame.units.b.health.hp,modern?38:34)
+  const warlock=trained('Warlock',5)
+  const pactClass=warlock.units.a.hero!.training.choices[0].classId
+  warlock.units.a.ready=[]
+  warlock.units.a.resources.capacity={spellSlots:Array(9).fill(0),pact:{count:2,level:3}}
+  const blast=()=>areaSpell(c,warlock,0,{...cmd('Fireball'),classId:pactClass,slot:{pool:'pact',rank:3},aim:[20,0,0],dc:13},
+    {...sight,aroundCorners:()=>true},new Map(['a','b'].map(id=>[id,{modifier:1,cover:0,
+      advantage:false,disadvantage:false,defenses:ground.defenses}])))
+  if(!modern){
+    assert.throws(blast,/REPERTOIRE/)
+    warlock.units.a.ready.push({spell:spell('Fireball').id,classId:pactClass,modifier:0})
+  }
+  assert.equal(blast().kind,'saves')
+  if(modern){
+    const druid=trained('Druid',5)
+    druid.units.a.ready=[]
+    const land=(n:string)=>index.names[n].find(i=>get(i).category==='table')!
+    druid.units.a.hero!.land=land('arid land')
+    const desert=()=>areaSpell(c,druid,0,{...cmd('Fireball'),classId:druid.units.a.hero!.training.choices[0].classId,
+      aim:[100,0,0],dc:13},sight,new Map())
+    assert.equal(desert().kind,'resolved')
+    druid.units.a.hero!.land=land('polar land')
+    assert.throws(desert,/REPERTOIRE/)
+  }
   combined.units.a.hero!.training.scores.Dexterity=14
   combined.units.a.hero!.training.scores.Wisdom=14
   combined.units.a.hero!.training.choices.push(...trained('Ranger',5).units.a.hero!.training.choices)

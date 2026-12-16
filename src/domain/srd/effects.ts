@@ -1,7 +1,7 @@
 import {execute} from './rules.ts'
 import {sizes} from './registry.ts'
 import {conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
-import {character,changeSlots} from './character.ts'
+import {character,changeSlots,spellTraining,prepareClass} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {turn} from './combat.ts'
 import {concentrate} from './concentration.ts'
@@ -211,19 +211,28 @@ type Casting={actor:string,spell:string,classId:string,slot:Slot}
 type Selection={target:string,amount?:number,remove?:string}
 type Incoming={kind:'hit',total:number,critical:boolean}|{kind:'magicMissile'}
 
-// Only trusted combat resolution supplies an incoming event. Damage is
-// post-defense and is committed together with any reaction and focus save.
+function repertoire(c:Catalog,caster:Unit,spell:string,classId:string){
+  const prepared=caster.ready.find(x=>x.spell===spell&&x.classId===classId)
+  if(prepared) return prepared
+  const h=caster.hero
+  if(!h) throw Error('REPERTOIRE')
+  const limits=spellTraining(c,h.training,classId,h.land)
+  if(!limits.prepared.has(spell)) throw Error('REPERTOIRE')
+  return {spell,classId,modifier:limits.modifier}
+}
+
 export function pay(t:Transition,cmd:Casting,event?:Incoming['kind']|{kind:'fall',distance:number,self:boolean,visible:boolean}){
   const {actor,spell,classId,slot}=cmd
   const caster=t.get(actor)
-  const ready=caster.ready.find(x=>x.spell===spell&&x.classId===classId)
-  if(!ready||!slot) throw Error('REPERTOIRE')
+  const ready=repertoire(t.catalog,caster,spell,classId)
+  if(!slot) throw Error('REPERTOIRE')
   const row=resolveSource(t.catalog.index,t.catalog.index.edition,spell,t.catalog.load)
   const r=caster.resources
+  const owner=caster.hero?{training:caster.hero.training,land:caster.hero.land}:undefined
   const status=t.view(actor).status
   const plan=planCast(t.catalog,{spell,classId,slot,ritual:false,access:'ready',
     trigger:typeof event==='object'?event:event?{kind:'incoming',event}:undefined},
-    {...r,canSpeak:r.canSpeak&&!status.cannotSpeak,available:{action:true,bonus:true,reaction:true}})
+    {...r,owner,canSpeak:r.canSpeak&&!status.cannotSpeak,available:{action:true,bonus:true,reaction:true}})
   if(plan.repeatAction||plan.consumeMaterial||Boolean(event)!==['Shield','Feather Fall'].includes(row.name)) throw Error('SPELL')
   t.action(actor,plan.cost,true)
   const spent=r.spent
@@ -237,6 +246,8 @@ function interrupt(t:Transition,target:string,reaction:Omit<Casting,'actor'>,eve
   t.add(target,{kind:'shield',source:reaction.spell,owner:target,until:t.until(target,'start')})
 }
 
+// Only trusted combat resolution supplies an incoming event. Damage is
+// post-defense and is committed together with any reaction and focus save.
 export function incoming(c:Catalog,f:Frame,revision:number,target:string,event:Incoming,
   damage:number,reaction?:Omit<Casting,'actor'>,proof?:Evidence){
   const t=new Transition(c,f,revision)
@@ -332,7 +343,7 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
   const victim=obj?undefined:t.get(target)
   const position=obj?.position??victim!.position
   const health=victim?.health??objectHealth(obj!)
-  if(!caster.ready.some(r=>r.spell===spell&&r.classId===classId)) throw Error('REPERTOIRE')
+  repertoire(c,caster,spell,classId)
   const spec=resolveSource(c.index,c.index.edition,spell,c.load).casting?.cantrip
   if(!spec) throw Error('CANTRIP')
   const a=t.view(actor),b=obj?{armor:obj.armor,status:conditions(c,[])}:t.view(target)
@@ -342,11 +353,12 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
     attackerVisibleToTarget:!!obj||sight.visible(target,caster.position,actor),
     defenderDodging:f.battle.actors.find(x=>x.id===target)?.dodging??false}
   const r=caster.resources
+  const owner=caster.hero?{training:caster.hero.training,land:caster.hero.land}:undefined
   t.action(actor,'action',true)
   const danger=spec.mode==='Dexterity'&&victim?.hero&&character(c,c.index.edition)
     .dexterityTraits(victim.hero.training,b.status,context.attackerVisibleToTarget).advantage
   const resolve=(armor:number,evidence:typeof proof)=>cantrip(c,{spell,classId,slot:null,ritual:false,access:'ready'},
-    {...r,available:{...r.available,action:true},canSpeak:r.canSpeak&&!a.status.cannotSpeak},
+    {...r,owner,available:{...r.available,action:true},canSpeak:r.canSpeak&&!a.status.cannotSpeak},
     {...input,save:{...input.save,advantage:input.save.advantage||!!danger},context,id:t.id,actor:a.status,target:b.status,exhaustion:caster.exhaustion,
       armor:armor+cover(input.coverAC),object:!!obj,flammable:!!obj?.flammable,carriedOrWorn:!!obj?.carriedOrWorn,
       undead:victim?.type==='undead',health,
@@ -593,7 +605,7 @@ type Bottle={item:string,quantity:number}&(
   {kind:'healing',potency:Parameters<typeof drink>[1]['potency']}|
   {kind:'timed',giant?:Parameters<typeof timedDose>[1]['giant']})
 type Hero={
-  arcaneDay?:number,training:Training,maximum:Training['scores'],spent:Parameters<ReturnType<typeof fighter>['wind']>[0],
+  land?:string,arcaneDay?:number,training:Training,maximum:Training['scores'],spent:Parameters<ReturnType<typeof fighter>['wind']>[0],
   bottles:Record<string,Bottle>,doses:ReturnType<typeof timedDose>['effect'][],
   books:Record<string,{item:string,availableAt:number}>
 }
@@ -912,4 +924,22 @@ export function contest(t:Transition,initiator:string,opponent:string,active:Che
   const attempt=check(initiator,active,defense.total!+1,'initiator')
   if(!('success' in attempt)) return {kind:'roll',request:attempt} as const
   return {kind:'result',success:attempt.success} as const
+}
+
+// Replace only the named class's base selection after an authorized
+// preparation event. The owner verifies the allowed additions and removals.
+export function setRepertoire(c:Catalog,f:Frame,revision:number,actor:string,classId:string,
+  selection:Parameters<typeof prepareClass>[3],event:'initial'|'level'|'longRest'){
+  const t=new Transition(c,f,revision)
+  const h=hero(t.frame,actor),u=t.get(actor)
+  const druid=!!c.index.progression['land:'+classId]
+  if(!druid&&selection.land!==undefined) throw Error('LAND')
+  if(druid&&h.land!==selection.land){
+    if(h.land!==undefined&&(c.index.edition==='2014'||event!=='longRest')) throw Error('LAND_CHANGE')
+    h.land=selection.land
+  }
+  const ready=prepareClass(c,h.training,classId,selection)
+  u.ready=[...u.ready.filter(x=>x.classId!==classId),...ready]
+  bounded(u.ready.length,0,1024)
+  return t.frame
 }

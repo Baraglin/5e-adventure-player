@@ -1,3 +1,5 @@
+import {subclassSpells} from './character.ts'
+import type {Progression} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import type {Casting} from './registry.ts'
 import {changeSlots} from './character.ts'
@@ -16,6 +18,7 @@ type Cast={
   slot:null|{pool:'spell'|'pact',rank:number}
 }
 type Context={
+  owner?:{training:Progression,land?:string},
   canSpeak:boolean,canGesture:boolean,materialHand:boolean,blocked:boolean,
   material:'none'|'specific'|'pouch'|'authorizedFocus',
   spent:SlotUse,capacity:Parameters<typeof changeSlots>[0],
@@ -51,7 +54,11 @@ export function planCast(catalog:Catalog,cast:Cast,context:Context){
   const entry=spell.casting
   if(!entry||cls.category!=='class') throw Error('SPELL_CLASS')
   if(modern&&['Phantasmal Force','Mind Spike','Flaming Sphere'].includes(spell.name)) throw Error('SOURCE_REVIEW')
-  if(!entry.classes.includes(cls.id)) throw Error('SPELL_LIST')
+  if(!entry.classes.includes(cls.id)){
+    if(!context.owner) throw Error('SPELL_LIST')
+    const grants=subclassSpells(catalog,context.owner.training,cls.id,context.owner.land)
+    if(!grants.prepared.has(spell.id)&&!grants.expanded.has(spell.id)) throw Error('SPELL_LIST')
+  }
   if(typeof cast.ritual!=='boolean'||context.blocked!==false) throw Error('CASTING')
   if(cast.ritual){
     if(!entry.ritual||!modern&&!['Bard','Cleric','Druid','Wizard'].includes(cls.name)) throw Error('RITUAL')
