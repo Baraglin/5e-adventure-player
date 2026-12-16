@@ -170,8 +170,33 @@ function mobility(data:SourceRow['data']){
 
 export function compileTrait(row:SourceRow,lines:string[],edition:Edition):Trait|undefined{
   const {name}=row
-  if(!/^(Parry$|Reactive$|Devil’s Sight|Echolocation|Web Sense|Blood Frenzy|Ice Walk|Amorphous|Flyby|Magic Weapons|Siege Monster|Standing Leap|Web Walker|Magic Resistance|Pack Tactics|Amphibious|Water Breathing|Spider Climb|Legendary Resistance|Keen |Hold Breath)/.test(name)) return
+  if(!/^(Swarm$|Illumination$|False Appearance$|Stone Camouflage$|Sunlight Sensitivity$|Parry$|Reactive$|Devil’s Sight|Echolocation|Web Sense|Blood Frenzy|Ice Walk|Amorphous|Flyby|Magic Weapons|Siege Monster|Standing Leap|Web Walker|Magic Resistance|Pack Tactics|Amphibious|Water Breathing|Spider Climb|Legendary Resistance|Keen |Hold Breath)/.test(name)) return
   const body=lines.slice(...row.span).join(' ').replaceAll('- ','').toLowerCase()
+  if(name==='Swarm'){
+    const match=/^swarm\. the swarm can occupy another creature’s space and vice versa, and the swarm can move through any opening large enough for a tiny (\w+)\. the swarm can’t regain hit points or gain temporary hit points\.$/.exec(body)
+    assert(match)
+    return {kind:'swarm',member:match[1]}
+  }
+  if(name==='Illumination'){
+    const light=/sheds bright light in a (\d+)foot radius and dim light (?:in|for) an additional (\d+) feet\.$/.exec(body.replace(/[-­‐ ]+(?=foot radius)/g,''))
+    assert(light)
+    return {kind:'illumination',bright:Number(light[1]),dim:Number(light[2])}
+  }
+  if(name==='False Appearance'){
+    const match=/remains motionless( and isn’t flying| without its underside exposed)?, it is indistinguishable from (.+)\.$/.exec(body)
+    assert(match)
+    return {kind:'appearance',form:match[2],except:match[1]?.includes('flying')?'flying':match[1]?'exposed':null}
+  }
+  if(name==='Stone Camouflage'){
+    assert(body.endsWith('has advantage on dexterity (stealth) checks made to hide in rocky terrain.'))
+    return {kind:'stone'}
+  }
+  if(name==='Sunlight Sensitivity'){
+    assert(body.includes('while in sunlight')&&body.endsWith(edition==='2014'?
+      'has disadvantage on attack rolls, as well as on wisdom (perception) checks that rely on sight.':
+      'has disadvantage on ability checks and attack rolls.'))
+    return {kind:'sun',allChecks:edition==='2024'}
+  }
   if(name==='Reactive'){
     assert(/can take one reaction on every turn (in a|of) combat\.$/.test(body))
     return {kind:'reactive'}

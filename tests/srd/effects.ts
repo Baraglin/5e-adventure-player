@@ -44,7 +44,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const base:Frame={revision:0,time:0,battle:init.state,units:{a:make(),b:make()}}
   base.units.b.position=[3,4,0]
   const before=structuredClone(base)
-  const sight:Sight={clear:()=>true,visible:()=>true,touch:()=>true}
+  const sight:Sight={sunlit:()=>false,clear:()=>true,visible:()=>true,touch:()=>true}
   const cmd=(name:string,rank=Number(spell(name).data.level))=>({...ready[names.indexOf(name)],actor:'a',slot:{pool:'spell' as const,rank}})
   const b={target:'b'},a={target:'a'}
   const run=(f:Frame,name:string,targets:Parameters<typeof resolveSpell>[5]=[b],rank?:number,faces?:number[])=>{
@@ -566,6 +566,24 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const creature=structuredClone(base)
       creature.units.a.statblock=String(row.data.parent)
       const segment={kind:'segment' as const,destination:[5,0,0] as const,feet:5,difficult:false}
+      if(row.trait.kind==='swarm'){
+        creature.units.a.size='Medium'
+        creature.units.b.size='Medium'
+        creature.units.b.position=[5,0,0]
+        const occupiedBy={id:'b',relation:'hostile' as const,stop:true}
+        const opening={member:row.trait.member,admitsTiny:true}
+        const share=locomotion(c,creature,0,'a',{...segment,opening,occupiedBy})
+        assert.deepEqual(share.units.a.position,share.units.b.position)
+        assert.throws(()=>locomotion(c,creature,0,'a',{...segment,opening:{...opening,admitsTiny:false}}),/OPENING/)
+        const swarmed=structuredClone(creature)
+        swarmed.units.b.statblock=creature.units.a.statblock
+        delete swarmed.units.a.statblock
+        assert.equal(locomotion(c,swarmed,0,'a',{...segment,occupiedBy}).battle.spent,10)
+        delete swarmed.units.b.statblock
+        assert.throws(()=>locomotion(c,swarmed,0,'a',{...segment,occupiedBy}),/OCCUPIED/)
+        assert.equal(run(creature,'Heal',[a]).units.a.health.hp,30)
+        assert.equal(boost('False Life',{...vitality,proof:proofLife},creature,3).units.a.health.temporary,0)
+      }
       if(row.trait.kind==='ice'){
         for(const frozen of ['ice','snow'] as const){
           assert.equal(locomotion(c,creature,0,'a',{...segment,frozen}).battle.spent,5)

@@ -82,3 +82,7 @@ Blur requires the sight provider to report how the attacker perceives the target
 `travelGear` projects Goggles of Night, Boots of Elvenkind, Ring of Swimming and Slippers of Spider Climbing from the current worn inventory and bonds. `stealth` applies edition-specific advantage to Dexterity (Stealth) checks.
 
 Creature traits resolve through the parent statblock. Supply flight context on opportunity crossings and distinguish web or ice costs from unrelated terrain. Web location knowledge grants no sight. Ice Walk treats the 2014 printed “extra moment” as extra movement cost in the difficult terrain clause. Parry consumes a reaction for one melee hit and reuses the same roll. Reactive refreshes that budget on every turn.
+
+Illumination supplies local bright and dim radii before occlusion. False Appearance projects a disguise only while its stated conditions hold. Callers must distinguish sunlight from bright light and provide rocky hiding context for Stone Camouflage.
+
+Swarm movement accepts a world-verified opening for the indexed Tiny member and permits shared occupancy in either direction. The unit projection blocks regained HP and temporary HP for swarms.

@@ -2,7 +2,7 @@ import {turn} from './combat.ts'
 import {bounded,resolveSource} from './registry.ts'
 import type {Damage} from './registry.ts'
 import {attack} from './conditions.ts'
-import {bloodFrenzy,strikeTraits,packAdvantage,creatureDamage} from './creatures.ts'
+import {sunPenalty,bloodFrenzy,strikeTraits,packAdvantage,creatureDamage} from './creatures.ts'
 import {execute} from './rules.ts'
 import type {Evidence} from './rules.ts'
 import {changeHealth,validateHealth} from './vitality.ts'
@@ -15,7 +15,7 @@ type Target={
   health:Health,statblock?:string,defenses:Partial<Record<Damage,Flags>>
 }
 type Intent={
-  id:string,attacker:string,form?:string,ranged?:{threatened:boolean},action:string,actor:Parameters<typeof attack>[1],
+  id:string,attacker:string,sunlight?:boolean,form?:string,ranged?:{threatened:boolean},action:string,actor:Parameters<typeof attack>[1],
   allies:Parameters<typeof packAdvantage>[2],context:Parameters<typeof attack>[3],
   advantage:boolean,disadvantage:boolean,exhaustion:number,source:Parameters<typeof creatureDamage>[4],
   target:Target
@@ -42,7 +42,7 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   const roll=attack(catalog,actor,target.status,context,{id:id+'/attack',target:target.armor,modifier:spec.modifier,
     advantage:intent.advantage||target.kind==='creature'&&
       bloodFrenzy(catalog,attacker,!!ranged,target.health.hp,target.health.maximum)||packAdvantage(catalog,attacker,allies),
-    disadvantage:intent.disadvantage||!!penalty,exhaustion:intent.exhaustion},proof?.attack)
+    disadvantage:intent.disadvantage||!!penalty||sunPenalty(catalog,attacker,intent.sunlight,'attack'),exhaustion:intent.exhaustion},proof?.attack)
   if(typeof roll!=='object') throw Error('STRIKE_ROLL')
   if(!('success' in roll)) return {kind:'attack',roll} as const
   if(typeof roll.critical!=='boolean') throw Error('STRIKE_ROLL')

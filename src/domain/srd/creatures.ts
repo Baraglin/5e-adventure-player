@@ -64,7 +64,7 @@ export function senses(catalog:Catalog,id:string,context:{deafened:boolean,ratFo
 }
 
 export function creatureSkill(catalog:Catalog,id:string,skill:string,light:'bright'|'dim'|'dark',
-  test:Omit<Test,'op'|'purpose'|'modifier'>&{reliesOn:readonly ('sight'|'hearing'|'smell')[]},evidence?:Evidence){
+  test:Omit<Test,'op'|'purpose'|'modifier'>&{sunlight?:boolean,hidingInRock?:boolean,reliesOn:readonly ('sight'|'hearing'|'smell')[]},evidence?:Evidence){
   const {index,load,rules}=catalog
   const record=stats(catalog,id)
   const check=resolveSource(index,rules.edition,skill,load)
@@ -75,9 +75,12 @@ export function creatureSkill(catalog:Catalog,id:string,skill:string,light:'brig
   const modifier=(light==='bright'?undefined:trained?.lowLight)??trained?.bonus??base
   const keen=trait(catalog,id,'keen')
   bounded(test.reliesOn.length,0,3)
-  const advantage=required(test.advantage)||Boolean(check.name==='Perception'&&keen?.kind==='keen'&&
+  const hidden=check.name==='Stealth'&&!!trait(catalog,id,'stone')&&required(test.hidingInRock)
+  const disadvantage=required(test.disadvantage)||sunPenalty(catalog,id,test.sunlight,
+    check.name==='Perception'&&test.reliesOn.includes('sight')?'visual':'other')
+  const advantage=required(test.advantage)||hidden||Boolean(check.name==='Perception'&&keen?.kind==='keen'&&
     test.reliesOn.some(s=>keen.senses.includes(s)))
-  return execute(rules,index.edition,{...test,op:'d20',purpose:'ability',modifier,advantage},evidence)
+  return execute(rules,index.edition,{...test,op:'d20',purpose:'ability',modifier,advantage,disadvantage},evidence)
 }
 
 type Source={
@@ -250,4 +253,29 @@ export function parryBonus(c:Catalog,id:string,held:'melee'|'other',visible:bool
 
 export function reactive(c:Catalog,id:string){
   return !!trait(c,id,'reactive')
+}
+
+// Sunlight is a world fact, separate from ordinary bright light.
+export function sunPenalty(c:Catalog,id:string,sunlight:boolean|undefined,mode:'attack'|'visual'|'other'){
+  const spec=trait(c,id,'sun')
+  return spec?.kind==='sun'&&(spec.allChecks||mode!=='other')&&required(sunlight)
+}
+
+export function appearance(c:Catalog,id:string,state:{moving:boolean,flying:boolean,exposed:boolean}){
+  const spec=trait(c,id,'appearance')
+  if(spec?.kind!=='appearance'||required(state.moving)||spec.except&&required(state[spec.except])) return null
+  return spec.form
+}
+
+export function illumination(c:Catalog,id:string,feet:number){
+  if(!Number.isFinite(feet)||feet<0) throw Error('DISTANCE')
+  const spec=trait(c,id,'illumination')
+  if(spec?.kind!=='illumination'||feet>spec.bright+spec.dim) return null
+  return feet<=spec.bright?'bright':'dim'
+}
+
+// The world checks the opening against the individual member's shape.
+export function swarmMember(c:Catalog,id:string){
+  const entry=trait(c,id,'swarm')
+  return entry?.kind==='swarm'?entry.member:null
 }

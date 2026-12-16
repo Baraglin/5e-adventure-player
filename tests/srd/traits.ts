@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {reactive,parryBonus,iceWalk,amorphousPassage,bloodFrenzy,senses,flyby,strikeTraits,standingLeap,webContact,breathing,creatureSave,creatureSkill,legendarySave,packAdvantage,spiderClimb} from '../../src/domain/srd/creatures.ts'
+import {swarmMember,appearance,illumination,sunPenalty,reactive,parryBonus,iceWalk,amorphousPassage,bloodFrenzy,senses,flyby,strikeTraits,standingLeap,webContact,breathing,creatureSave,creatureSkill,legendarySave,packAdvantage,spiderClimb} from '../../src/domain/srd/creatures.ts'
 import type {Corpus} from '../../tools/srd/content.ts'
 
 export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corpus){
@@ -18,6 +18,45 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
     assert.equal(get(id).creature?.traits[kind],key)
     counts[kind]=(counts[kind]??0)+1
     switch(kind){
+      case 'swarm':
+        assert.equal(swarmMember(catalog,id),source.split('Tiny ')[1].split('.')[0])
+        break
+      case 'stone':{
+        const stealth=index.category.skill.find(k=>get(k).name==='Stealth')!
+        for(const hidingInRock of [true,false]){
+          const roll=creatureSkill(catalog,id,stealth,'bright',{...input,hidingInRock,reliesOn:[]})
+          assert(typeof roll==='object'&&'select' in roll)
+          assert.equal(roll.select,hidingInRock?'higher':'single')
+        }
+        break
+      }
+      case 'sun':
+        assert(sunPenalty(catalog,id,true,'attack'))
+        assert(!sunPenalty(catalog,id,false,'attack'))
+        assert.throws(()=>sunPenalty(catalog,id,undefined,'attack'),/CONTEXT/)
+        for(const sense of ['sight','hearing'] as const){
+          const roll=creatureSkill(catalog,id,perception,'bright',{...input,sunlight:true,reliesOn:[sense]})
+          assert(typeof roll==='object'&&'select' in roll)
+          assert.equal(roll.select,sense==='sight'||index.edition==='2024'?'lower':'single')
+        }
+        break
+      case 'illumination':{
+        const [inner,extra]=source.match(/\d+/g)!.map(Number)
+        assert.equal(illumination(catalog,id,inner),'bright')
+        assert.equal(illumination(catalog,id,inner+1),'dim')
+        assert.equal(illumination(catalog,id,inner+extra),'dim')
+        assert.equal(illumination(catalog,id,inner+extra+1),null)
+        break
+      }
+      case 'appearance':{
+        const still={moving:false,exposed:false,flying:false}
+        const form=source.split('indistinguishable from ')[1].slice(0,-1).toLowerCase()
+        assert.equal(appearance(catalog,id,still),form)
+        assert.equal(appearance(catalog,id,{...still,moving:true}),null)
+        assert.equal(appearance(catalog,id,{...still,flying:true}),source.includes('isn’t flying')?null:form)
+        assert.equal(appearance(catalog,id,{...still,exposed:true}),source.includes('underside')?null:form)
+        break
+      }
       case 'parry':{
         const ac=Number(source.match(/adds (\d+)/)![1])
         assert.equal(parryBonus(catalog,id,'melee',true),ac)
@@ -139,7 +178,7 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
     }
   }
   assert.deepEqual(counts,index.edition==='2014'?
-    {reactive:1,parry:6,ice:3,devil:8,echo:5,webSense:4,amorphous:4,frenzy:5,leap:4,web:6,siege:4,enchanted:12,flyby:3,magic:31,pack:16,keen:48,spider:11,amphibious:30,water:9,breath:8,legendary:23}:
-    {reactive:1,parry:7,ice:4,amorphous:4,frenzy:1,leap:3,web:5,siege:4,flyby:7,magic:34,pack:18,spider:15,amphibious:31,water:9,breath:6,legendary:32})
+    {swarm:6,stone:5,appearance:15,illumination:4,sun:7,reactive:1,parry:6,ice:3,devil:8,echo:5,webSense:4,amorphous:4,frenzy:5,leap:4,web:6,siege:4,enchanted:12,flyby:3,magic:31,pack:16,keen:48,spider:11,amphibious:30,water:9,breath:8,legendary:23}:
+    {swarm:7,illumination:5,sun:5,reactive:1,parry:7,ice:4,amorphous:4,frenzy:1,leap:3,web:5,siege:4,flyby:7,magic:34,pack:18,spider:15,amphibious:31,water:9,breath:6,legendary:32})
   return counts
 }

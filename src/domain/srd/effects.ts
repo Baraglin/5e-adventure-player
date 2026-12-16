@@ -1,6 +1,6 @@
 import {execute} from './rules.ts'
 import {sizes} from './registry.ts'
-import {reactive,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
+import {swarmMember,sunPenalty,reactive,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
 import {character,changeSlots,spellTraining,prepareClass} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {turn} from './combat.ts'
@@ -44,7 +44,7 @@ export type Unit={
   constitutionSave:number,exhaustion:number,saveAdvantage:boolean,saveDisadvantage:boolean
 }
 export type Frame={attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
-export type Sight={perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
+export type Sight={sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
 
 export function unit(frame:Frame,key:string){
@@ -71,7 +71,8 @@ export function project(c:Catalog,f:Frame,key:string){
   const u=unit(f,key)
   const ids=new Set<string>()
   const bonuses=new Map<string,number>()
-  let shield=false,noHealing=false,noReaction=false,noOpportunity=false
+  const swarm=u.statblock?swarmMember(c,u.statblock):null
+  let shield=false,noHealing=!!swarm,noReaction=false,noOpportunity=false
   for(const e of u.effects){
     switch(e.kind){
       case 'condition':ids.add(e.id);break
@@ -92,7 +93,7 @@ export function project(c:Catalog,f:Frame,key:string){
   else armor+=v
   const seeInvisible=u.effects.some(e=>e.kind==='seeInvisible')
   const darkvision=u.effects.reduce((n,e)=>e.kind==='darkvision'?Math.max(n,e.feet):n,0)
-  return {status,armor,spider:u.effects.some(e=>e.kind==='spider'),seeInvisible,etherealSight:seeInvisible,darkvision,speed:u.effects.some(e=>e.kind==='immobile')||status.zeroSpeed||status.cannotMove?0:Math.max(0,speed),
+  return {status,armor,swarm,spider:u.effects.some(e=>e.kind==='spider'),seeInvisible,etherealSight:seeInvisible,darkvision,speed:u.effects.some(e=>e.kind==='immobile')||status.zeroSpeed||status.cannotMove?0:Math.max(0,speed),
     shield,noHealing,noReaction:noReaction||status.incapacitated,
     noOpportunity:noOpportunity||noReaction||status.incapacitated}
 }
@@ -476,7 +477,8 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
       armor:armor+cover(input.coverAC),object:!!obj,flammable:!!obj?.flammable,carriedOrWorn:!!obj?.carriedOrWorn,
       undead:victim?.type==='undead',health,
       blocked:!sight.clear(caster.position,position)||spec.range==='touch'&&!sight.touch(actor,target),
-      disadvantage:input.disadvantage||spec.mode==='attack'&&blurred(c,sight,actor,target,victim)||ranged&&input.threatened||
+      disadvantage:input.disadvantage||!!(caster.statblock&&spec.mode==='attack'&&
+        sunPenalty(c,caster.statblock,sight.sunlit?.(caster.position),'attack'))||spec.mode==='attack'&&blurred(c,sight,actor,target,victim)||ranged&&input.threatened||
         caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target)},evidence)
   if(reaction){
     if(spec.mode!=='attack'||!proof.test||resolve(b.armor,{test:proof.test}).kind!=='damage') throw Error('TRIGGER')
@@ -660,7 +662,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
   for(const e of victim?.effects??[]){
     if(e.kind==='energy'&&defenses[e.damage]) defenses[e.damage]={...defenses[e.damage]!,resistant:true}
   }
-  const intent:StrikeIntent={...cmd,form:caster.form,context,actor:a.status,exhaustion:caster.exhaustion,
+  const intent:StrikeIntent={...cmd,sunlight:sight.sunlit?.(caster.position),form:caster.form,context,actor:a.status,exhaustion:caster.exhaustion,
     disadvantage:cmd.disadvantage||blurred(c,sight,actor,target,victim)||caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target),
     target:{id:target,kind:obj?'object':'creature',armor:(obj?.armor??view!.armor)+cover(cmd.coverAC),
       statblock:victim?.statblock,defenses,health,status:view?.status??conditions(c,[])}}
@@ -808,7 +810,7 @@ export function finishStudy(c:Catalog,f:Frame,revision:number,actor:string,insta
 }
 
 export function detect(c:Catalog,f:Frame,revision:number,actor:string,option:string,
-  input:{dc:number,light:Parameters<typeof creatureSkill>[3],reliesOn:Parameters<typeof creatureSkill>[4]['reliesOn'],
+  input:{dc:number,sunlight?:boolean,light:Parameters<typeof creatureSkill>[3],reliesOn:Parameters<typeof creatureSkill>[4]['reliesOn'],
     advantage:boolean,disadvantage:boolean},evidence?:Evidence){
   const t=new Transition(c,f,revision)
   const {skill}=legendaryCost(t,actor,option,false)
@@ -820,7 +822,7 @@ export function detect(c:Catalog,f:Frame,revision:number,actor:string,option:str
     if(evidence) throw Error('UNREQUESTED')
     return {kind:'resolved',frame:t.frame,success:false} as const
   }
-  const result=creatureSkill(c,u.statblock!,skill,input.light,{id:t.id,target:input.dc,reliesOn:senses,
+  const result=creatureSkill(c,u.statblock!,skill,input.light,{id:t.id,target:input.dc,sunlight:input.sunlight,reliesOn:senses,
     advantage:input.advantage,disadvantage:input.disadvantage||status.poisoned,exhaustion:u.exhaustion},evidence)
   if(typeof result!=='object') throw Error('PERCEPTION')
   if(!('success' in result)) return {kind:'roll',request:result} as const
@@ -865,7 +867,8 @@ export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest
 export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
   event:{kind:'stand'}|{kind:'segment',destination:Point,feet:number,difficult:boolean,drag?:string,
     leap?:'long'|'high',web?:'blocked'|'difficult',narrowInches?:number,
-    frozen?:'ice'|'snow'}){
+    frozen?:'ice'|'snow',opening?:{member:string,admitsTiny:boolean},
+    occupiedBy?:{id:string,relation:'ally'|'neutral'|'hostile',stop:boolean}}){
   const t=new Transition(c,f,revision)
   const u=t.get(actor)
   const {status,speed}=t.view(actor)
@@ -884,6 +887,18 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
       if(event.leap==='long'?event.destination[2]!==z:
         event.destination[0]!==x||event.destination[1]!==y||event.destination[2]<=z) throw Error('LEAP')
     }
+    if(event.opening){
+      const member=t.view(actor).swarm
+      if(!member||member!==event.opening.member||event.opening.admitsTiny!==true) throw Error('OPENING')
+    }
+    const occupant=event.occupiedBy
+    let space
+    if(occupant){
+      const other=t.get(occupant.id)
+      if(actor===occupant.id||!u.size||!other.size||typeof occupant.stop!=='boolean') throw Error('SPACE')
+      space={moverBlock:u.statblock,occupantBlock:other.statblock,size:sizes.indexOf(u.size),
+        occupantSize:sizes.indexOf(other.size),relation:occupant.relation,incapacitated:t.view(occupant.id).status.incapacitated}
+    }
     if(event.narrowInches!==undefined&&(!u.statblock||!amorphousPassage(c,u.statblock,event.narrowInches)))
       throw Error('CLEARANCE')
     const frozen=event.frozen&&!(u.statblock&&iceWalk(c,u.statblock))
@@ -900,7 +915,7 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
       const [x,y,z]=other.position.map((v,i)=>v+event.destination[i]-u.position[i])
       other.position=[x,y,z]
     }
-    t.frame.battle=turn(c,f.battle,context,{kind:'move',feet:event.feet,drag,
+    t.frame.battle=turn(c,f.battle,context,{kind:'move',feet:event.feet,drag,space,stopInside:occupant?.stop,
       difficult:event.difficult||!!web||!!frozen,crawl:status.has('Prone')})
     u.position=[...event.destination]
     releaseBeyondReach(t,actor)
@@ -1205,6 +1220,7 @@ export function augment(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Castin
       if(proof.id!==id||proof.edition!==c.index.edition||proof.faces.length!==quantity) throw Error('ROLL_BINDING')
       const amount=proof.faces.reduce((sum,n)=>sum+bounded(n,1,4),4+5*(level-1))
       if(!caster.health.temporary&&!choice.accept) throw Error('TEMPORARY_CHOICE')
+      if(t.view(actor).swarm) break
       caster.health=changeHealth(caster.health,{kind:'temporary',amount,accept:choice.accept})
       if(choice.accept){
         caster.effects=caster.effects.filter(e=>e.kind!=='falseLife')

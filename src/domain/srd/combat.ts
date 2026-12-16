@@ -1,4 +1,4 @@
-import {flyby} from './creatures.ts'
+import {swarmMember,flyby} from './creatures.ts'
 import {bounded,resolveSource} from './registry.ts'
 import type {character} from './character.ts'
 import {execute} from './rules.ts'
@@ -68,7 +68,7 @@ export function initiative(catalog:Catalog,id:string,groups:readonly Group[],pro
   return {kind:'ready',state} as const
 }
 
-type Space={size:number,occupantSize:number,relation:'ally'|'neutral'|'hostile',incapacitated:boolean}
+type Space={moverBlock?:string,occupantBlock?:string,size:number,occupantSize:number,relation:'ally'|'neutral'|'hostile',incapacitated:boolean}
 
 // Size ordinals run from Tiny (0) to Gargantuan (5). Resolve one occupied space
 // at a time. Involuntary overlap at turn end is separate from voluntary travel.
@@ -79,8 +79,9 @@ export function occupied(catalog:Catalog,space:Space){
   const gap=Math.abs(bounded(size,0,5)-bounded(occupantSize,0,5))
   if(!['ally','neutral','hostile'].includes(relation)||typeof incapacitated!=='boolean') throw Error('SPACE')
   const ally=relation==='ally'
-  return {pass:gap>=2||(legacy?relation!=='hostile':ally||incapacitated||occupantSize===0),
-    difficult:legacy||!ally&&occupantSize!==0,proneOnOverlap:!legacy&&size>0&&size<=occupantSize}
+  const share=[space.moverBlock,space.occupantBlock].some(id=>id!==undefined&&!!swarmMember(catalog,id))
+  return {share,pass:share||gap>=2||(legacy?relation!=='hostile':ally||incapacitated||occupantSize===0),
+    difficult:legacy||!ally&&occupantSize!==0,proneOnOverlap:!share&&!legacy&&size>0&&size<=occupantSize}
 }
 
 type Event=
@@ -135,7 +136,7 @@ export function turn(catalog:Catalog,state:Battle,context:Context,event:Event):B
     if(event.kind==='stand') return spend(Math.floor(speed/2))
     if(typeof event.difficult!=='boolean') throw Error('TERRAIN')
     const occupancy=event.space&&occupied(catalog,event.space)
-    if(occupancy&&(!occupancy.pass||event.stopInside)) throw Error('OCCUPIED')
+    if(occupancy&&(!occupancy.pass||event.stopInside&&!occupancy.share)) throw Error('OCCUPIED')
     const difficult=event.difficult||occupancy?.difficult
     if(difficult) requireRule(catalog,'Difficult Terrain')
     return spend(bounded(event.feet,1,2147483647)*(1+Number(!!difficult)+Number(event.crawl===true)+Number(event.unspecialized===true)+Number(event.drag===true)))

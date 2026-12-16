@@ -12,7 +12,7 @@ type Route={
   gear?:{worn:Parameters<typeof travelGear>[2],bonds:Parameters<typeof travelGear>[3],slippery:boolean},
   frozen?:'ice'|'snow',mode:'Climbing'|'Swimming',destination:Frame['units'][string]['position'],feet:number,
   difficult:boolean,specialSpeed:number|null,requiresAdhesion:boolean,
-  check:null|{dc:number,training:Skill|null,jack:boolean,reliable:boolean,advantage:boolean,
+  check:null|{sunlight?:boolean,dc:number,training:Skill|null,jack:boolean,reliable:boolean,advantage:boolean,
     disadvantage:boolean,fearVisible:boolean}
 }
 
@@ -44,7 +44,7 @@ export function traverse(c:Catalog,f:Frame,revision:number,actor:string,path:Rou
     const skills=c.index.progression['travel:Athletics']
     if(skills?.length!==1||typeof check.fearVisible!=='boolean') throw Error('ATHLETICS')
     const test={
-      id:t.id+'/athletics',target:check.dc,advantage:check.advantage,exhaustion:u.exhaustion,
+      id:t.id+'/athletics',sunlight:check.sunlight,target:check.dc,advantage:check.advantage,exhaustion:u.exhaustion,
       disadvantage:check.disadvantage||view.status.poisoned||view.status.has('Frightened')&&check.fearVisible
     }
     let roll

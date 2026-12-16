@@ -58,6 +58,11 @@ export type Defense={
 }
 export type Trait=
   | {kind:'magic'|'pack'|'amphibious'|'flyby'|'siege'|'enchanted'}
+  | {kind:'swarm',member:string}
+  | {kind:'illumination',bright:number,dim:number}
+  | {kind:'appearance',form:string,except:'flying'|'exposed'|null}
+  | {kind:'stone'}
+  | {kind:'sun',allChecks:boolean}
   | {kind:'parry',bonus:number}
   | {kind:'reactive'|'devil'|'echo'|'webSense'|'amorphous'|'ice'}
   | {kind:'frenzy',meleeOnly:boolean}
