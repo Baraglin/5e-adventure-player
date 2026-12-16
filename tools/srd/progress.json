@@ -37,7 +37,8 @@
     "creature-ac-and-movement",
     "eight-trait-families",
     "plain-melee-effects",
-    "fully-linked-multiattack-sequences"
+    "fully-linked-multiattack-sequences",
+    "fighter-resources-and-rerolls"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -77,6 +78,7 @@
           "inlineDefinition": 2,
           "class": 12,
           "classLevel": 240,
+          "classSection": 4,
           "multiclassSlots": 20,
           "armor": 13,
           "tableRow": 80,
@@ -91,6 +93,7 @@
         },
         "verifiedByCategory": {
           "inlineDefinition": 1,
+          "classSection": 1,
           "multiclassSlots": 20,
           "tableRow": 80,
           "section": 3,
@@ -99,7 +102,7 @@
           "creaturePart": 176,
           "condition": 4
         },
-        "verifiedRows": 325,
+        "verifiedRows": 326,
         "registered": 5500,
         "indexed": 5500,
         "byCategory": {
@@ -157,7 +160,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "3939f537a86cf455ed69e59cdc0235280812bd365dfaa838b208c19d44d3554f"
+        "sourceCoverage": "74abf91a0a12fe20cd319ecd8300ba794c89606ff64f40c631f94b0ba62d5245"
       },
       "pages": 403,
       "differingPages": [
@@ -224,12 +227,12 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 325,
+      "verifiedCompleteEntries": 326,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "8bad8a04f07c02d033a98feccf7de1343df9721380097a98dac9b6db40712277",
-          "indexBytes": 1430170,
+          "digest": "1b930676d8bf1c1502951f222cfdc62cf7f61dcb3dddd760f4ff6bf9744a6605",
+          "indexBytes": 1430421,
           "partitionBytes": 3341790
         },
         "bytes": 7899,
@@ -273,6 +276,7 @@
           "multiclassSlots": 20,
           "class": 12,
           "classLevel": 240,
+          "levelFeature": 9,
           "armor": 13,
           "statblock": 336,
           "spell": 2,
@@ -286,6 +290,7 @@
           "tableRow": 90,
           "section": 1,
           "multiclassSlots": 20,
+          "levelFeature": 3,
           "inlineDefinition": 1,
           "creaturePart": 145,
           "condition": 4,
@@ -293,7 +298,7 @@
           "magicItem": 11,
           "resistanceOption": 30
         },
-        "verifiedRows": 304,
+        "verifiedRows": 307,
         "registered": 6330,
         "indexed": 6330,
         "byCategory": {
@@ -430,7 +435,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "0931d82cac0677e0843c705aeedbe8c196d0711e6802e2ac76f9050a7578f421"
+        "sourceCoverage": "fb407be4c97b1ea4b0dee334e496ad4d87785339f364d00107b2ebc23d3b9611"
       },
       "pages": 364,
       "differingPages": [],
@@ -499,12 +504,12 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 304,
+      "verifiedCompleteEntries": 307,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "6f3888424b3de44e46c3eabd6b88084a0e6b276800baf3409a5ddce24a12cf94",
-          "indexBytes": 1614246,
+          "digest": "82ad305bbb61a9e430290cfcfe16ffcb75bfacbb35e4d626e1cc8f9cedc0c209",
+          "indexBytes": 1614775,
           "partitionBytes": 3561794
         },
         "bytes": 7922,

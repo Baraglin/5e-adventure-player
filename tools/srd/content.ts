@@ -97,6 +97,18 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     creature.traits[trait.kind]=row.id
     groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,trait}
   }
+  const fighter=sorted.find(r=>r.category==='class'&&r.name==='Fighter')!
+  const fighterFeatures=new Set(['Second Wind','Action Surge','Indomitable','Extra Attack',
+    'Tactical Mind','Tactical Shift','Studied Attacks','Two Extra Attacks','Three Extra Attacks'])
+  for(const key of fighter.data.levels as string[]){
+    const data=rows.get(key)!.data
+    if(edition==='2024') assert(/^[234]$/.test(String(data.secondWind)))
+    for(const ref of data.featureRefs as string[]){
+      const title=rows.get(ref)!.name
+      if(fighterFeatures.has(title)&&!index.progression['fighter:'+title]) put(index.progression,'fighter:'+title,ref)
+    }
+  }
+  put(index.progression,'fighter:class',fighter.id)
   const compiled=(row:SourceRow)=>groups.get(Math.floor((row.location[0]-1)/8))![row.id]
   for(const row of sorted){
     if(row.category!=='creaturePart'||row.name!=='Multiattack') continue

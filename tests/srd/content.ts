@@ -1,3 +1,4 @@
+import {verifyFighter} from './fighter.ts'
 import {verifyStrikes} from './strikes.ts'
 import {verifyTraits} from './traits.ts'
 import {verifyCreatures} from './creatures.ts'
@@ -77,6 +78,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const byId=new Map(primitives.map(r=>[r.id,r]))
   const catalog={index,load,rules:compileRules(edition,primitives)}
   verifyCharacter(catalog)
+  verifyFighter(catalog)
   verifyTables(catalog,raw)
   verifyItems(catalog)
   verifyCombat(catalog)
@@ -84,6 +86,10 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const creatureChecks=verifyCreatures(catalog)
   const traitChecks=verifyTraits(catalog,corpus)
   const strikeChecks=verifyStrikes(catalog,corpus)
+  const fighterBindings=new Map(Object.entries(index.progression)
+    .filter(([k])=>k.startsWith('fighter:')&&k!=='fighter:class')
+    .map(([k,v])=>[v[0],k.slice(8)]))
+  assert.equal(fighterBindings.size,edition==='2014'?4:9)
   const traitHandlers={magic:'creatureSave',pack:'packAdvantage',keen:'creatureSkill',spider:'spiderClimb',
     amphibious:'breathing',breath:'breathing',water:'breathing',legendary:'legendarySave'}
   const combat=new Map(Object.entries(index.progression).filter(([key])=>key.startsWith('combat:'))
@@ -142,7 +148,10 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     const name=r.name.split(' ')[0]
     const action=combat.get(r.id)
     const item=index.items[r.id]
-    const op=multi?'beginSeries':strike?'strike':trait?traitHandlers[trait.kind]:r.category==='resistanceOption'?'resistanceOption':
+    const feature=fighterBindings.get(r.id)
+    const op=feature?(['Second Wind','Tactical Mind','Tactical Shift'].includes(feature)?'wind':
+      feature==='Action Surge'?'surge':feature==='Studied Attacks'?'study':feature==='Indomitable'?'indomitable':'attacks'):
+      multi?'beginSeries':strike?'strike':trait?traitHandlers[trait.kind]:r.category==='resistanceOption'?'resistanceOption':
       r.id===index.progression['casting:concentration'][0]?'concentrate':
       r.category==='condition'&&name!=='Exhaustion'?'conditions':
       action?(['Initiative','Surprise'].includes(action)?'initiative':action==='Opportunity Attacks'?'opportunity':'turn'):
@@ -154,7 +163,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
         r.id===index.progression['halfling:luck'][0]?'halflingReroll':table==='Ability Score Point Costs'?'pointBuy':
         ['Level 1 Hit Points by Class','Fixed Hit Points by Class'].includes(table)?'fixedHP':tested[r.category])
     if(op) exercised[r.category]=(exercised[r.category]??0)+1
-    const complete=Boolean(trait)||op==='resistanceOption'||op==='conditions'&&['Blinded','Deafened','Poisoned','Restrained'].includes(name)||
+    const complete=Boolean(feature&&['Indomitable','Tactical Mind','Studied Attacks'].includes(feature))||Boolean(trait)||op==='resistanceOption'||op==='conditions'&&['Blinded','Deafened','Poisoned','Restrained'].includes(name)||
       ['Dodge','Disengage','Difficult Terrain'].includes(action??'')||Boolean(item)||tables.has(table)||
       r.category==='multiclassSlots'||op==='pointBuy'||op==='fixedHP'||op==='halflingReroll'
     if(complete) verifiedByCategory[r.category]=(verifiedByCategory[r.category]??0)+1
@@ -169,7 +178,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     if(action==='Dodge') handlers.push('dodge')
     if(action?.startsWith('Moving')) handlers.push('occupied')
     if(op==='conditions') handlers.push('attack','checkEffects')
-    const suite=strike||multi?'strikes':trait?'traits':creature?'creatures':item||op==='resistanceOption'?'items':action?'combat':
+    const suite=feature?'fighter':strike||multi?'strikes':trait?'traits':creature?'creatures':item||op==='resistanceOption'?'items':action?'combat':
       op==='conditions'||op==='concentrate'?'conditions':tables.has(table)?'challenge':'character'
     return {id:r.id,category:r.category,location:r.location,inventoried:true,normalized:true,
       indexed:true,mechanicalStatus:complete?'verified':op?'partial':binding?'primitive-tested':'unclassified',

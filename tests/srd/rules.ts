@@ -160,7 +160,7 @@ const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candid
     'rating-dc-and-budget-tables','monster-hp-and-initiative','creature-save-audit','attunement-and-item-effects',
     'resistance-options','combat-turn-costs','condition-projection','concentration-saves',
     'creature-skills-senses-defenses','creature-ac-and-movement','eight-trait-families',
-    'plain-melee-effects','fully-linked-multiattack-sequences'],
+    'plain-melee-effects','fully-linked-multiattack-sequences','fighter-resources-and-rerolls'],
   sourceInventory:'page-complete, five signature families reconciled, semantic denominator open',registration:'open',mechanics:'open',
   indexes:'source partitions and primitive bindings',conformance:'partial, see content.verifiedByCategory and creatureChecks',editions:editionsReport,
   findings:['2024 publisher conflicts: Flaming Sphere school, Mind Spike and Phantasmal Force lists, Young White Dragon unsigned save. Archmage printed XP differs from CR table',
