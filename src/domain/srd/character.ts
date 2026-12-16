@@ -50,6 +50,10 @@ export function character(catalog:Catalog,edition:Edition) {
     return [...get(ids[0],'multiclassSlots').data.slots as number[]]
   }
   // Input scores are constant for this progression. Ability changes require a separate history.
+  const feature=(key:string)=>index.progression['feature:'+key][0]
+  const barbarian=feature('Barbarian:Unarmored Defense')
+  const monk=feature('Monk:Unarmored Defense')
+  const scales=feature('Sorcerer:Draconic Resilience')
   function derive(state:Progression) {
     const {scores,choices}=state
     if(state.edition!==edition||state.source!==index.source) throw Error('EDITION')
@@ -71,7 +75,10 @@ export function character(catalog:Catalog,edition:Edition) {
       const row=get(cls.levels[n-1],'classLevel')
       if(row.data.level!==n||row.data.parent!==classId) throw Error('PROGRESSION')
       for(const field of ['featureRefs','subclassRefs'])
-        for(const ref of row.data[field] as string[]) features.add(ref)
+        for(const ref of row.data[field] as string[]){
+          if(edition==='2014'&&(ref===monk||ref===barbarian)&&(features.has(monk)||features.has(barbarian))) continue
+          features.add(ref)
+        }
       const die=cls.hitDie
       hitDice[die]=(hitDice[die]??0)+1
       if(!i&&hp!=='fixed') throw Error('FIRST_HP')
@@ -80,6 +87,7 @@ export function character(catalog:Catalog,edition:Edition) {
       if(edition==='2014'&&gain+con<1) throw Error('HP_REVIEW')
       maximum+=Math.max(1,gain+con)
     }
+    if(features.has(scales)) maximum+=levels.get(index.progression['class:Sorcerer'][0])!
     const bonus=Number(get(start.levels[level-1],'classLevel').data.proficiency)
     let full=0,half=0,casters=0
     let spellSlots:number[]=Array(9).fill(0)
@@ -141,7 +149,23 @@ export function character(catalog:Catalog,edition:Edition) {
     return {ac,speed:Math.max(0,speed-penalty),stealthDisadvantage:untrained||Boolean(body?.stealth),
       strengthDexterityDisadvantage:untrained,castingBlocked:untrained}
   }
-  return {armor,pointBuy,derive,advance,skill,skillTest,eligible,slots}
+  // The chosen base formula replaces the default. Equipment bonuses apply once.
+  function defense(state:Progression,base:string|null,equipment:{
+    suit:string|null,shield:string|null,training:readonly Armor['kind'][],speed:number,ignoreStrengthPenalty:boolean
+  }){
+    const sheet=derive(state)
+    const {suit,shield,training,speed,ignoreStrengthPenalty}=equipment
+    const result=armor(state.scores,suit,shield,training,speed,ignoreStrengthPenalty)
+    if(base===null) return result
+    if(suit!==null||!sheet.features.includes(base)||base===monk&&shield!==null) throw Error('AC_BASE')
+    let change:number
+    if(base===barbarian) change=modifier(state.scores.Constitution)
+    else if(base===monk) change=modifier(state.scores.Wisdom)
+    else if(base===scales) change=edition==='2014'?3:modifier(state.scores.Charisma)
+    else throw Error('AC_BASE')
+    return {...result,ac:result.ac+change}
+  }
+  return {defense,armor,pointBuy,derive,advance,skill,skillTest,eligible,slots}
 }
 
 // The caller resolves cast eligibility before committing slot expenditure.

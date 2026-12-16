@@ -90,6 +90,9 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const traitChecks=verifyTraits(catalog,corpus)
   const {counts:strikeChecks,maxima}=verifyStrikes(catalog,corpus)
   const resolved=verifyEffects(catalog,maxima,corpus.lines)
+  const defenses=new Set(Object.entries(index.progression).filter(([k])=>k.startsWith('feature:')&&
+    !k.endsWith('Arcane Recovery')).map(([,ids])=>ids[0]))
+  assert.equal(defenses.size,3)
   const fighterBindings=new Map(Object.entries(index.progression)
     .filter(([k])=>k.startsWith('fighter:')&&k!=='fighter:class')
     .map(([k,v])=>[v[0],k.slice(8)]))
@@ -154,13 +157,13 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     const action=combat.get(r.id)
     const item=index.items[r.id]
     const feature=fighterBindings.get(r.id)
-    const op=casts.tested.has(r.id)?'planCast':feature?(['Second Wind','Tactical Mind','Tactical Shift'].includes(feature)?'wind':
+    const op=resolved.get(r.id)==='descend'&&!casting?'descend':resolved.get(r.id)==='recoverPools'?'recoverPools':defenses.has(r.id)?'defense':casts.tested.has(r.id)?'planCast':feature?(['Second Wind','Tactical Mind','Tactical Shift'].includes(feature)?'wind':
       feature==='Action Surge'?'surge':feature==='Studied Attacks'?'study':feature==='Indomitable'?'indomitable':'attacks'):
       legendary?.skill?'detect':legendary?.attack?'legendaryAttack':r.category==='legendaryBudget'?'legendaryCost':breath?'exhale':multi?'beginSeries':strike?'strike':trait?traitHandlers[trait.kind]:r.category==='resistanceOption'?'resistanceOption':
       r.id===index.progression['casting:concentration'][0]?'concentrate':
       r.category==='condition'&&name!=='Exhaustion'?'conditions':
       action?(['Initiative','Surprise'].includes(action)?'initiative':action==='Opportunity Attacks'?'opportunity':'turn'):
-      item?({potion:'drink',evasion:'evade',resistance:'resist',study:'studyBook',duration:'timedDose',
+      item?({feather:'descend',bracers:'wornEffects',potion:'drink',evasion:'evade',resistance:'resist',study:'studyBook',duration:'timedDose',
         giant:'timedDose',floor:'wornEffects',protection:'wornEffects',belt:'wornEffects'}[item.kind]):
       tables.get(table)??(Object.hasOwn(index.healing,r.id)?'heal':
         r.category==='statblock'?'creatureHP':
@@ -169,7 +172,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
         r.id===index.progression['halfling:luck'][0]?'halflingReroll':table==='Ability Score Point Costs'?'pointBuy':
         ['Level 1 Hit Points by Class','Fixed Hit Points by Class'].includes(table)?'fixedHP':tested[r.category])
     if(op) exercised[r.category]=(exercised[r.category]??0)+1
-    const complete=resolved.has(r.id)||Boolean(feature&&['Indomitable','Tactical Mind','Studied Attacks'].includes(feature))||Boolean(trait)||op==='resistanceOption'||op==='conditions'&&['Blinded','Deafened','Poisoned','Restrained'].includes(name)||
+    const complete=defenses.has(r.id)||resolved.has(r.id)||Boolean(feature&&['Indomitable','Tactical Mind','Studied Attacks'].includes(feature))||Boolean(trait)||op==='resistanceOption'||op==='conditions'&&['Blinded','Deafened','Poisoned','Restrained'].includes(name)||
       ['Dodge','Disengage','Difficult Terrain'].includes(action??'')||Boolean(item)||tables.has(table)||
       r.category==='multiclassSlots'||op==='pointBuy'||op==='fixedHP'||op==='halflingReroll'
     if(complete) verifiedByCategory[r.category]=(verifiedByCategory[r.category]??0)+1

@@ -1,3 +1,4 @@
+import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {areaSpell,exhale} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
@@ -12,7 +13,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const get=(id:string)=>load(index.primary[id]).values[id]
   const spell=(name:string)=>get(index.names[name.toLowerCase()].find(k=>get(k).category==='spell')!)
   const cond=(name:string)=>index.category.condition.find(k=>get(k).name.split(' ')[0]===name)!
-  const names=['Shield','Longstrider','Shield of Faith','Cure Wounds','Healing Word','Heal','Mass Heal','Lesser Restoration']
+  const names=['Feather Fall','Shield','Longstrider','Shield of Faith','Cure Wounds','Healing Word','Heal','Mass Heal','Lesser Restoration']
   const offensive=['Fire Bolt','Ray of Frost','Shocking Grasp','Sacred Flame','Poison Spray','Chill Touch']
   const areas=['Burning Hands','Lightning Bolt','Fireball','Circle of Death']
   names.push(...areas)
@@ -472,6 +473,108 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     maximum:{Strength:20,Dexterity:20,Constitution:20,Intelligence:20,Wisdom:20,Charisma:20},
     spent:{wind:0,surge:0,indomitable:0,lastSurgeTurn:null},doses:[],books:{},bottles:{}}
   const evidence={edition,id:'event/0',faces:[7]}
+  const book=structuredClone(player)
+  const ground={liquid:false,defenses:{immune:false,vulnerable:false,resistant:false}}
+  const begin=(feet:number)=>beginFall(c,base,0,[{actor:'a',feet}],sight)
+  const dice=(faces:number[])=>({edition,id:'event/1/damage',faces})
+  for(const [feet,count] of [[9,0],[10,1],[19,1],[200,20],[500,20]]){
+    const falling=begin(feet)
+    const result=descend(c,falling,1,'a',ground,{damage:count?dice(Array(count).fill(1)):undefined})
+    assert.equal(result.kind,'landed')
+    if(!('frame' in result)) throw Error('LANDING')
+    assert.equal(result.frame.units.a.health.hp,30-count)
+    assert.equal(project(c,result.frame,'a').status.has('Prone'),!!count)
+    assert.equal(result.frame.units.a.position[2],-feet)
+    assert.equal(result.frame.units.a.falling,undefined)
+  }
+  const dive={...ground,liquid:true,dive:{skill:'Athletics' as const,modifier:3,advantage:false,disadvantage:false}}
+  const splash=(n:number)=>descend(c,begin(20),1,'a',dive,
+    {damage:dice([3,4]),dive:{edition,id:'event/1/dive',faces:[n]}})
+  if(modern){
+    for(const n of [11,12]){
+      const done=splash(n)
+      assert.ok(done.frame)
+      assert.equal(done.frame.units.a.health.hp,n===12?27:23)
+      assert.equal(done.frame.battle.actors[0].reactionUsed,true)
+    }
+  }else assert.throws(()=>splash(12),/DIVE/)
+  verified.set(index.progression['hazard:falling'][0],'descend')
+  const monk=structuredClone(player)
+  const training=monk.units.a.hero!.training
+  training.choices=Array(3).fill({classId:index.progression['class:Monk'][0],hp:'fixed'})
+  const slow=()=>beginFall(c,monk,0,[{actor:'a',feet:50,slow:true}],sight)
+  assert.throws(slow,/SLOW_FALL/)
+  training.choices.push(training.choices[0])
+  const softened=descend(c,slow(),1,'a',ground,{damage:dice([5,5,5,5,5])})
+  assert.ok(softened.frame)
+  assert.equal(softened.frame.units.a.health.hp,25)
+  assert.equal(softened.frame.battle.actors[0].reactionUsed,true)
+  verified.set(index.progression['monk:slowFall'][0],'descend')
+  const ring=Object.keys(index.items).find(k=>index.items[k].kind==='feather')!
+  const worn={...ground,ring:{instance:'ring',bonds:[{item:ring,instance:'ring',owner:'a'}]}}
+  assert.throws(()=>descend(c,begin(40),1,'a',{...ground,ring:{instance:'ring',bonds:[]}}),/RING/)
+  const rescue={cast:cmd('Feather Fall'),targets:['a','b'],trigger:'b'}
+  const save=(visible:boolean)=>beginFall(c,base,0,[{actor:'a',feet:70},{actor:'b',feet:15}],
+    {...sight,visible:()=>visible},rescue)
+  if(modern) assert.throws(()=>save(false),/TRIGGER/)
+  else assert.equal(save(false).units.b.falling!.expires,60)
+  const magic=save(true)
+  assert.equal(magic.units.a.resources.spent.spell[0],1)
+  assert.equal(magic.battle.actors[0].reactionUsed,true)
+  const proneFall=structuredClone(magic)
+  proneFall.units.b.effects.push({...permanent,kind:'condition',id:cond('Prone')})
+  const feet=()=>descend(c,proneFall,1,'b',{...ground,landOnFeet:true})
+  if(modern) assert.throws(feet,/LANDING/)
+  else{
+    const standing=feet()
+    assert.ok(standing.frame)
+    assert.equal(project(c,standing.frame,'b').status.has('Prone'),false)
+  }
+  const first=descend(c,magic,1,'b',ground)
+  assert.ok(first.frame)
+  assert.equal(first.frame.units.b.falling,undefined)
+  assert.equal(first.frame.units.a.falling!.expires,60)
+  for(const [state,input] of [[begin(70),worn],[magic,ground]] as const){
+    const step=descend(c,state,1,'a',input)
+    assert.ok(step.frame)
+    assert.equal(step.frame.units.a.position[2],-60)
+    assert.throws(()=>descend(c,step.frame,2,'a',input),/FALL/)
+    const final=descend(c,next(step.frame),4,'a',input)
+    assert.ok(final.frame)
+    assert.equal(final.frame.units.a.position[2],-70)
+    assert.equal(final.frame.units.a.health.hp,30)
+    assert.equal(final.frame.units.a.falling,undefined)
+  }
+  assert.equal(descend(c,advance(magic,60),2,'a',ground).kind,'damage')
+  verified.set(ring,'descend')
+  const wizard=index.progression['class:Wizard'][0]
+  book.units.a.hero!.training.choices=Array(9).fill({classId:wizard,hp:'fixed'})
+  book.units.a.resources.spent.spell=[3,2,2,1,1,0,0,0,0]
+  book.units.a.resources.capacity.spellSlots=[4,3,3,3,1,0,0,0,0]
+  const recover=(state:Frame,ranks:number[],day=1,studied=true)=>
+    recoverPools(c,state,state.revision,'a','short',{ranks,day,studied})
+  const recovered=recover(book,[1,1,3])
+  assert.deepEqual(recovered.units.a.resources.spent.spell,[1,2,1,1,1,0,0,0,0])
+  assert.throws(()=>recover(recovered,[2]),/ARCANE/)
+  assert.throws(()=>recover(book,[3,3]),/RANGE/)
+  assert.throws(()=>recover(book,[1,1,1,1]),/UNSPENT/)
+  assert.throws(()=>recover(book,[2],1,false),/ARCANE/)
+  assert.throws(()=>recover(player,[1]),/ARCANE/)
+  assert.equal(recover(book,[5]).units.a.resources.spent.spell[4],0)
+  const rested=recoverPools(c,recovered,1,'a','long')
+  rested.units.a.resources.spent.spell[0]=1
+  if(modern){
+    assert.throws(()=>recover(recovered,[1],2),/ARCANE/)
+    assert.equal(recover(rested,[1]).units.a.resources.spent.spell[0],0)
+  }else{
+    assert.throws(()=>recover(rested,[1]),/ARCANE/)
+    assert.equal(recover(recovered,[1],2).units.a.resources.spent.spell[0],0)
+  }
+  book.units.a.hero!.training.choices=Array(20).fill({classId:wizard,hp:'fixed'})
+  book.units.a.resources.capacity.spellSlots=[4,3,3,3,3,2,2,1,1]
+  book.units.a.resources.spent.spell[5]=1
+  assert.throws(()=>recover(book,[6]),/RANGE/)
+  verified.set(index.progression['feature:Wizard:Arcane Recovery'][0],'recoverPools')
   const shift={destination:[15,0,0] as const,cost:()=>15}
   assert.throws(()=>secondWind(c,player,0,'a',evidence,{...shift,cost:()=>16}))
   if(!modern) assert.throws(()=>secondWind(c,player,0,'a',evidence,shift))
@@ -527,7 +630,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
 
   assert.deepEqual(base,before)
   for(const n of names.filter(n=>n!=='Chill Touch')) verified.set(spell(n).id,
-    areas.includes(n)?'areaSpell':offensive.includes(n)?'castCantrip':n==='Shield'?'incoming':
+    n==='Feather Fall'?'descend':areas.includes(n)?'areaSpell':offensive.includes(n)?'castCantrip':n==='Shield'?'incoming':
       ['Mass Healing Word','Mass Cure Wounds'].includes(n)?'groupHealing':'resolveSpell')
   return verified
 }

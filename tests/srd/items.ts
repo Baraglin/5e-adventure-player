@@ -8,7 +8,7 @@ export function verifyItems(catalog:Parameters<typeof attune>[0]){
   const {index}=catalog
   const {edition}=index
   const keys=Object.keys(index.items)
-  assert.equal(keys.length,20)
+  assert.equal(keys.length,22)
   const id=(name:string)=>index.names[name].find(k=>keys.includes(k))!
   const rest={uninterrupted:true,focused:true}
   const equip=(item:string,instance=item,owner='a')=>({kind:'attune' as const,rest,contact:true,eligible:true,
@@ -17,6 +17,13 @@ export function verifyItems(catalog:Parameters<typeof attune>[0]){
   const ring=id('ring of protection')
   const cloak=id('cloak of protection')
   const belt=id('belt of giant strength')
+  const bracers=id('bracers of defense')
+  const bound=attune(catalog,[],equip(bracers))
+  const wear=(suit:string|null,shield:string|null)=>wornEffects(catalog,bound,'a',[{instance:bracers}],scores,{suit,shield})
+  assert.deepEqual(wear(null,null),{effective:scores,acBonus:2,saveBonus:0})
+  assert.equal(wear(null,index.category.armor[12]).acBonus,0)
+  assert.equal(wear(index.category.armor[0],null).acBonus,0)
+  assert.throws(()=>wornEffects(catalog,bound,'a',[{instance:bracers}],scores),/EQUIPMENT/)
   const one=attune(catalog,[],equip(ring))
   const two=attune(catalog,one,equip(cloak))
   const three=attune(catalog,two,equip(belt))

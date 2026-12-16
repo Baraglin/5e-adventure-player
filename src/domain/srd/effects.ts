@@ -1,7 +1,7 @@
 import {execute} from './rules.ts'
 import {sizes} from './registry.ts'
 import {conditionImmune,creatureSave,creatureSkill} from './creatures.ts'
-import {changeSlots} from './character.ts'
+import {character,changeSlots} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {turn} from './combat.ts'
 import {concentrate} from './concentration.ts'
@@ -27,6 +27,7 @@ type Effect={source:string,owner:string,until:Deadline,focus?:string}&(
   | {kind:'speed'|'armor',amount:number}
   | {kind:'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
 export type Unit={
+  falling?:{feet:number,remaining:number,round?:number,slow?:boolean,expires?:number},
   size?:typeof sizes[number],strengthSave?:number,hero?:Hero,discharged?:string,legendary?:{spent:number,round:number,turn:number},
   statblock?:string,form?:string,health:Health,type:'undead'|'construct'|'other',position:Point,speed:number,armor:number,
   focus:Parameters<typeof concentrate>[1],effects:Effect[],
@@ -198,7 +199,7 @@ type Incoming={kind:'hit',total:number,critical:boolean}|{kind:'magicMissile'}
 
 // Only trusted combat resolution supplies an incoming event. Damage is
 // post-defense and is committed together with any reaction and focus save.
-export function pay(t:Transition,cmd:Casting,event?:Incoming['kind']){
+export function pay(t:Transition,cmd:Casting,event?:Incoming['kind']|{kind:'fall',distance:number,self:boolean,visible:boolean}){
   const {actor,spell,classId,slot}=cmd
   const caster=t.get(actor)
   const ready=caster.ready.find(x=>x.spell===spell&&x.classId===classId)
@@ -207,9 +208,9 @@ export function pay(t:Transition,cmd:Casting,event?:Incoming['kind']){
   const r=caster.resources
   const status=t.view(actor).status
   const plan=planCast(t.catalog,{spell,classId,slot,ritual:false,access:'ready',
-    trigger:event?{kind:'incoming',event}:undefined},
+    trigger:typeof event==='object'?event:event?{kind:'incoming',event}:undefined},
     {...r,canSpeak:r.canSpeak&&!status.cannotSpeak,available:{action:true,bonus:true,reaction:true}})
-  if(plan.repeatAction||plan.consumeMaterial||Boolean(event)!==(row.name==='Shield')) throw Error('SPELL')
+  if(plan.repeatAction||plan.consumeMaterial||Boolean(event)!==['Shield','Feather Fall'].includes(row.name)) throw Error('SPELL')
   t.action(actor,plan.cost)
   const spent=r.spent
   r.spent=plan.spent
@@ -557,7 +558,7 @@ type Bottle={item:string,quantity:number}&(
   {kind:'healing',potency:Parameters<typeof drink>[1]['potency']}|
   {kind:'timed',giant?:Parameters<typeof timedDose>[1]['giant']})
 type Hero={
-  training:Training,maximum:Training['scores'],spent:Parameters<ReturnType<typeof fighter>['wind']>[0],
+  arcaneDay?:number,training:Training,maximum:Training['scores'],spent:Parameters<ReturnType<typeof fighter>['wind']>[0],
   bottles:Record<string,Bottle>,doses:ReturnType<typeof timedDose>['effect'][],
   books:Record<string,{item:string,availableAt:number}>
 }
@@ -654,13 +655,33 @@ export function detect(c:Catalog,f:Frame,revision:number,actor:string,option:str
 }
 
 // Apply the resource event only after the caller establishes completed rest.
-export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest:'short'|'long'){
+export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest:'short'|'long',
+  recovery?:{day:number,studied:boolean,ranks:number[]}){
   const t=new Transition(c,f,revision)
   if(rest!=='short'&&rest!=='long') throw Error('REST')
   const u=t.get(actor)
   delete u.discharged
   const r=u.resources
   r.spent=changeSlots(r.capacity,r.spent,{kind:rest==='short'?'shortRest':'longRest'})
+  if(rest==='long'&&u.hero&&c.index.edition==='2024') delete u.hero.arcaneDay
+  if(recovery){
+    const h=hero(t.frame,actor)
+    const sheet=character(c,c.index.edition).derive(h.training)
+    const wizard=sheet.levels[c.index.progression['class:Wizard'][0]]
+    const feature=c.index.progression['feature:Wizard:Arcane Recovery'][0]
+    const day=bounded(recovery.day,0,Number.MAX_SAFE_INTEGER)
+    if(rest!=='short'||!wizard||!sheet.features.includes(feature)||recovery.studied!==true||
+      h.arcaneDay!==undefined&&(c.index.edition==='2024'||h.arcaneDay>=day)) throw Error('ARCANE_RECOVERY')
+    let remaining=Math.ceil(wizard/2)
+    bounded(recovery.ranks.length,1,remaining)
+    for(const n of recovery.ranks){
+      const rank=bounded(n,1,Math.min(5,remaining))
+      if(!r.spent.spell[rank-1]) throw Error('UNSPENT')
+      r.spent.spell[rank-1]--
+      remaining-=rank
+    }
+    h.arcaneDay=day
+  }
   if(u.hero?.training.choices.some(x=>x.classId===c.index.progression['fighter:class'][0]))
     u.hero.spent=fighter(c,u.hero.training).recover(u.hero.spent,rest)
   return t.frame

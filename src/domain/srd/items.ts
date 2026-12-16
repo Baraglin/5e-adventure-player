@@ -23,7 +23,7 @@ function rule(catalog:Catalog,id:string){
   return index.items[id]
 }
 
-function validate(catalog:Catalog,bonds:readonly Bond[]){
+export function validateBonds(catalog:Catalog,bonds:readonly Bond[]){
   bounded(bonds.length,0,768)
   const instances=new Set<string>()
   const owners=new Map<string,Set<string>>()
@@ -41,7 +41,7 @@ function validate(catalog:Catalog,bonds:readonly Bond[]){
 // Supply a complete authoritative bond set for the affected owners and items.
 // A failed attempt leaves the previous bond intact.
 export function attune(catalog:Catalog,bonds:readonly Bond[],event:Event):Bond[]{
-  validate(catalog,bonds)
+  validateBonds(catalog,bonds)
   if(event.kind==='death') return bonds.filter(b=>b.owner!==event.owner)
   const instance=event.kind==='attune'?event.bond.instance:event.instance
   const old=bonds.find(b=>b.instance===instance)
@@ -51,7 +51,7 @@ export function attune(catalog:Catalog,bonds:readonly Bond[],event:Event):Bond[]
     if(event.rest.uninterrupted!==true||event.rest.focused!==true||event.contact!==true||
       event.identifiedDuringRest!==false||event.eligible!==true) throw Error('ATTUNEMENT')
     const next=[...rest,{...event.bond}]
-    validate(catalog,next)
+    validateBonds(catalog,next)
     return next
   }
   if(!old) throw Error('INSTANCE')
@@ -70,12 +70,12 @@ type Worn={instance:string,giant?:typeof giants[number]}
 
 // Recompute from unmodified scores. Removing gear cannot leave a permanent increase.
 export function wornEffects(catalog:Catalog,bonds:readonly Bond[],owner:string,worn:readonly Worn[],
-  scores:Progression['scores']){
-  validate(catalog,bonds)
+  scores:Progression['scores'],equipment?:{suit:string|null,shield:string|null}){
+  validateBonds(catalog,bonds)
   bounded(worn.length,0,3)
   const seen=new Set<string>()
   const effective={...scores}
-  let protection=0
+  let protection=0,bracers=0
   for(const {instance,giant} of worn){
     const bond=bonds.find(b=>b.owner===owner&&b.instance===instance)
     if(!bond||seen.has(instance)) throw Error('NOT_BOUND')
@@ -84,10 +84,14 @@ export function wornEffects(catalog:Catalog,bonds:readonly Bond[],owner:string,w
     if(item.kind==='belt'){
       effective.Strength=Math.max(effective.Strength,giantScore(item.scores,giant))
     }else if(item.kind==='floor') effective[item.ability]=Math.max(effective[item.ability],item.score)
+    else if(item.kind==='bracers'){
+      if(!equipment) throw Error('EQUIPMENT')
+      if(equipment.suit===null&&equipment.shield===null) bracers=item.bonus
+    }
     else if(item.kind==='protection') protection+=item.bonus
     else throw Error('SPECIFIC_ITEM_RULE')
   }
-  return {effective,acBonus:protection,saveBonus:protection}
+  return {effective,acBonus:protection+bracers,saveBonus:protection}
 }
 
 type Dose={item:string,potency:'common'|'greater'|'superior'|'supreme',quantity:number,
@@ -143,7 +147,7 @@ export function consumeResistance(catalog:Catalog,option:string,quantity:number,
 // Times in elapsed game seconds. Multiple matching sources still halve only once.
 export function resist(catalog:Catalog,bonds:readonly Bond[],owner:string,sources:readonly Source[],now:number,
   damage:{type:string,amount:number,immune:boolean,resistant:boolean,vulnerable:boolean}){
-  validate(catalog,bonds)
+  validateBonds(catalog,bonds)
   bounded(sources.length,0,256)
   bounded(now,0,Number.MAX_SAFE_INTEGER)
   let resistant=damage.resistant
@@ -177,7 +181,7 @@ export function dawn(catalog:Catalog,ring:Ring,day:number,id:string,proof?:Evide
 
 export function evade(catalog:Catalog,bonds:readonly Bond[],worn:Ring,state:Parameters<typeof turn>[1],
   context:Parameters<typeof turn>[2],save:{id:string,ability:string,success:boolean}){
-  validate(catalog,bonds)
+  validateBonds(catalog,bonds)
   if(rule(catalog,worn.item).kind!=='evasion'||!bonds.some(b=>b.owner===context.actor&&
     b.instance===worn.instance&&b.item===worn.item)) throw Error('RING')
   if(save.ability!=='Dexterity'||save.success!==false) throw Error('SAVE')

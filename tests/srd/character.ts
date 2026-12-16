@@ -48,7 +48,8 @@ export function verifyCharacter(catalog:Parameters<typeof character>[0]){
       if(n>1) state=api.advance(state,choice(name),355000)
       const actual=api.derive(state)
       assert.equal(actual.level,n)
-      assert.equal(actual.maximum,die+3+(die/2+4)*(n-1))
+      const extra=name==='Sorcerer'&&(edition==='2014'||n>=3)?n:0
+      assert.equal(actual.maximum,die+3+(die/2+4)*(n-1)+extra)
       assert.equal(actual.hitDice[die],n)
       assert.equal(actual.bonus,Math.ceil(n/4)+1)
       if(name==='Warlock') assert.deepEqual(actual.pact,{
@@ -63,6 +64,22 @@ export function verifyCharacter(catalog:Parameters<typeof character>[0]){
   // Armor table order. Test both sides of the medium Dexterity cap and Strength thresholds.
   const trained=['Light','Medium','Heavy','Shield'] as const
   const armor=index.category.armor
+  const equipment={suit:null,shield:null,training:trained,speed:30,ignoreStrengthPenalty:false}
+  const barbarian=index.progression['feature:Barbarian:Unarmored Defense'][0]
+  const monk=index.progression['feature:Monk:Unarmored Defense'][0]
+  const scales=index.progression['feature:Sorcerer:Draconic Resilience'][0]
+  const mixedDefense=create('Barbarian','Monk')
+  const shielded={...equipment,shield:armor[12]}
+  assert.equal(api.defense(mixedDefense,barbarian,shielded).ac,17)
+  assert.equal(api.defense(create('Monk'),monk,equipment).ac,14)
+  assert.throws(()=>api.defense(create('Monk'),monk,shielded),/AC_BASE/)
+  if(edition==='2014') assert.throws(()=>api.defense(mixedDefense,monk,equipment),/AC_BASE/)
+  else assert.equal(api.defense(mixedDefense,monk,equipment).ac,14)
+  const dragon=create('Sorcerer','Sorcerer','Sorcerer','Fighter')
+  assert.equal(api.defense(dragon,scales,equipment).ac,edition==='2014'?15:17)
+  assert.equal(api.derive(dragon).maximum,35)
+  assert.throws(()=>api.defense(dragon,scales,{...equipment,suit:armor[0]}),/AC_BASE/)
+  assert.throws(()=>api.defense(base,barbarian,equipment),/AC_BASE/)
   assert.equal(armor.length,13)
   for(const [i,key] of armor.slice(0,12).entries()){
     for(const dex of [8,18]){

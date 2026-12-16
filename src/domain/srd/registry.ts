@@ -124,6 +124,8 @@ export type ItemRule=
   | {kind:'giant',scores:number[]}
   | {kind:'evasion'}
   | {kind:'resistance',form:'Armor'|'Ring'|'Potion',attune:boolean,options:string[]}
+  | {kind:'feather'}
+  | {kind:'bracers',bonus:2}
   | {kind:'protection',bonus:number}
   | {kind:'potion',doses:{count:number,bonus:number}[]}
 export type SourceIndex = {

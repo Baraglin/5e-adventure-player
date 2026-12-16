@@ -107,6 +107,17 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     creature.traits[trait.kind]=row.id
     groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,trait}
   }
+  for(const cls of sorted.filter(r=>r.category==='class')){
+    const title=new Map([['Barbarian','Unarmored Defense'],['Monk','Unarmored Defense'],
+      ['Sorcerer','Draconic Resilience'],['Wizard','Arcane Recovery']]).get(cls.name)
+    if(!title) continue
+    const level=cls.name==='Sorcerer'&&edition==='2024'?3:1
+    const data=rows.get((cls.data.levels as string[])[level-1])!.data
+    const found=[...data.featureRefs as string[],...data.subclassRefs as string[]].filter(id=>rows.get(id)!.name===title)
+    assert.equal(found.length,1)
+    put(index.progression,'feature:'+cls.name+':'+title,found[0])
+    put(index.progression,'class:'+cls.name,cls.id)
+  }
   const fighter=sorted.find(r=>r.category==='class'&&r.name==='Fighter')!
   const fighterFeatures=new Set(['Second Wind','Action Surge','Indomitable','Extra Attack',
     'Tactical Mind','Tactical Shift','Studied Attacks','Two Extra Attacks','Three Extra Attacks'])
@@ -181,6 +192,13 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       assert.equal(name.split(' [')[0],action)
       put(index.progression,'combat:'+action,id)
     }
+    if(name==='Slow Fall'&&(category==='classSection'||category==='levelFeature'))
+      put(index.progression,'monk:slowFall',id)
+    if(edition==='2014'?name==='Falling'&&category==='section':name==='Falling [Hazard]'&&category==='glossary'){
+      assert(lines.slice(...row.span).join(' ').includes('20d6'))
+      put(index.progression,'hazard:falling',id)
+      edge('condition',conditionIds.get('Prone'),['condition'])
+    }
     if(name==='Concentration'&&row.location[0]===(edition==='2014'?102:179))
       put(index.progression,'casting:concentration',id)
     const march=edition==='2014'?'Forced March':'Extended Travel'
@@ -238,6 +256,12 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
           const scores=[...body.matchAll(/\b(2[13579])\b/g)].map(m=>Number(m[1]))
           assert.deepEqual(scores,[21,23,25,27,29])
           index.items[id]={kind:'belt',scores}
+        }else if(name==='Ring of Feather Falling'){
+          assert(body.includes('60 feet per round')&&body.includes('no damage from falling'))
+          index.items[id]={kind:'feather'}
+        }else if(name==='Bracers of Defense'){
+          assert(/\+2 bonus to (AC|Armor Class) if you are wearing no armor and using no [Ss]hield/.test(body))
+          index.items[id]={kind:'bracers',bonus:2}
         }else if(name==='Cloak of Protection'||name==='Ring of Protection'){
           assert(/\+1 bonus to (AC|Armor Class) and saving throws/.test(body))
           index.items[id]={kind:'protection',bonus:1}
