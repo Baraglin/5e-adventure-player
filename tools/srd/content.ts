@@ -91,6 +91,11 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     }
     const strike=compileStrike(row,lines,edition,conditionIds)
     if(strike){
+      for(const ref of [strike.grapple?.condition,strike.grapple?.restrained]){
+        if(!ref) continue
+        put(index.dependencies,row.id,ref)
+        put(index.reverse,ref,row.id)
+      }
       if(strike.prone){
         put(index.dependencies,row.id,strike.prone.condition)
         put(index.reverse,strike.prone.condition,row.id)
@@ -196,6 +201,16 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       const owner=rows.get(String(data.owner??data.parent))!
       assert.equal(owner.category,'class')
       put(index.progression,'training:'+owner.name+':'+name,id)
+    }
+    if((category==='classSection'||category==='levelFeature')&&name==='Extra Attack') put(index.progression,'attack:extra',id)
+    if(edition==='2014'&&category==='section'&&name==='Melee Attacks'&&lines.slice(...row.span).join(' ').includes('unarmed strike')) put(index.progression,'attack:unarmed',id)
+    if(edition==='2014'&&category==='section'&&['Grappling','Shoving a Creature'].includes(name)){
+      put(index.progression,'contest:'+name,id)
+      edge('condition',conditionIds.get(name==='Grappling'?'Grappled':'Prone'),['condition'])
+    }
+    if(name==='Unarmed Strike'&&category==='glossary'){
+      put(index.progression,'attack:unarmed',id)
+      for(const effect of ['Grappled','Prone']) edge('condition',conditionIds.get(effect),['condition'])
     }
     if(name==='Slow Fall'&&(category==='classSection'||category==='levelFeature'))
       put(index.progression,'monk:slowFall',id)

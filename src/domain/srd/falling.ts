@@ -1,6 +1,6 @@
 import {character} from './character.ts'
 import {conditionImmune,creatureDamage} from './creatures.ts'
-import {Transition,pay,distance} from './effects.ts'
+import {Transition,pay,distance,releaseBeyondReach} from './effects.ts'
 import type {Frame,Catalog,Sight} from './effects.ts'
 import {validateBonds} from './items.ts'
 import {bounded,resolveSource} from './registry.ts'
@@ -69,6 +69,7 @@ export function descend(c:Catalog,f:Frame,revision:number,actor:string,input:Lan
   const feet=safe?Math.min(fall.remaining,60):fall.remaining
   const [x,y,z]=u.position
   u.position=[x,y,z-feet]
+  releaseBeyondReach(t,actor)
   fall.remaining-=feet
   fall.round=f.battle.round
   if(input.landOnFeet){

@@ -9,7 +9,7 @@ type Group={members:string[],controller:'gm'|'players',modifier:number,advantage
 type Tie={total:number,authority:'gm'|'players',order:string[]}
 type Actor={id:string,surprised:boolean,reactionUsed:boolean,dodging:boolean}
 type Battle={source:string,round:number,current:number,actors:Actor[],action:boolean,bonus:boolean,
-  disengaged:boolean,spent:number,dashes:number[]}
+  surge?:boolean,disengaged:boolean,spent:number,dashes:number[]}
 
 function requireRule(catalog:Catalog,key:string){
   const {index,rules,load}=catalog
@@ -85,10 +85,10 @@ export function occupied(catalog:Catalog,space:Space){
 type Event=
   | {kind:'end'}
   | {kind:'attack'}
-  | {kind:'spend',cost:'action'|'bonus'}
+  | {kind:'spend',cost:'action'|'bonus',magic?:boolean}
   | {kind:'react',trigger:string}
   | {kind:'stand'}
-  | {kind:'move',feet:number,difficult:boolean,crawl?:boolean,space?:Space,stopInside?:boolean}
+  | {kind:'move',feet:number,difficult:boolean,crawl?:boolean,drag?:boolean,space?:Space,stopInside?:boolean}
   | {kind:'condition'}
   | {kind:'act',cost:'action'|'bonus',effect:'Dash'|'Dodge'|'Disengage',bonusGranted:boolean}
 type Context={actor:string,speed:number,incapacitated:boolean}
@@ -116,6 +116,7 @@ export function turn(catalog:Catalog,state:Battle,context:Context,event:Event):B
   if(actor!==actors[state.current]) throw Error('TURN')
   if(event.kind==='end'){
     actor.surprised=false
+    delete next.surge
     const current=(state.current+1)%actors.length
     actors[current].reactionUsed=false
     actors[current].dodging=false
@@ -136,23 +137,29 @@ export function turn(catalog:Catalog,state:Battle,context:Context,event:Event):B
     if(occupancy&&(!occupancy.pass||event.stopInside)) throw Error('OCCUPIED')
     const difficult=event.difficult||occupancy?.difficult
     if(difficult) requireRule(catalog,'Difficult Terrain')
-    return spend(bounded(event.feet,1,2147483647)*(1+Number(!!difficult)+Number(event.crawl===true)))
+    return spend(bounded(event.feet,1,2147483647)*(1+Number(!!difficult)+Number(event.crawl===true)+Number(event.drag===true)))
   }
   if(event.kind==='attack'||event.kind==='spend'){
     const cost=event.kind==='attack'?'action':event.cost
+    if(cost==='action'&&state.surge&&!incapacitated&&
+      !(catalog.index.edition==='2024'&&event.kind==='spend'&&event.magic)){
+      delete next.surge
+      return next
+    }
     if(incapacitated||!['action','bonus'].includes(cost)||!state[cost]) throw Error('ACTION')
     if(cost==='bonus') requireRule(catalog,'Bonus Actions')
     next[cost]=false
     return next
   }
   if(event.kind!=='act'||incapacitated||!['action','bonus'].includes(event.cost)||
-    !state[event.cost]||!['Dash','Dodge','Disengage'].includes(event.effect)) throw Error('ACTION')
+    (!state[event.cost]&&!(event.cost==='action'&&state.surge))||!['Dash','Dodge','Disengage'].includes(event.effect)) throw Error('ACTION')
   if(event.cost==='bonus'){
     requireRule(catalog,'Bonus Actions')
     if(event.bonusGranted!==true) throw Error('BONUS')
   }
   requireRule(catalog,event.effect)
-  next[event.cost]=false
+  if(event.cost==='action'&&state.surge) delete next.surge
+  else next[event.cost]=false
   if(event.effect==='Dash') next.dashes=[...state.dashes,speed]
   if(event.effect==='Disengage') next.disengaged=true
   if(event.effect==='Dodge') actor.dodging=speed>0

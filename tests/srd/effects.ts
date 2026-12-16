@@ -1,8 +1,10 @@
+import {unarmed} from '../../src/domain/srd/unarmed.ts'
+import {actionSurge} from '../../src/domain/srd/effects.ts'
 import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {areaSpell,exhale} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
-import {powerWord,locomotion,detect,recoverPools,legendaryAttack,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
+import {endHold,powerWord,locomotion,detect,recoverPools,legendaryAttack,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 import {initiative} from '../../src/domain/srd/combat.ts'
 
@@ -402,13 +404,15 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     let state=structuredClone(base)
     state.units.a.statblock=String(row.data.parent)
     state.units.a.form=row.strike?.forms?.[0]
+    state.units.b.size='Medium'
+    state.units.a.size='Large'
     state.units.b.armor=1
     state.units.b.health.hp=800
     state.units.b.position=[0,0,0]
     for(const [i,action] of sequence.entries()){
       const spec=get(action).strike!
       const start=i===0?id:undefined
-      const prone=project(c,state,'b').status.has('Prone')
+      const prone=project(c,state,'b').status.has('Prone')||project(c,state,'b').status.has('Restrained')
       const attack={edition,id:'event/0/'+i+'/attack',faces:prone?[15,2]:[15]}
       const damage=spec.components.filter(x=>x.dice).map((x,j)=>({edition,id:'event/0/'+i+'/damage/'+j,
         faces:Array(x.dice!.count).fill(x.dice!.sides)}))
@@ -444,6 +448,39 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         save:spec.prone?.kind==='save'?{edition,id:'event/'+i+'/strength',faces:[spec.prone.dc-1]}:undefined})
       assert.equal(landed.kind,'hit')
       if(spec.prone) assert.ok(project(c,landed.frame,'b').status.has('Prone'))
+      if(spec.grapple&&!row.multi){
+        const {dc,reach}={dc:spec.grapple.dc,reach:spec.reach}
+        const held=landed.frame
+        assert.equal(project(c,held,'b').speed,0)
+        assert.equal(project(c,held,'b').status.has('Restrained'),!!spec.grapple.restrained)
+        const released=endHold(c,held,1,'a','b','event/0')
+        assert.equal(released.kind,'released')
+        assert.equal(project(c,released.frame,'b').speed,30)
+        assert.equal(project(c,released.frame,'b').status.has('Restrained'),false)
+        assert.throws(()=>endHold(c,held,1,'b','b','event/0'),/HOLD/)
+        const turn=advance(held,0,true)
+        for(const n of [9,10]){
+          const attempt=endHold(c,turn,2,'b','b','event/0',{skill:'Athletics',modifier:dc-10,
+            advantage:false,disadvantage:false,evidence:{edition,id:'event/2/escape',faces:[n]}})
+          assert.ok(attempt.frame)
+          assert.equal(attempt.frame.battle.action,false)
+          assert.equal(project(c,attempt.frame,'b').speed,n===9?0:30)
+        }
+        const dragged=locomotion(c,held,1,'a',{kind:'segment',feet:5,destination:[5,0,0],difficult:false,drag:'b'})
+        assert.equal(dragged.battle.spent,10)
+        assert.equal(dragged.units.b.position[0],5)
+        assert.equal(project(c,dragged,'b').speed,0)
+        const away=locomotion(c,held,1,'a',{kind:'segment',feet:reach+1,destination:[reach+1,0,0],difficult:false})
+        assert.equal(project(c,away,'b').speed,30)
+        const collapse=new Transition(c,held,1)
+        collapse.hit('a',30,false)
+        assert.equal(collapse.view('b').speed,30)
+        const big=structuredClone(state)
+        big.units.b.size='Gargantuan'
+        const unaffected=creatureAttack(c,big,i,sight,swing,proof)
+        assert.equal(unaffected.kind,'hit')
+        assert.equal(project(c,unaffected.frame,'b').speed,30)
+      }
       assert.equal(landed.frame.battle.action,false)
       assert.equal(landed.frame.units.b.health.hp,hp-expected)
       assert.equal(landed.frame.series?.remaining.length??0,sequence.length-i-1)
@@ -526,6 +563,99 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const evidence={edition,id:'event/0',faces:[7]}
   const book=structuredClone(player)
   const ground={liquid:false,defenses:{immune:false,vulnerable:false,resistant:false}}
+  const assault={actor:'a',target:'b',kind:'damage' as const,advantage:false,disadvantage:false,
+    fearVisible:false,againstCharmer:false,canSeeInvisible:true,cover:0 as const,defenses:ground.defenses}
+  const hitBare=(f:Frame,start:boolean)=>unarmed(c,f,f.revision,sight,{...assault,start,
+    proof:{edition,id:'event/'+f.revision+'/unarmed',faces:[12]}})
+  const trained=(name:string,levels:number)=>{
+    const data=structuredClone(player)
+    data.units.a.size='Medium'
+    data.units.b.size='Large'
+    data.units.b.health.hp=800
+    const classId=index.category.class.find(k=>get(k).name===name)!
+    data.units.a.hero!.training.choices=Array(levels).fill({classId,hp:'fixed'})
+    return data
+  }
+  for(const name of ['Barbarian','Fighter','Monk','Paladin','Ranger']){
+    for(const level of [4,5,10,11,19,20]){
+      const total=level<5?1:name!=='Fighter'||level<11?2:level<20?3:4
+      let f=trained(name,level)
+      for(let j=0;j<total;j++){
+        const attack=hitBare(f,!j)
+        assert.ok(attack.frame)
+        f=attack.frame
+        assert.equal(f.units.b.health.hp,800-(j+1)*4)
+        assert.equal(f.attacksLeft,total-1-j)
+      }
+      assert.throws(()=>hitBare(f,false),/ATTACK_ACTION/)
+      assert.throws(()=>hitBare(f,true),/ACTION/)
+    }
+  }
+  const combined=trained('Fighter',5)
+  combined.units.a.hero!.training.scores.Dexterity=14
+  combined.units.a.hero!.training.scores.Wisdom=14
+  combined.units.a.hero!.training.choices.push(...trained('Ranger',5).units.a.hero!.training.choices)
+  const combinedHit=hitBare(combined,true)
+  assert.equal(combinedHit.frame!.attacksLeft,1)
+  for(const k of index.progression['attack:extra']) verified.set(k,'takeAttack')
+  for(const key of ['Two Extra Attacks','Three Extra Attacks'])
+    if(modern) verified.set(index.progression['fighter:'+key][0],'takeAttack')
+  const spent=hitBare(player,true).frame!
+  const surged=actionSurge(c,spent,1,'a')
+  assert.equal(surged.units.a.hero!.spent.surge,1)
+  assert.throws(()=>actionSurge(c,surged,2,'a'),/SURGE/)
+  const renewed=hitBare(surged,true).frame!
+  assert.equal(renewed.attacksLeft,1)
+  assert.throws(()=>hitBare(renewed,true),/ACTION/)
+  assert.equal(next(surged).battle.surge,undefined)
+  const magicSurge=()=>run(surged,'Longstrider')
+  if(modern) assert.throws(magicSurge,/ACTION/)
+  else assert.equal(project(c,magicSurge(),'b').speed,40)
+  verified.set(index.progression['fighter:Action Surge'][0],'actionSurge')
+  const maneuvers=trained('Fighter',5)
+  const command={actor:'a',target:'b',start:true,advantage:false,disadvantage:false,againstCharmer:false,
+    save:'Str' as const,modifier:0,proof:{edition,id:'event/0/unarmed',faces:[13]}}
+  const hold={...command,kind:'grapple' as const,hand:'left',free:true}
+  if(modern){
+    assert.throws(()=>unarmed(c,maneuvers,0,sight,{...hold,free:false}),/HAND/)
+    const grappled=unarmed(c,maneuvers,0,sight,hold).frame!
+    assert.equal(project(c,grappled,'b').speed,0)
+    assert.throws(()=>unarmed(c,grappled,1,sight,{...hold,start:false}),/HAND/)
+    const resisted=unarmed(c,maneuvers,0,sight,{...hold,save:'Dex',proof:{...command.proof,faces:[14]}})
+    assert.equal(resisted.success,false)
+    const prone=unarmed(c,maneuvers,0,sight,{...command,kind:'prone'}).frame!
+    assert.ok(project(c,prone,'b').status.has('Prone'))
+    const pushed=unarmed(c,grappled,1,sight,{...command,start:false,proof:{edition,id:'event/1/unarmed',faces:[1]},
+      kind:'push',destination:[6,8,0],legal:true}).frame!
+    assert.equal(project(c,pushed,'b').speed,30)
+    assert.deepEqual(pushed.units.b.position,[6,8,0])
+    verified.set(index.progression['attack:unarmed'][0],'unarmed')
+  }else assert.throws(()=>unarmed(c,maneuvers,0,sight,hold),/MANEUVER/)
+  if(!modern){
+    const opposed={modifier:2,advantage:false,disadvantage:false,evidence:{edition,id:'event/0/opponent',faces:[10]}}
+    const legacy={actor:'a',target:'b',start:true,againstCharmer:false,athletics:3,skill:'Acrobatics' as const,
+      advantage:false,disadvantage:false,opposed,proof:{edition,id:'event/0/initiator',faces:[10]}}
+    const grab={...legacy,kind:'grapple' as const,hand:'left',free:true}
+    const tied=unarmed(c,maneuvers,0,sight,{...grab,athletics:2})
+    assert.equal(tied.success,false)
+    const grabbed=unarmed(c,maneuvers,0,sight,grab).frame!
+    assert.equal(project(c,grabbed,'b').speed,0)
+    const dragged=locomotion(c,grabbed,1,'a',{kind:'segment',feet:15,destination:[15,0,0],drag:'b',difficult:false})
+    assert.equal(dragged.battle.spent,15)
+    assert.throws(()=>locomotion(c,grabbed,1,'a',{kind:'segment',feet:16,destination:[16,0,0],drag:'b',difficult:false}),/MOVEMENT/)
+    const turn=advance(grabbed,0,true)
+    for(const n of [10,11]){
+      const escaped=endHold(c,turn,2,'b','b','event/0',{skill:'Acrobatics',modifier:2,advantage:false,
+        disadvantage:false,evidence:{edition,id:'event/2/initiator',faces:[n]},
+        opposed:{...opposed,evidence:{edition,id:'event/2/opponent',faces:[10]}}})
+      assert.equal(escaped.kind,n===10?'held':'released')
+    }
+    const push=unarmed(c,maneuvers,0,sight,{...legacy,kind:'push',destination:[6,8,0],legal:true})
+    assert.deepEqual(push.frame!.units.b.position,[6,8,0])
+    const prone=unarmed(c,maneuvers,0,sight,{...legacy,kind:'prone'})
+    assert.ok(project(c,prone.frame!,'b').status.has('Prone'))
+    for(const n of ['Grappling','Shoving a Creature']) verified.set(index.progression['contest:'+n][0],'unarmed')
+  }
   for(const cls of ['Rogue','Monk','Barbarian']){
     const classId=index.category.class.find(id=>get(id).name===cls)!
     for(const level of [6,7]){

@@ -22,7 +22,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
   assert.equal(start.kind,'ready')
   const turn={actor:'a',speed:30,incapacitated:false}
   const maxima=new Map<string,number>()
-  let knockdowns=0,simple=0,paired=0,multi=0,ranged=0,dual=0
+  let grips=0,knockdowns=0,simple=0,paired=0,multi=0,ranged=0,dual=0
   for(const action of index.category.creaturePart){
     const row=load(index.primary[action]).values[action]
     if(row.multi){
@@ -70,7 +70,14 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     }
     const [main,rider]=hit.slice(0,-1).split('. ')
     const parts=main.split(' plus ')
-    if(rider){
+    if(rider?.includes('Grappled')){
+      grips++
+      const hold=row.strike.grapple!
+      assert.equal(hold.max,rider.split(' ')[5])
+      assert.equal(hold.dc,parseInt(rider.split('escape DC ')[1]))
+      assert.equal(!!hold.restrained,rider.includes('Restrained'))
+      assert.equal(hold.parts,rider.includes('four')?4:rider.includes('two')?2:1)
+    }else if(rider){
       knockdowns++
       assert.ok(row.strike.prone)
       if(row.strike.prone.kind==='size') assert.equal(row.strike.prone.max,rider.split(' ')[5])
@@ -129,6 +136,6 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     }
   }
   assert.deepEqual([simple,paired],edition==='2014'?[290,40]:[132,90])
-  assert.deepEqual([multi,ranged,dual,knockdowns],edition==='2014'?[35,34,7,7]:[53,47,13,17])
-  return {counts:{simple,paired,multi,ranged,dual,knockdowns},maxima}
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[35,34,7,7,0]:[55,47,13,17,12])
+  return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }

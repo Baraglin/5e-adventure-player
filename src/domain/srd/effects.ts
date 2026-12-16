@@ -22,7 +22,7 @@ type Battle=Parameters<typeof turn>[1]
 type Point=readonly [number,number,number]
 type Deadline={kind:'time',at:number}|{kind:'start'|'end',actor:string,round:number}|{kind:'permanent'}
 type Effect={source:string,owner:string,until:Deadline,focus?:string}&(
-  | {kind:'condition',id:string,endSave?:number}
+  | {kind:'condition',id:string,endSave?:number,hold?:{key:string,dc:number|null,reach:number,hand?:string}}
   | {kind:'disease',id:string}
   | {kind:'speed'|'armor',amount:number}
   | {kind:'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
@@ -34,7 +34,7 @@ export type Unit={
   resources:Resources,ready:{spell:string,classId:string,modifier:number}[],
   constitutionSave:number,exhaustion:number,saveAdvantage:boolean,saveDisadvantage:boolean
 }
-export type Frame={series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
+export type Frame={attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
 export type Sight={clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
 
@@ -109,11 +109,11 @@ export class Transition {
   }
   get(key:string){return unit(this.frame,key)}
   view(key:string){return project(this.catalog,this.frame,key)}
-  action(actor:string,cost:'action'|'bonus'|'reaction'){
+  action(actor:string,cost:'action'|'bonus'|'reaction',magic=false){
     const {status,speed,noReaction}=this.view(actor)
     if(cost==='reaction'&&noReaction) throw Error('REACTION')
     this.frame.battle=turn(this.catalog,this.frame.battle,{actor,speed,incapacitated:status.incapacitated},
-      cost==='reaction'?{kind:'react',trigger:this.id}:{kind:'spend',cost})
+      cost==='reaction'?{kind:'react',trigger:this.id}:{kind:'spend',cost,magic})
   }
   add(target:string,e:Effect){
     const u=this.get(target)
@@ -128,6 +128,7 @@ export class Transition {
   }
   refresh(actor:string){
     const {status,speed}=this.view(actor)
+    if(status.incapacitated) releaseBeyondReach(this,actor,true)
     if(status.incapacitated&&this.get(actor).focus) this.focus(actor,{kind:'incapacitated'})
     this.frame.battle=turn(this.catalog,this.frame.battle,{actor,speed,incapacitated:status.incapacitated},{kind:'condition'})
   }
@@ -171,6 +172,7 @@ export class Transition {
     }
     if(endTurn){
       delete f.series
+      delete f.attacksLeft
       const view=this.view(actor)
       f.battle=turn(this.catalog,old,{actor,speed:view.speed,incapacitated:view.status.incapacitated},{kind:'end'})
     }
@@ -223,7 +225,7 @@ export function pay(t:Transition,cmd:Casting,event?:Incoming['kind']|{kind:'fall
     trigger:typeof event==='object'?event:event?{kind:'incoming',event}:undefined},
     {...r,canSpeak:r.canSpeak&&!status.cannotSpeak,available:{action:true,bonus:true,reaction:true}})
   if(plan.repeatAction||plan.consumeMaterial||Boolean(event)!==['Shield','Feather Fall'].includes(row.name)) throw Error('SPELL')
-  t.action(actor,plan.cost)
+  t.action(actor,plan.cost,true)
   const spent=r.spent
   r.spent=plan.spent
   r.turn=plan.turn
@@ -335,16 +337,16 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
   if(!spec) throw Error('CANTRIP')
   const a=t.view(actor),b=obj?{armor:obj.armor,status:conditions(c,[])}:t.view(target)
   const ranged=spec.mode==='attack'&&spec.range!=='touch'
-  const context={...input,distance:Math.ceil(distance(caster.position,position)),
+  const context={...input,againstGrappler:grappler(caster,target,input.againstGrappler),distance:Math.ceil(distance(caster.position,position)),
     attackerCanSeeTarget:sight.visible(actor,position,target),
     attackerVisibleToTarget:!!obj||sight.visible(target,caster.position,actor),
     defenderDodging:f.battle.actors.find(x=>x.id===target)?.dodging??false}
   const r=caster.resources
-  t.action(actor,'action')
+  t.action(actor,'action',true)
   const danger=spec.mode==='Dexterity'&&victim?.hero&&character(c,c.index.edition)
     .dexterityTraits(victim.hero.training,b.status,context.attackerVisibleToTarget).advantage
   const resolve=(armor:number,evidence:typeof proof)=>cantrip(c,{spell,classId,slot:null,ritual:false,access:'ready'},
-    {...r,available:{...r.available,action:f.battle.action},canSpeak:r.canSpeak&&!a.status.cannotSpeak},
+    {...r,available:{...r.available,action:true},canSpeak:r.canSpeak&&!a.status.cannotSpeak},
     {...input,save:{...input.save,advantage:input.save.advantage||!!danger},context,id:t.id,actor:a.status,target:b.status,exhaustion:caster.exhaustion,
       armor:armor+cover(input.coverAC),object:!!obj,flammable:!!obj?.flammable,carriedOrWorn:!!obj?.carriedOrWorn,
       undead:victim?.type==='undead',health,
@@ -492,6 +494,7 @@ export function legendaryAttack(c:Catalog,f:Frame,revision:number,sight:Sight,
     const {destination,cost}=cmd.path
     bounded(cost(u.position,destination),Math.ceil(distance(u.position,destination)),Math.floor(t.view(cmd.actor).speed/2))
     u.position=[...destination]
+    releaseBeyondReach(t,cmd.actor)
   }
   return attackTarget(t,sight,{...cmd,action:spec.attack},proof,reaction,focus)
 }
@@ -512,9 +515,19 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
   }
   const health=victim?.health??objectHealth(obj!)
   const view=victim?t.view(target):undefined
-  const context={...cmd,distance:Math.ceil(distance(caster.position,position)),
+  const context={...cmd,againstGrappler:grappler(caster,target,cmd.againstGrappler),distance:Math.ceil(distance(caster.position,position)),
     attackerCanSeeTarget:sight.visible(actor,position,target),attackerVisibleToTarget:!!obj||sight.visible(target,caster.position,actor),
     defenderDodging:state.battle.actors.find(x=>x.id===target)?.dodging??false}
+  const spec=resolveSource(c.index,c.index.edition,cmd.action,c.load).strike
+  const grapple=spec?.grapple
+  let held=false
+  if(grapple){
+    const same=(e:Effect)=>e.kind==='condition'&&e.hold&&e.owner===actor&&e.source===cmd.action
+    held=!!victim?.effects.some(same)
+    const used=Object.values(state.units).filter(u=>u.effects.some(same)).length
+    if(!held&&used>=grapple.parts) throw Error('OCCUPIED_GRIP')
+    if(victim&&(!victim.size||!sizes.includes(victim.size))) throw Error('SIZE')
+  }
   const intent:StrikeIntent={...cmd,form:caster.form,context,actor:a.status,exhaustion:caster.exhaustion,
     disadvantage:cmd.disadvantage||caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target),
     target:{id:target,kind:obj?'object':'creature',armor:(obj?.armor??view!.armor)+cover(cmd.coverAC),
@@ -560,6 +573,14 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
       hurtObject(obj,result.amount)
     }else{
       t.hit(target,result.amount,result.roll.critical!,focus)
+      if(grapple&&victim&&!held&&victim.health.status!=='dead'&&sizes.indexOf(victim.size!)<=sizes.indexOf(grapple.max)&&
+        (!victim.statblock||!conditionImmune(c,victim.statblock,grapple.condition,{}))){
+        const hold={key:t.id,reach:spec!.reach,dc:grapple.dc}
+        for(const id of [grapple.condition,grapple.restrained]){
+          if(!id||victim.statblock&&conditionImmune(c,victim.statblock,id,{})) continue
+          t.add(target,{owner:actor,source:cmd.action,until:{kind:'permanent'},kind:'condition',id,hold})
+        }
+      }
       if(falls&&rider&&!view!.status.has('Prone')) t.add(target,{source:cmd.action,owner:actor,
         kind:'condition',id:rider.condition,until:{kind:'permanent'}})
     }
@@ -601,6 +622,7 @@ export function secondWind(c:Catalog,f:Frame,revision:number,actor:string,proof?
     if(!feet) throw Error('SHIFT')
     bounded(shift.cost(u.position,shift.destination),Math.ceil(feet),result.safeMovement)
     u.position=[...shift.destination]
+    releaseBeyondReach(t,actor)
   }
   return {kind:'resolved',frame:t.frame} as const
 }
@@ -704,7 +726,7 @@ export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest
 // A segment has one terrain cost. The world owner splits paths at changes
 // in terrain, occupancy and interruption boundaries before applying them.
 export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
-  event:{kind:'stand'}|{kind:'segment',destination:Point,feet:number,difficult:boolean}){
+  event:{kind:'stand'}|{kind:'segment',destination:Point,feet:number,difficult:boolean,drag?:string}){
   const t=new Transition(c,f,revision)
   const u=t.get(actor)
   const {status,speed}=t.view(actor)
@@ -717,9 +739,22 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
       !resolveSource(c.index,c.index.edition,e.id,c.load).name.startsWith('Prone'))
   }else{
     if(distance(u.position,event.destination)>event.feet) throw Error('DISTANCE')
-    t.frame.battle=turn(c,f.battle,context,{kind:'move',feet:event.feet,
+    let drag=false
+    if(event.drag!==undefined){
+      const other=t.get(event.drag)
+      if(!other.effects.some(e=>e.kind==='condition'&&e.hold&&e.owner===actor)||!other.size||!u.size) throw Error('DRAG')
+      if(sizes.indexOf(u.size)-sizes.indexOf(other.size)<2){
+        if(c.index.edition==='2014') context.speed=Math.floor(speed/2)
+        else drag=other.size!=='Tiny'
+      }
+      const [x,y,z]=other.position.map((v,i)=>v+event.destination[i]-u.position[i])
+      other.position=[x,y,z]
+    }
+    t.frame.battle=turn(c,f.battle,context,{kind:'move',feet:event.feet,drag,
       difficult:event.difficult,crawl:status.has('Prone')})
     u.position=[...event.destination]
+    releaseBeyondReach(t,actor)
+    if(event.drag) releaseBeyondReach(t,event.drag)
   }
   return t.frame
 }
@@ -782,4 +817,99 @@ export function powerWord(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast
   }
   t.refresh(target)
   return {kind:'resolved',frame:t.frame} as const
+}
+
+export function releaseBeyondReach(t:Transition,moved:string,incapacitated=false){
+  for(const [target,u] of Object.entries(t.frame.units)){
+    u.effects=u.effects.filter(e=>{
+      if(e.kind!=='condition'||!e.hold||e.owner!==moved&&target!==moved) return true
+      return !(incapacitated&&e.owner===moved)&&distance(u.position,t.get(e.owner).position)<=e.hold.reach
+    })
+  }
+}
+
+export function endHold(c:Catalog,f:Frame,revision:number,actor:string,target:string,key:string,
+  escape?:CheckInput&{skill:'Athletics'|'Acrobatics',opposed?:CheckInput}){
+  const t=new Transition(c,f,revision)
+  const u=t.get(target)
+  const entry=u.effects.find(e=>e.kind==='condition'&&e.hold?.key===key)
+  if(entry?.kind!=='condition'||!entry.hold||actor!==(escape?target:entry.owner)) throw Error('HOLD')
+  if(escape){
+    if(!['Athletics','Acrobatics'].includes(escape.skill)) throw Error('SKILL')
+    t.action(actor,'action')
+    if(entry.hold.dc===null){
+      if(!escape.opposed) throw Error('CONTEST')
+      const outcome=contest(t,actor,entry.owner,escape,escape.opposed)
+      if(outcome.kind==='roll') return {...outcome,frame:undefined}
+      if(!outcome.success) return {kind:'held',frame:t.frame} as const
+    }else{
+      if(escape.opposed) throw Error('CONTEST')
+      const result=execute(c.rules,c.index.edition,{op:'d20',purpose:'ability',id:t.id+'/escape',
+        target:entry.hold.dc,modifier:escape.modifier,advantage:escape.advantage,
+        disadvantage:escape.disadvantage||t.view(actor).status.poisoned,exhaustion:u.exhaustion},escape.evidence)
+      if(typeof result!=='object') throw Error('CHECK')
+      if(!('success' in result)) return {kind:'roll',request:result} as const
+      if(!result.success) return {kind:'held',frame:t.frame} as const
+    }
+  }
+  u.effects=u.effects.filter(e=>e.kind!=='condition'||e.hold?.key!==key)
+  return {kind:'released',frame:t.frame} as const
+}
+
+export function grappler(u:Unit,target:string,external:boolean){
+  let linked=false
+  for(const e of u.effects){
+    if(e.kind!=='condition'||!e.hold) continue
+    if(e.owner!==target) return false
+    linked=true
+  }
+  return linked||external
+}
+
+export function actionSurge(c:Catalog,f:Frame,revision:number,actor:string){
+  const t=new Transition(c,f,revision)
+  const h=hero(t.frame,actor)
+  const b=t.frame.battle
+  const active=b.actors[b.current]
+  if(actor!==active.id||active.surprised||b.surge||t.view(actor).status.incapacitated) throw Error('SURGE')
+  h.spent=fighter(c,h.training).surge(h.spent,b.round,'other')
+  b.surge=true
+  return t.frame
+}
+
+// An attack action may be split by movement. Only the first attack spends
+// the action. A new action explicitly forfeits any unused attacks.
+export function takeAttack(t:Transition,actor:string,start:boolean){
+  const f=t.frame
+  const h=hero(f,actor)
+  const c=t.catalog
+  const sheet=character(c,c.index.edition).derive(h.training)
+  if(start){
+    t.action(actor,'action')
+    const extra=c.index.progression['attack:extra'].some(id=>sheet.features.includes(id))
+    const count=sheet.levels[c.index.progression['fighter:class'][0]]?fighter(c,h.training).attacks:1
+    f.attacksLeft=Math.max(extra?2:1,count)
+  }
+  if(!f.attacksLeft||f.battle.actors[f.battle.current].id!==actor||t.view(actor).status.incapacitated)
+    throw Error('ATTACK_ACTION')
+  f.attacksLeft--
+  return {sheet,training:h.training}
+}
+
+export type CheckInput={modifier:number,advantage:boolean,disadvantage:boolean,evidence?:Evidence}
+export function contest(t:Transition,initiator:string,opponent:string,active:CheckInput,passive:CheckInput){
+  const c=t.catalog
+  if(c.index.edition!=='2014'||!active||!passive) throw Error('CONTEST')
+  function check(actor:string,input:CheckInput,target:number,suffix:string){
+    const roll=execute(c.rules,c.index.edition,{op:'d20',purpose:'ability',id:t.id+'/'+suffix,target,
+      modifier:input.modifier,advantage:input.advantage,disadvantage:input.disadvantage||t.view(actor).status.poisoned,
+      exhaustion:t.get(actor).exhaustion},input.evidence)
+    if(typeof roll!=='object') throw Error('CONTEST')
+    return roll
+  }
+  const defense=check(opponent,passive,0,'opponent')
+  if(!('total' in defense)) return {kind:'roll',request:defense} as const
+  const attempt=check(initiator,active,defense.total!+1,'initiator')
+  if(!('success' in attempt)) return {kind:'roll',request:attempt} as const
+  return {kind:'result',success:attempt.success} as const
 }

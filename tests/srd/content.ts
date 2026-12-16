@@ -158,7 +158,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     const action=combat.get(r.id)
     const item=index.items[r.id]
     const feature=fighterBindings.get(r.id)
-    const op=checks.has(r.id)?'abilityCheck':resolved.get(r.id)==='dexterityTraits'?'dexterityTraits':
+    const op=resolved.get(r.id)==='unarmed'?'unarmed':!feature&&resolved.get(r.id)==='takeAttack'?'takeAttack':checks.has(r.id)?'abilityCheck':resolved.get(r.id)==='dexterityTraits'?'dexterityTraits':
       resolved.get(r.id)==='descend'&&!casting?'descend':resolved.get(r.id)==='recoverPools'?'recoverPools':defenses.has(r.id)?'defense':casts.tested.has(r.id)?'planCast':feature?(['Second Wind','Tactical Mind','Tactical Shift'].includes(feature)?'wind':
       feature==='Action Surge'?'surge':feature==='Studied Attacks'?'study':feature==='Indomitable'?'indomitable':'attacks'):
       legendary?.skill?'detect':legendary?.attack?'legendaryAttack':r.category==='legendaryBudget'?'legendaryCost':breath?'exhale':multi?'beginSeries':strike?'strike':trait?traitHandlers[trait.kind]:r.category==='resistanceOption'?'resistanceOption':

@@ -230,8 +230,16 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   const components:Strike['components']=[]
   const [hit,rider,...other]=match.at(-1)!.split('. ')
   if(other.length) return
-  let prone:Strike['prone']
-  if(rider){
+  let prone:Strike['prone'],grapple:Strike['grapple']
+  if(edition==='2024'&&rider?.includes('Grappled')){
+    const clause=/^If the target is a (\w+) or smaller creature, it has the Grappled condition \(escape DC (\d+)\)(?: from one of (two|four) (?:tentacles|claws|pincers)|(, and it has the Restrained condition until the grapple ends))?$/.exec(rider)
+    const max=sizes.find(s=>s===clause?.[1])
+    if(!clause||!max||range) return
+    const condition=conditionIds.get('Grappled')!
+    const restrained=clause[4]?conditionIds.get('Restrained'):undefined
+    assert(condition&&(!clause[4]||restrained))
+    grapple={condition,restrained,max,dc:Number(clause[2]),parts:clause[3]==='four'?4:clause[3]?2:1}
+  }else if(rider){
     const condition=conditionIds.get('Prone')
     assert(condition)
     if(edition==='2024'){
@@ -261,7 +269,7 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
     }
   }
   assert(components.length<=2)
-  return {prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
+  return {grapple,prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
     creatureOnly:edition==='2014'&&match[4]==='creature',components}
 }
 
