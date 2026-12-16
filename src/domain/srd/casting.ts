@@ -15,7 +15,7 @@ type Trigger=
 type Cast={
   spell:string,classId:string,access:'ready'|'book',ritual:boolean,
   growth?:'overgrowth'|'enrichment',trigger?:Trigger,
-  slot:null|{pool:'spell'|'pact',rank:number}
+  slot:null|{pool:'spell'|'pact'|'created',rank:number}
 }
 type Context={
   owner?:{training:Progression,land?:string},

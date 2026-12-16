@@ -1,3 +1,5 @@
+import {layHands} from '../../src/domain/srd/paladin.ts'
+import {verifySorcery} from './sorcery.ts'
 import {traverse,stealth} from '../../src/domain/srd/traverse.ts'
 import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
@@ -853,6 +855,12 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const evidence={edition,id:'event/0',faces:[7]}
   const book=structuredClone(player)
   verifyRest(c,player)
+  verifySorcery(c,player,sight,spell('False Life').id)
+  for(const name of ['creation','Font of Magic','Sorcerous Restoration']){
+    const ids=index.progression['sorcery:'+name]
+    assert.equal(ids.length,1)
+    verified.set(ids[0],name==='Sorcerous Restoration'?'restoreSorcery':'flexibleCasting')
+  }
   const path={mode:'Climbing' as const,destination:[0,0,10] as const,feet:10,difficult:false,
     specialSpeed:null,requiresAdhesion:false,check:null}
   const wallPath={...path,requiresAdhesion:true}
@@ -941,6 +949,63 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     data.units.a.hero!.training.choices=Array(levels).fill({classId,hp:'fixed'})
     return data
   }
+  const touch=(f:Frame,points:number,target='b')=>layHands(c,f,f.revision,sight,'a',target,
+    modern?{kind:'modern',points,conditions:[]}:{kind:'legacy',points,afflictions:[]})
+  for(let n=1;n<=20;n++){
+    const paladin=trained('Paladin',n)
+    paladin.units.b.health.hp=30
+    const used=touch(paladin,n*5)
+    assert.equal(used.available,0)
+    assert.equal(used.frame.units.b.health.hp,30+n*5)
+    assert.equal(used.frame.battle.bonus,!modern)
+    assert.equal(used.frame.battle.action,modern)
+    assert.throws(()=>touch(paladin,n*5+1))
+    const short=recoverPools(c,next(used.frame),3,'a','short')
+    assert.throws(()=>touch(short,1))
+    const long=recoverPools(c,short,4,'a','long')
+    assert.equal(touch(long,1,'a').available,n*5-1)
+  }
+  assert.throws(()=>touch(player,1),/LAY_HANDS/)
+  for(const type of ['undead','construct'] as const){
+    const paladin=trained('Paladin',1)
+    paladin.units.b.health.hp=30
+    paladin.units.b.type=type
+    assert.equal(touch(paladin,5).frame.units.b.health.hp,modern?35:30)
+  }
+  const infirm=trained('Paladin',14)
+  const patient=infirm.units.b
+  patient.health.hp=20
+  const poison=cond('Poisoned')
+  patient.effects=[{...permanent,kind:'condition',id:poison,poison:'dose1'},
+    {...permanent,kind:'speed',amount:-10,poison:'dose1'},{...permanent,kind:'disease',id:'patient'}]
+  if(modern){
+    const batch=['Blinded','Deafened','Paralyzed','Stunned','Frightened','Charmed'].map(cond)
+    for(const id of batch) patient.effects.push({...permanent,kind:'condition',id})
+    const cleanse=(conditions:string[])=>layHands(c,infirm,0,sight,'a','b',{kind:'modern',points:2,conditions})
+    const cleaned=cleanse([...batch,poison])
+    assert.equal(cleaned.available,33)
+    assert.equal(cleaned.frame.units.b.health.hp,22)
+    assert.equal(cleaned.frame.units.b.effects.length,2)
+    assert.throws(()=>cleanse([poison,poison]),/DUPLICATE/)
+    assert.throws(()=>cleanse([cond('Prone')]),/TOUCH_CONDITION/)
+    infirm.units.a.hero!.training.choices.pop()
+    assert.throws(()=>cleanse(batch),/TOUCH_CONDITION/)
+    assert.equal(cleanse([poison]).available,58)
+  }else{
+    const cleanse=(afflictions:number[],points=0)=>layHands(c,infirm,0,sight,'a','b',{kind:'legacy',points,afflictions})
+    const cleaned=cleanse([0,2])
+    assert.equal(cleaned.available,60)
+    assert.equal(cleaned.frame.units.b.effects.length,0)
+    assert.throws(()=>cleanse([0,1]),/AFFLICTION/)
+    assert.throws(()=>cleanse([2],1),/ALTERNATIVE/)
+    for(const n of [2,3]){
+      const target=new Transition(c,trained('Paladin',n),0)
+      target.add('a',{...permanent,kind:'disease',id:'sick'})
+      assert.equal(target.get('a').effects.length,n===2?1:0)
+    }
+  }
+  verified.set(index.progression['paladin:lay on hands'][0],'layHands')
+  verified.set(index.progression[modern?'paladin:restoring touch':'paladin:divine health'][0],modern?'layHands':'add')
   for(const name of ['Barbarian','Fighter','Monk','Paladin','Ranger']){
     for(const level of [4,5,10,11,19,20]){
       const total=level<5?1:name!=='Fighter'||level<11?2:level<20?3:4

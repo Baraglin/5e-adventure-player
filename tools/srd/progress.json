@@ -82,7 +82,9 @@
     "illumination-appearance-stone-camouflage-and-sunlight",
     "swarm-occupancy-and-health",
     "regeneration-boundaries-and-instant-death-ruling",
-    "incorporeal-movement"
+    "incorporeal-movement",
+    "font-of-magic-and-sorcerous-restoration",
+    "lay-on-hands-divine-health-and-restoring-touch"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -153,8 +155,9 @@
           "inlineDefinition": 2,
           "class": 12,
           "classLevel": 240,
-          "classSection": 18,
+          "classSection": 22,
           "tableRow": 123,
+          "table": 1,
           "multiclassSlots": 20,
           "armor": 13,
           "skill": 18,
@@ -170,8 +173,9 @@
         },
         "verifiedByCategory": {
           "inlineDefinition": 1,
-          "classSection": 18,
+          "classSection": 22,
           "tableRow": 123,
+          "table": 1,
           "multiclassSlots": 20,
           "section": 9,
           "spell": 32,
@@ -181,7 +185,7 @@
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1053,
+        "verifiedRows": 1058,
         "registered": 5573,
         "indexed": 5573,
         "byCategory": {
@@ -240,7 +244,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "134ca732e136df780d87b972bd3590bcd82219f66397c9cf2b1bdb208050a71a"
+        "sourceCoverage": "fce09b0e281efcdb3656e61359fd50a19682e8abd7b818c81d577ef1cf8e6410"
       },
       "pages": 403,
       "differingPages": [
@@ -307,13 +311,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1053,
+      "verifiedCompleteEntries": 1058,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "98b8c083ef9ee9b3f295b476a8873d96fa71387dbb5683fdc7a6e8adae9d03ee",
-          "indexBytes": 1464494,
-          "partitionBytes": 3470759
+          "digest": "8dc227b0bed59ce87b741cb1447f5c52648a3d41ea722a9ca60efaadb9ea7095",
+          "indexBytes": 1464943,
+          "partitionBytes": 3470887
         },
         "bytes": 7899,
         "normalized": 4370,
@@ -381,8 +385,9 @@
           "multiclassSlots": 20,
           "class": 12,
           "classLevel": 240,
-          "levelFeature": 23,
+          "levelFeature": 27,
           "spellListRow": 870,
+          "table": 1,
           "armor": 13,
           "spell": 336,
           "statblock": 336,
@@ -397,7 +402,8 @@
           "tableRow": 123,
           "section": 3,
           "multiclassSlots": 20,
-          "levelFeature": 23,
+          "levelFeature": 27,
+          "table": 1,
           "inlineDefinition": 1,
           "spell": 33,
           "creaturePart": 618,
@@ -407,7 +413,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 919,
+        "verifiedRows": 924,
         "registered": 6393,
         "indexed": 6393,
         "byCategory": {
@@ -545,7 +551,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "e593e75794ac72991ed6c0e30bfc823f1f725b1d9ee802e6259d0cdadf7ef3ec"
+        "sourceCoverage": "8df4d79720052b9f760f328d872640dea6561a1a56a3c8a80d798e0c5a7c941d"
       },
       "pages": 364,
       "differingPages": [],
@@ -614,13 +620,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 919,
+      "verifiedCompleteEntries": 924,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "5163515b52bc409e642f1497680aa8227f9e6281ca8e34ef63b93abc24f97550",
-          "indexBytes": 1644934,
-          "partitionBytes": 3698472
+          "digest": "c6fd3261744c8488eea6cee92d3021a1c28646c787c0d9593824add7c7999be0",
+          "indexBytes": 1645709,
+          "partitionBytes": 3698600
         },
         "bytes": 7922,
         "normalized": 4396,

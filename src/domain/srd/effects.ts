@@ -1,3 +1,4 @@
+import {exchange,restoreSorcery} from './sorcery.ts'
 import {execute} from './rules.ts'
 import type {Damage} from './registry.ts'
 import {damageTypes,sizes} from './registry.ts'
@@ -24,7 +25,7 @@ type Point=readonly [number,number,number]
 type Deadline={kind:'time',at:number}|{kind:'start'|'end',actor:string,round:number}|{kind:'permanent'}
 const energies=['Acid','Cold','Fire','Lightning','Thunder'] as const
 type Energy=typeof energies[number]
-type Effect={source:string,owner:string,until:Deadline,focus?:string}&(
+type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:string}&(
   | {kind:'condition',id:string,endSave?:number,hold?:{key:string,dc:number|null,reach:number,hand?:string}}
   | {kind:'falseLife'|'retreat'|'seeInvisible'}
   | {kind:'spider'}
@@ -141,7 +142,13 @@ export class Transition {
       bounded(u.effects.length,0,128)
       bounded(u.ready.length,0,1024)
       bounded(Object.keys(u.diamonds??{}).length,0,512)
+      if(u.resources.spent.created!==undefined){
+        if(!Array.isArray(u.resources.spent.created)||u.resources.spent.created.length!==5) throw Error('CREATED_SLOTS')
+        for(const count of u.resources.spent.created) bounded(count,0,2147483647)
+      }
       if(u.hero){
+        bounded(u.hero.handsSpent??0,0,100)
+        bounded(u.hero.sorcerySpent??0,0,20)
         bounded(u.hero.restCredit??0,0,previous.time)
         bounded(u.hero.lastLongRest??0,0,previous.time)
         bounded(u.hero.spentDice?.length??0,0,20)
@@ -169,6 +176,9 @@ export class Transition {
     const u=this.get(target)
     if(u.effects.length>=128) throw Error('EFFECT_LIMIT')
     if(e.until.kind==='time') bounded(e.until.at,this.frame.time+1,Number.MAX_SAFE_INTEGER)
+    if(e.kind==='disease'&&u.hero&&this.catalog.index.edition==='2014'&&
+      character(this.catalog,'2014').derive(u.hero.training).features.includes(
+        this.catalog.index.progression['paladin:divine health'][0])) return
     if(e.kind==='condition'){
       const row=resolveSource(this.catalog.index,this.catalog.rules.edition,e.id,this.catalog.load)
       if(row.category!=='condition'||row.name.startsWith('Exhaustion')) throw Error('CONDITION')
@@ -783,6 +793,7 @@ type Bottle={item:string,quantity:number}&(
   {kind:'healing',potency:Parameters<typeof drink>[1]['potency']}|
   {kind:'timed',giant?:Parameters<typeof timedDose>[1]['giant']})
 type Hero={
+  handsSpent?:number,sorcerySpent?:number,restoredSorcery?:boolean,
   spentDice?:number[],lastLongRest?:number,restCredit?:number,
   land?:string,arcaneDay?:number,training:Training,maximum:Training['scores'],spent:Parameters<ReturnType<typeof fighter>['wind']>[0],
   bottles:Record<string,Bottle>,doses:ReturnType<typeof timedDose>['effect'][],
@@ -881,12 +892,20 @@ export function detect(c:Catalog,f:Frame,revision:number,actor:string,option:str
   return {kind:'resolved',frame:t.frame,success:result.success} as const
 }
 
+export function flexibleCasting(c:Catalog,f:Frame,revision:number,actor:string,event:Parameters<typeof exchange>[2]){
+  const t=new Transition(c,f,revision)
+  const available=exchange(t,actor,event)
+  return {frame:t.frame,available}
+}
+
 // Apply the resource event only after the caller establishes completed rest.
 export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest:'short'|'long',
-  recovery?:{day:number,studied:boolean,ranks:number[]}){
+  recovery?:{day:number,studied:boolean,ranks:number[]},sorcery?:number){
   const t=new Transition(c,f,revision)
   if(rest!=='short'&&rest!=='long') throw Error('REST')
   const u=t.get(actor)
+  restoreSorcery(t,actor,rest,sorcery)
+  if(rest==='long'&&u.hero) delete u.hero.handsSpent
   delete u.discharged
   const r=u.resources
   r.spent=changeSlots(r.capacity,r.spent,{kind:rest==='short'?'shortRest':'longRest'})

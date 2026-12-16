@@ -197,6 +197,30 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       assert.equal(name.split(' [')[0],action)
       put(index.progression,'combat:'+action,id)
     }
+    if(category==='class'&&name==='Paladin') put(index.progression,'class:Paladin',id)
+    if((category==='classSection'||category==='levelFeature')&&
+      ['lay on hands','divine health','restoring touch'].includes(name.toLowerCase())){
+      const owner=rows.get(String(data.owner??data.parent))!
+      assert.equal(owner.name,'Paladin')
+      put(index.progression,'paladin:'+name.toLowerCase(),id)
+      const targets=name==='Restoring Touch'?['Blinded','Charmed','Deafened','Frightened','Paralyzed','Stunned']:
+        name==='Divine Health'?[]:['Poisoned']
+      for(const effect of targets) edge('condition',conditionIds.get(effect),['condition'])
+    }
+    if(category==='table'&&name==='Creating Spell Slots'){
+      const cells=lines.slice(...row.span).filter(x=>/^\d+(?:st|nd|rd|th)?$/.test(x)).map(x=>parseInt(x))
+      const columns=edition==='2014'?2:3
+      assert.equal(cells.length,columns*5)
+      compiled(row).creation=Array.from({length:5},(_,i)=>{
+        assert.equal(cells[i*columns],i+1)
+        return {cost:cells[i*columns+1],minimum:columns===3?cells[i*columns+2]:2}
+      })
+      put(index.progression,'sorcery:creation',id)
+    }
+    if((category==='classSection'||category==='levelFeature')&&['Font of Magic','Sorcerous Restoration'].includes(name)){
+      put(index.progression,'sorcery:'+name,id)
+      if(name==='Font of Magic') edge('slotCosts',sorted.find(r=>r.category==='table'&&r.name==='Creating Spell Slots')?.id,['table'])
+    }
     if((category==='classSection'||category==='levelFeature')&&['Evasion','Danger Sense','Reliable Talent','Jack of All Trades'].includes(name)){
       const owner=rows.get(String(data.owner??data.parent))!
       assert.equal(owner.category,'class')

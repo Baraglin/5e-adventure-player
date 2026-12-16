@@ -118,6 +118,7 @@ export type Casting={
   classes:string[]
 }
 export type SourceRow = {
+  creation?:{cost:number,minimum:number}[]
   casting?:Casting
   strike?:Strike
   legendary?:{cost:number,skill?:string,attack?:string,move:boolean}

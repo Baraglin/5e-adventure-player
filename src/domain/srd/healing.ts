@@ -6,7 +6,7 @@ import type {Health} from './vitality.ts'
 import type {Evidence} from './rules.ts'
 
 type Cast={
-  id:string,spell:string,rank:number,pool:'spell'|'pact',modifier:number,
+  id:string,spell:string,rank:number,pool:'spell'|'pact'|'created',modifier:number,
   verbal:boolean,somatic:boolean,castingBlocked:boolean,
   target:{health:Health,type:'undead'|'construct'|'other',visible:boolean,touched:boolean,feet:number}
 }

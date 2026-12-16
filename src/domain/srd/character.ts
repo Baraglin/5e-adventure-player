@@ -205,9 +205,9 @@ export function spend(capacity:readonly number[],spent:readonly number[],rank:nu
   return Array.from(spent,(n,k)=>bounded(bounded(n,0,4)+Number(k===i),0,bounded(capacity[k],0,4)))
 }
 
-export type SlotUse={spell:number[],pact:number}
+export type SlotUse={spell:number[],pact:number,created?:number[]}
 type Capacity={spellSlots:number[],pact:{count:number,level:number}}
-type SlotEvent={kind:'shortRest'|'longRest'}|{kind:'cast',pool:'spell'|'pact',rank:number,spellLevel:number}
+type SlotEvent={kind:'shortRest'|'longRest'}|{kind:'cast',pool:'spell'|'pact'|'created',rank:number,spellLevel:number}
 
 export function changeSlots(capacity:Capacity,state:SlotUse,event:SlotEvent):SlotUse {
   const {spellSlots,pact}=capacity
@@ -215,14 +215,21 @@ export function changeSlots(capacity:Capacity,state:SlotUse,event:SlotEvent):Slo
   const used=Array.from(state.spell,(n,i)=>bounded(n,0,bounded(spellSlots[i],0,4)))
   bounded(state.pact,0,bounded(pact.count,0,4))
   bounded(pact.level,pact.count?1:0,pact.count?5:0)
+  if(state.created&&state.created.length!==5) throw Error('CREATED_SLOTS')
+  const extra=state.created?{created:Array.from(state.created,v=>bounded(v,0,2147483647))}:{}
   switch(event.kind){
     case 'longRest':return {spell:Array(9).fill(0),pact:0}
-    case 'shortRest':return {spell:used,pact:0}
+    case 'shortRest':return {...extra,spell:used,pact:0}
     case 'cast':
       bounded(event.rank,bounded(event.spellLevel,1,9),9)
-      if(event.pool==='spell') return {spell:spend(spellSlots,used,event.rank),pact:state.pact}
+      if(event.pool==='created'){
+        if(!extra.created?.[event.rank-1]) throw Error('CREATED_SLOTS')
+        extra.created[event.rank-1]--
+        return {...extra,spell:used,pact:state.pact}
+      }
+      if(event.pool==='spell') return {...extra,spell:spend(spellSlots,used,event.rank),pact:state.pact}
       if(event.pool!=='pact'||event.rank!==pact.level) throw Error('PACT')
-      return {spell:used,pact:bounded(state.pact+1,0,pact.count)}
+      return {...extra,spell:used,pact:bounded(state.pact+1,0,pact.count)}
     default:throw Error('EVENT')
   }
 }
