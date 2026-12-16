@@ -810,6 +810,17 @@ class Source:
             'Coin Values':(3,'coin gp',5),
             'Spellcasting Services':(4,'spellLevel availability price',7),
             'Spell Scroll Costs':(6,'spellLevel time price',10),
+            'Water Needs per Day':(3,'size water',6),
+            'Object Armor Class':(3,'substance ac',7) if self.old else (5,'ac substance',7),
+            'Object Hit Points':(4,'size fragile resilient',4),
+            'Carrying Capacity':(4,'size carry haul',5),
+            'Creating Spell Slots':(5,'rank points',5) if self.old else (7,'rank points minimum',5),
+            'Precipitation':(3,'stage condition',5),
+            'Temperature':(3,'stage condition',6),
+            'Wind':(3,'stage condition',5),
+            'Trap Save DCs and Attack Bonuses':(4,'danger save attack',3),
+            'Donning and Doffing Armor':(4,'category don doff',4),
+            'Standard Exchange Rates':(7,'coin cp sp ep gp pp',5),
             'Food Needs per Day':(5,'size food',6),
             'Character Advancement':(4,'xp level bonus' if self.old else 'level xp bonus',20),
             'Hit Dice by Size':(4,'size die average',6),
@@ -880,7 +891,9 @@ class Source:
                     check(j>i+1,name,n)
                     self.record(i,j,'tableRow',parent=t['id'],cells=dict(roll=n,trinket=' '.join(W[i+1:j])))
                 continue
-            if name=='Size Categories':
+            if name in ('Gray Bag of Tricks','Rust Bag of Tricks','Tan Bag of Tricks'):
+                offset,columns,total=(3 if self.old else 5),'draw monster',8
+            elif name=='Size Categories':
                 offset,columns,total=(3,'size space',6) if b-a==15 else (4,'size space examples',6)
             elif name=='Draconic Ancestry':
                 offset,columns,total=(4,'dragon damage breath',10) if b-a==34 else (3,'dragon damage',10)
@@ -897,6 +910,12 @@ class Source:
                 for k,v in cells.items():
                     if k in ('level','xp','bonus','dc','low','moderate','high','modifier','cost') and v!='0 or 10':
                         cells[k]=int(v.replace(',','').replace('−','-'))
+                if name=='Creating Spell Slots':
+                    cells['rank']=int(re.match(r'\d+',cells['rank'])[0])
+                    cells['points']=int(cells['points'])
+                    if not self.old:cells['minimum']=int(cells['minimum'])
+                for field in ('ac','stage','draw'):
+                    if field in cells:cells[field]=int(cells[field])
                 if name=='Character Advancement':check(cells==levels[len(seen)],name,cells)
                 key=str(cells.get('language',cells.get('level',values[0])))
                 check(key not in seen,name,key)

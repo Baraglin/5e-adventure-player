@@ -61,6 +61,12 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     {'14:99':'Moving around Other Creatures','15:91':'Opportunity Attacks','13:67':'Surprise','13:59':'Initiative','13:83':'Your Turn','10:61':'Bonus Actions',
       '10:78':'Reactions','14:47':'Difficult Terrain','180:86':'Dash','181:69':'Disengage','181:73':'Dodge'}
   const sorted=corpus.records.slice().sort((a,b)=>a.span[0]-b.span[0])
+  const tableRows=new Map<string,SourceRow[]>()
+  for(const row of sorted) if(row.category==='tableRow'){
+    const parent=String(row.data.parent)
+    if(!tableRows.has(parent)) tableRows.set(parent,[])
+    tableRows.get(parent)!.push(row)
+  }
   const conditionIds=new Map(sorted.filter(r=>r.category==='condition').map(r=>[r.name.split(' ')[0],r.id]))
   const skillIds=new Map(sorted.filter(r=>r.category==='skill').map(r=>[r.name,r.id]))
   assert.equal(skillIds.size,18)
@@ -78,7 +84,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     put(index.names,name.normalize('NFC').toLowerCase(),id)
     const group=Math.floor((page-1)/8)
     if(!groups.has(group)) groups.set(group,{})
-    groups.get(group)![id]=category==='spell'?{...row,casting:compileCasting(row,edition,lines)}:category==='statblock'?{...row,creature:compileStats(row,edition,skillIds,conditionIds)}:row
+    groups.get(group)![id]=category==='spell'?{...row,casting:compileCasting(row,edition,lines)}:category==='statblock'?{...row,creature:compileStats(row,edition,skillIds,conditionIds)}:category==='table'||category==='tableRow'?{...row}:row
     coverage[start]++
     coverage[end]--
   }
@@ -210,14 +216,16 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         name==='Divine Health'?[]:['Poisoned']
       for(const effect of targets) edge('condition',conditionIds.get(effect),['condition'])
     }
+    if(edition==='2014'&&category==='section'&&name==='Lifting and Carrying'||
+      edition==='2024'&&category==='glossary'&&name==='Carrying Capacity') put(index.progression,'capacity:rule',id)
     if(category==='condition'&&name==='Exhaustion') put(index.progression,'needs:exhaustion',id)
     if(edition==='2024'&&category==='table'&&['Food Needs per Day','Water Needs per Day'].includes(name)){
-      const cells=lines.slice(...row.span)
+      const parts=tableRows.get(id)!
+      assert.equal(parts.length,6)
       const water=name.startsWith('Water')
       compiled(row).quarters=sizes.map(size=>{
-        const i=cells.indexOf(size)
-        assert(i>=0&&i===cells.lastIndexOf(size))
-        const [n,unit]=cells[i+1].split(' ')
+        const entry=parts.find(part=>part.name===size)!
+        const [n,unit]=(entry.data.cells as Record<string,string>)[water?'water':'food'].split(' ')
         assert.equal(unit,(water?'gallon':'pound')+(Number(n)>1?'s':''))
         assert(/^(1\/4|1|4|16|64)$/.test(n))
         return n==='1/4'?1:Number(n)*4
@@ -233,12 +241,14 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     if(edition==='2014'&&category==='section'&&['Food','Water','Food and Water'].includes(name))
       put(index.progression,'needs:'+name.toLowerCase(),id)
     if(category==='table'&&name==='Creating Spell Slots'){
-      const cells=lines.slice(...row.span).filter(x=>/^\d+(?:st|nd|rd|th)?$/.test(x)).map(x=>parseInt(x))
-      const columns=edition==='2014'?2:3
-      assert.equal(cells.length,columns*5)
-      compiled(row).creation=Array.from({length:5},(_,i)=>{
-        assert.equal(cells[i*columns],i+1)
-        return {cost:cells[i*columns+1],minimum:columns===3?cells[i*columns+2]:2}
+      const costs=tableRows.get(id)!
+      assert.equal(costs.length,5)
+      compiled(row).creation=costs.map((entry,i)=>{
+        const {rank,points,minimum}=entry.data.cells as Record<string,number>
+        assert.equal(rank,i+1)
+        assert(Number.isInteger(points)&&points>=2&&points<=7)
+        if(edition==='2024') assert(Number.isInteger(minimum)&&minimum>=2&&minimum<=9)
+        return {cost:points,minimum:edition==='2014'?2:minimum}
       })
       put(index.progression,'sorcery:creation',id)
     }
@@ -396,6 +406,40 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         edge('parent',data.parent,['table'])
         const title=rows.get(String(data.parent))!.name
         const cells=data.cells as Record<string,unknown>
+        if(title==='Object Armor Class'){
+          assert(Number.isInteger(cells.ac)&&typeof cells.substance==='string')
+          for(const material of cells.substance.toLowerCase().split(', ')) put(index.progression,'object:ac:'+material,id)
+        }
+        if(title==='Object Hit Points'){
+          const size=name.split(' ')[0]
+          assert(sizes.slice(0,4).some(s=>s===size))
+          function hp(value:unknown){
+            const m=/^(\d+) \((\d+)d(4|6|8|10)\)$/.exec(String(value))
+            assert(m)
+            return {average:Number(m[1]),count:Number(m[2]),sides:Number(m[3]) as 4|6|8|10}
+          }
+          compiled(row).durability={fragile:hp(cells.fragile),resilient:hp(cells.resilient)}
+          put(index.progression,'object:hp:'+size,id)
+        }
+        if(title==='Carrying Capacity'){
+          const multiplier=(value:unknown)=>{
+            const m=/^Str\. × (\d+(?:\.5)?) lb\.$/.exec(String(value))
+            assert(m)
+            return Number(m[1])*16
+          }
+          compiled(row).capacity={carry:multiplier(cells.carry),haul:multiplier(cells.haul)}
+          for(const size of name.split('/')) put(index.progression,'capacity:'+size,id)
+        }
+        if(cells.stage!==undefined){
+          assert(['Wind','Temperature','Precipitation'].includes(title)&&Number.isInteger(cells.stage))
+          put(index.progression,'weather:'+title+':'+cells.stage,id)
+        }
+        if(cells.draw!==undefined){
+          const blocks=index.names[String(cells.monster).toLowerCase()].filter(k=>rows.get(k)!.category==='statblock')
+          assert.equal(blocks.length,1)
+          edge('monster',blocks[0],['statblock'])
+          put(index.progression,'bag:'+title.split(' ')[0]+':'+cells.draw,id)
+        }
         if(cells.spells!==undefined){
           edge('owner',cells.owner,['class'])
           const cls=rows.get(String(cells.owner))!

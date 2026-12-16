@@ -118,6 +118,8 @@ export type Casting={
   classes:string[]
 }
 export type SourceRow = {
+  capacity?:{carry:number,haul:number}
+  durability?:Record<'fragile'|'resilient',{average:number,count:number,sides:4|6|8|10}>
   quarters?:number[]
   creation?:{cost:number,minimum:number}[]
   casting?:Casting

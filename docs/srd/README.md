@@ -100,3 +100,5 @@ Uncanny Dodge halves the hit before defenses. For mixed damage with several odd 
 `rays` uses separate indexed attack and damage evidence for Eldritch Blast, Scorching Ray and Guiding Bolt. An incomplete sequence commits no frame. Guiding Bolt and Vicious Mockery affect the next eligible attack roll, including misses, and expire at their respective turn boundaries.
 
 Magic Missile assigns simultaneous darts and settles Shield before damage. The trusted scenario must resolve the shared versus individual d4 and damage-source grouping questions. The source gives damage per dart and simultaneous timing. The grouping decision affects resistance rounding and concentration checks.
+
+Object profiles resolve material AC and printed or rolled section HP. Load limits use ounces and effective size. Weather stages use session seconds, recorded d4 delays and edition-specific exposure events. The world must supply initial conditions, order simultaneous changes and ends, and adjudicate gradual restoration. These table tests do not qualify the full spell or Bag of Tricks.

@@ -91,7 +91,11 @@
     "monk-condition-removal-and-purity",
     "nutrition-and-exhaustion-locks",
     "independent-ray-attacks-and-next-roll-effects",
-    "magic-missile-grouping-and-shield"
+    "magic-missile-grouping-and-shield",
+    "object-durability-and-materials",
+    "load-limits",
+    "weather-and-bag-table-links",
+    "weather-stage-timing"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -163,12 +167,12 @@
           "class": 12,
           "classLevel": 240,
           "classSection": 31,
-          "tableRow": 123,
+          "tableRow": 150,
           "table": 1,
           "multiclassSlots": 20,
           "armor": 13,
           "skill": 18,
-          "section": 23,
+          "section": 24,
           "spellListRow": 778,
           "spell": 319,
           "magicItem": 26,
@@ -181,10 +185,10 @@
         "verifiedByCategory": {
           "inlineDefinition": 1,
           "classSection": 31,
-          "tableRow": 123,
+          "tableRow": 150,
           "table": 1,
           "multiclassSlots": 20,
-          "section": 12,
+          "section": 13,
           "spell": 37,
           "magicItem": 26,
           "resistanceOption": 30,
@@ -192,9 +196,9 @@
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1075,
-        "registered": 5573,
-        "indexed": 5573,
+        "verifiedRows": 1103,
+        "registered": 5641,
+        "indexed": 5641,
         "byCategory": {
           "legal": 1,
           "frontMatter": 2,
@@ -204,7 +208,7 @@
           "inlineDefinition": 681,
           "subrace": 4,
           "table": 78,
-          "tableRow": 261,
+          "tableRow": 329,
           "class": 12,
           "classSection": 344,
           "classLevel": 240,
@@ -251,7 +255,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "a383cd78c4016fd958d22abf689e4e1d6d5c5a2bf70e2f3bcd6b04402cd6bfd4"
+        "sourceCoverage": "de05a56a0273528b81ab70473c45200e0f9cd069129397345cbc4fe49771edad"
       },
       "pages": 403,
       "differingPages": [
@@ -318,13 +322,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1075,
+      "verifiedCompleteEntries": 1103,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "f1cda3bc625a050d626e60a62c925fce4b6d09b70e8a098311bc68ea272fbc21",
-          "indexBytes": 1465603,
-          "partitionBytes": 3470887
+          "digest": "b67d86597f7385256733d7978e5bff2220449d9075d4f4d96a6dc83ce0488be2",
+          "indexBytes": 1486012,
+          "partitionBytes": 3487246
         },
         "bytes": 7899,
         "normalized": 4370,
@@ -385,7 +389,7 @@
           "damageChecks": 4368
         },
         "exercised": {
-          "tableRow": 123,
+          "tableRow": 155,
           "skill": 18,
           "section": 11,
           "inlineDefinition": 2,
@@ -400,13 +404,13 @@
           "statblock": 336,
           "creaturePart": 618,
           "condition": 14,
-          "glossary": 13,
+          "glossary": 14,
           "magicItem": 26,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
         "verifiedByCategory": {
-          "tableRow": 123,
+          "tableRow": 155,
           "section": 3,
           "multiclassSlots": 20,
           "levelFeature": 36,
@@ -415,14 +419,14 @@
           "spell": 38,
           "creaturePart": 618,
           "condition": 5,
-          "glossary": 9,
+          "glossary": 10,
           "magicItem": 26,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 942,
-        "registered": 6393,
-        "indexed": 6393,
+        "verifiedRows": 975,
+        "registered": 6460,
+        "indexed": 6460,
         "byCategory": {
           "legal": 1,
           "contents": 2,
@@ -431,7 +435,7 @@
           "section": 705,
           "inlineDefinition": 949,
           "table": 194,
-          "tableRow": 354,
+          "tableRow": 421,
           "skill": 18,
           "multiclassSlots": 20,
           "class": 12,
@@ -558,7 +562,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "d65b7dbd2a8c937e80e58a58f88d7de424bbc4a48b2336d625944891e7bd9a95"
+        "sourceCoverage": "3be68c8c32f78307c0dd65a00019e03abc552377d73752b5b0f36d4ddc73c8b4"
       },
       "pages": 364,
       "differingPages": [],
@@ -627,13 +631,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 942,
+      "verifiedCompleteEntries": 975,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "0740bfb7dbcd345be462c5b1a72a39332fecaca65e55f9dca7bea63b861fd9ec",
-          "indexBytes": 1646618,
-          "partitionBytes": 3698658
+          "digest": "2f18542410e3e0785e0005ab8d6aca82bec407dfe0adcaf2d7710dcf830097e9",
+          "indexBytes": 1666684,
+          "partitionBytes": 3714659
         },
         "bytes": 7922,
         "normalized": 4396,
