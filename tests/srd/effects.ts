@@ -4,7 +4,7 @@ import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {areaSpell,exhale} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
-import {endHold,powerWord,locomotion,detect,recoverPools,legendaryAttack,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
+import {stabilize,revivify,endHold,powerWord,locomotion,detect,recoverPools,legendaryAttack,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 import {initiative} from '../../src/domain/srd/combat.ts'
 
@@ -15,7 +15,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const get=(id:string)=>load(index.primary[id]).values[id]
   const spell=(name:string)=>get(index.names[name.toLowerCase()].find(k=>get(k).category==='spell')!)
   const cond=(name:string)=>index.category.condition.find(k=>get(k).name.split(' ')[0]===name)!
-  const names=['Feather Fall','Shield','Longstrider','Shield of Faith','Cure Wounds','Healing Word','Heal','Mass Heal','Lesser Restoration']
+  const names=['Spare the Dying','Revivify','Feather Fall','Shield','Longstrider','Shield of Faith','Cure Wounds','Healing Word','Heal','Mass Heal','Lesser Restoration']
   names.push('Power Word Stun','Power Word Kill')
   if(modern) names.push('Power Word Heal')
   const offensive=['Fire Bolt','Ray of Frost','Shocking Grasp','Sacred Flame','Poison Spray','Chill Touch']
@@ -211,6 +211,74 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   // Execute each printed attack through the state owner. Independent dice
   // maxima and modifiers come from the source witnesses in verifyStrikes.
   const verified=new Map<string,string>()
+  const dying=structuredClone(base)
+  dying.units.b.health={...dying.units.b.health,status:'dying',hp:0}
+  const wake={edition,id:'event/0/wake',faces:[2]}
+  const rescueRoll=(n:number,successes=0,failures=0)=>{
+    const tx=new Transition(c,dying,0)
+    tx.get('b').health.successes=successes
+    tx.get('b').health.failures=failures
+    tx.advance(0,true,undefined,[],{die:{edition,id:'event/0/death',faces:[n]},wake:successes===2&&n>=10&&n<20?wake:undefined})
+    return tx.frame
+  }
+  assert.throws(()=>advance(dying,0,true),/DEATH_SAVE/)
+  assert.equal(rescueRoll(1).units.b.health.failures,2)
+  assert.equal(rescueRoll(1,0,1).units.b.health.status,'dead')
+  assert.equal(rescueRoll(9,0,2).units.b.health.status,'dead')
+  assert.equal(rescueRoll(10,1,1).units.b.health.successes,2)
+  assert.equal(rescueRoll(20,2,2).units.b.health.hp,1)
+  const stable=rescueRoll(10,2,2)
+  assert.equal(stable.units.b.health.status,'stable')
+  assert.equal(advance(stable,7199).units.b.health.hp,0)
+  assert.equal(advance(stable,7200).units.b.health.hp,1)
+  const againDying=new Transition(c,stable,1)
+  againDying.hit('b',1,true)
+  assert.equal(againDying.get('b').health.failures,2)
+  assert.equal(againDying.get('b').wakeAt,undefined)
+  const medicine={kind:'medicine' as const,modifier:3,advantage:false,disadvantage:false}
+  assert.equal(stabilize(c,dying,0,sight,'a','b',medicine).kind,'check')
+  for(const n of [6,7]){
+    const done=stabilize(c,dying,0,sight,'a','b',{...medicine,check:{edition,id:'event/0/medicine',faces:[n]}},n===7?wake:undefined)
+    assert.equal(done.kind,'resolved')
+    assert.equal(done.frame.units.b.health.status,n===7?'stable':'dying')
+    assert.equal(done.frame.battle.action,false)
+  }
+  const spare={...cmd('Spare the Dying'),kind:'spare' as const}
+  for(const [level,feet] of [[1,15],[4,15],[5,30],[11,60],[17,120]]){
+    const far=structuredClone(dying)
+    far.units.b.position=[feet,0,0]
+    const use=()=>stabilize(c,far,0,sight,'a','b',{...spare,level},wake)
+    assert.equal(use().frame!.units.b.health.status,'stable')
+    far.units.b.position=[feet+1,0,0]
+    if(modern) assert.throws(use,/RANGE/)
+    else assert.throws(()=>stabilize(c,far,0,{...sight,touch:()=>false},'a','b',{...spare,level},wake),/RANGE/)
+  }
+  const undead=structuredClone(dying)
+  undead.units.b.type='undead'
+  assert.equal(stabilize(c,undead,0,sight,'a','b',{...spare,level:1},modern?wake:undefined).success,modern)
+  const corpse=structuredClone(base)
+  corpse.units.b.health={...dying.units.b.health,status:'dead'}
+  corpse.units.b.diedAt=0
+  corpse.time=60
+  corpse.units.a.diamonds={one:150,two:150,three:300}
+  const raise=(diamonds:string[],oldAge=false)=>revivify(c,corpse,0,sight,cmd('Revivify'),'b',
+    {diamonds,oldAge,canReturn:true})
+  assert.throws(()=>raise(['one']),/DIAMOND/)
+  assert.throws(()=>raise(['three'],true),/REVIVAL/)
+  if(modern) assert.throws(()=>raise(['one','two']))
+  const revived=raise(modern?['three']:['one','two'])
+  assert.equal(revived.units.b.health.hp,1)
+  assert.equal(revived.units.b.diedAt,undefined)
+  assert.equal(revived.units.a.resources.spent.spell[2],1)
+  assert.deepEqual(revived.units.a.diamonds,modern?{one:150,two:150}:{three:300})
+  const unknown=structuredClone(corpse)
+  delete unknown.units.b.diedAt
+  assert.equal(advance(unknown,1000).units.b.diedAt,undefined)
+  assert.equal(rescueRoll(1,0,1).units.b.diedAt,0)
+  corpse.time=61
+  assert.throws(()=>raise(['three']),/TARGET/)
+  verified.set(index.progression['life:death'][0],'advance')
+  verified.set(index.progression['life:stable'][0],'stabilize')
   const word=(hp:number)=>{
     const start=structuredClone(base)
     start.units.b.health.hp=hp
@@ -884,7 +952,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
 
   assert.deepEqual(base,before)
   for(const n of names.filter(n=>n!=='Chill Touch')) verified.set(spell(n).id,
-    n.startsWith('Power Word')?'powerWord':n==='Feather Fall'?'descend':areas.includes(n)?'areaSpell':offensive.includes(n)?'castCantrip':n==='Shield'?'incoming':
+    n==='Revivify'?'revivify':n==='Spare the Dying'?'stabilize':n.startsWith('Power Word')?'powerWord':n==='Feather Fall'?'descend':areas.includes(n)?'areaSpell':offensive.includes(n)?'castCantrip':n==='Shield'?'incoming':
       ['Mass Healing Word','Mass Cure Wounds'].includes(n)?'groupHealing':'resolveSpell')
   return verified
 }

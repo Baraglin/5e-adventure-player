@@ -65,7 +65,10 @@
     "edition-grapple-shove-and-escape",
     "monster-grip-and-linked-restraint",
     "subclass-spell-grant-rows",
-    "class-spell-training-and-base-selection"
+    "class-spell-training-and-base-selection",
+    "death-save-turns",
+    "stabilization-and-recovery",
+    "spare-the-dying-and-revivify"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -121,7 +124,7 @@
           "multiclassSlots": 20,
           "armor": 13,
           "skill": 18,
-          "section": 15,
+          "section": 17,
           "spellListRow": 778,
           "spell": 319,
           "magicItem": 22,
@@ -136,15 +139,15 @@
           "classSection": 18,
           "tableRow": 123,
           "multiclassSlots": 20,
-          "section": 6,
-          "spell": 22,
+          "section": 8,
+          "spell": 24,
           "magicItem": 22,
           "resistanceOption": 30,
           "creaturePart": 647,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 924,
+        "verifiedRows": 928,
         "registered": 5573,
         "indexed": 5573,
         "byCategory": {
@@ -203,7 +206,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "a0d0abfe6e32eb1cd7282d468502fc00d07ae7ec90415447ac1c0673d0c12c89"
+        "sourceCoverage": "5932f9e7b7b042776c8f56e1ed847608ae5574cc1d4b49dd8495df19a1edd70b"
       },
       "pages": 403,
       "differingPages": [
@@ -270,12 +273,12 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 924,
+      "verifiedCompleteEntries": 928,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "9b17c8c392705bcc70f9aecc6155f6b438dea132b776c1e951dc4e260e613fb7",
-          "indexBytes": 1463903,
+          "digest": "484c6f19e1bbbc9a82d46002a8b8c8c704b6f78914bde89fc6eaabd0f961f5d9",
+          "indexBytes": 1463988,
           "partitionBytes": 3462192
         },
         "bytes": 7899,
@@ -325,7 +328,7 @@
         "exercised": {
           "tableRow": 123,
           "skill": 18,
-          "section": 9,
+          "section": 11,
           "inlineDefinition": 2,
           "multiclassSlots": 20,
           "class": 12,
@@ -344,11 +347,11 @@
         },
         "verifiedByCategory": {
           "tableRow": 123,
-          "section": 1,
+          "section": 3,
           "multiclassSlots": 20,
           "levelFeature": 23,
           "inlineDefinition": 1,
-          "spell": 23,
+          "spell": 25,
           "creaturePart": 556,
           "condition": 5,
           "glossary": 4,
@@ -356,7 +359,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 838,
+        "verifiedRows": 842,
         "registered": 6393,
         "indexed": 6393,
         "byCategory": {
@@ -494,7 +497,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "d84e08a890eb4a7a450e41efec572909e1be019960d94c022a40f51d393d8107"
+        "sourceCoverage": "b4f17f0d6b7dfa7c8e8975525e9015aab3d678ef0fc4a0640764b7efdd8879fb"
       },
       "pages": 364,
       "differingPages": [],
@@ -563,12 +566,12 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 838,
+      "verifiedCompleteEntries": 842,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "c6b0ae04ce30017b248972220330867476a7bde1bf97a721e70e6d96d3df6365",
-          "indexBytes": 1644295,
+          "digest": "5cb0a732066171c16ec568e1cff4439d94970900a2a02e472acf40fcba31a427",
+          "indexBytes": 1644380,
           "partitionBytes": 3693984
         },
         "bytes": 7922,

@@ -16,7 +16,7 @@ export type Test = {
 export type Input = Test | {op:'ability',score:number} | {op:'advancement',xp:number}
   | {op:'exhaustion',level:number,speed:number,maximum:number}
   | {op:'defenses',damage:number,resistant:boolean,vulnerable:boolean,immune:boolean}
-  | {op:'deathSave',id:string,successes:number,failures:number,modifier:number}
+  | {op:'deathSave',id:string,successes:number,failures:number,modifier:number,advantage?:boolean,disadvantage?:boolean,exhaustion?:number}
   | {op:'vitality',state:Health,event:HealthChange}
   | {op:'damageDice',id:string,critical:boolean,modifier:number,pool:{count:number,sides:4|6|8|10|12|20|100}[]}
   | {op:'restoreDice',level:number,spent:number}
@@ -27,6 +27,13 @@ function flags(...args:boolean[]) {
 function request(edition:Edition,input:Test|Extract<Input,{op:'deathSave'}>):Roll {
   if (typeof input.id!=='string'||!input.id||input.id.length>128) throw Error('REQUEST')
   let select:Roll['select']='single'
+  if(input.op==='deathSave'){
+    const advantage=input.advantage??false,disadvantage=input.disadvantage??false
+    flags(advantage,disadvantage)
+    const exhausted=bounded(input.exhaustion??0,0,5)>=3
+    const dis=disadvantage||edition==='2014'&&exhausted
+    if(advantage!==dis) select=dis?'lower':'higher'
+  }
   if (input.op==='d20') {
     if (!['attack','ability','save'].includes(input.purpose)) throw Error('PURPOSE')
     flags(input.advantage,input.disadvantage)
@@ -107,7 +114,7 @@ function evaluate(edition:Edition,input:Input,rule:Declaration,evidence?:Evidenc
           evidence.faces.length!==roll.quantity) throw Error('ROLL_BINDING')
       const faces=Array.from(evidence.faces,n=>bounded(n,1,20))
       const face=roll.select==='higher'?Math.max(...faces):Math.min(...faces)
-      const penalty=edition==='2024'&&input.op==='d20'?2*input.exhaustion:0
+      const penalty=edition==='2024'?2*(input.exhaustion??0):0
       const total=bounded(face+input.modifier-penalty,-2147483648,2147483647)
       if (input.op==='deathSave') {
         if (face===20) return {status:'revived',hp:1,successes:0,failures:0}

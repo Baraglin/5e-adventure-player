@@ -27,6 +27,7 @@ type Effect={source:string,owner:string,until:Deadline,focus?:string}&(
   | {kind:'speed'|'armor',amount:number}
   | {kind:'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
 export type Unit={
+  wakeAt?:number,diedAt?:number,diamonds?:Record<string,number>,deathModifier?:number,
   falling?:{feet:number,remaining:number,round?:number,slow?:boolean,expires?:number},
   size?:typeof sizes[number],strengthSave?:number,hero?:Hero,discharged?:string,legendary?:{spent:number,round:number,turn:number},
   statblock?:string,form?:string,health:Health,type:'undead'|'construct'|'other',position:Point,speed:number,armor:number,
@@ -94,6 +95,7 @@ export class Transition {
       const u=unit(previous,a.id)
       bounded(u.effects.length,0,128)
       bounded(u.ready.length,0,1024)
+      bounded(Object.keys(u.diamonds??{}).length,0,512)
       if(u.hero){
         bounded(u.hero.training.choices.length,1,20)
         bounded(Object.keys(u.hero.books).length,0,256)
@@ -127,6 +129,9 @@ export class Transition {
     this.refresh(target)
   }
   refresh(actor:string){
+    const u=this.get(actor)
+    if(u.health.status!=='stable') delete u.wakeAt
+    if(u.health.status!=='dead') delete u.diedAt
     const {status,speed}=this.view(actor)
     if(status.incapacitated) releaseBeyondReach(this,actor,true)
     if(status.incapacitated&&this.get(actor).focus) this.focus(actor,{kind:'incapacitated'})
@@ -144,6 +149,7 @@ export class Transition {
   hit(target:string,amount:number,critical:boolean,proof?:Evidence,request=this.id+'/focus'){
     const u=this.get(target)
     u.health=changeHealth(u.health,{kind:'hit',amount,critical})
+    if(u.health.status==='dead') u.diedAt=this.frame.time
     this.refresh(target)
     if(u.focus&&amount>0) this.focus(target,{kind:'damage',amount,id:request,
       modifier:u.constitutionSave,advantage:u.saveAdvantage,disadvantage:u.saveDisadvantage,exhaustion:u.exhaustion},proof)
@@ -153,7 +159,14 @@ export class Transition {
     const u=this.get(target)
     if(!this.view(target).noHealing) u.health=changeHealth(u.health,{kind:'heal',amount})
   }
-  advance(to:number,endTurn:boolean,recharge?:Evidence,saves:Evidence[]=[]){
+  stabilize(target:string,evidence:Evidence){
+    const u=this.get(target)
+    if(evidence.edition!==this.catalog.index.edition||evidence.id!==this.id+'/wake'||evidence.faces.length!==1)
+      throw Error('WAKE_BINDING')
+    u.health=changeHealth(u.health,{kind:'stabilize'})
+    u.wakeAt=bounded(this.frame.time+3600*bounded(evidence.faces[0],1,4),0,Number.MAX_SAFE_INTEGER)
+  }
+  advance(to:number,endTurn:boolean,recharge?:Evidence,saves:Evidence[]=[],death?:{die:Evidence,wake?:Evidence}){
     const f=this.frame
     f.time=bounded(to,f.time,Number.MAX_SAFE_INTEGER)
     const old=f.battle
@@ -196,7 +209,30 @@ export class Transition {
       })
       if(endTurn) u.resources.turn={bonusSpell:false,otherThanActionCantrip:false,slotCast:false}
     }
-    for(const key of Object.keys(f.units)) this.refresh(key)
+    for(const [key,unit] of Object.entries(f.units)){
+      if(unit.health.status==='stable'&&unit.wakeAt!==undefined&&unit.wakeAt<=to) this.heal(key,1)
+      this.refresh(key)
+    }
+    if(endTurn&&active.health.status==='dying'){
+      if(!death?.die) throw Error('DEATH_SAVE')
+      const h=active.health
+      const result=execute(this.catalog.rules,this.catalog.index.edition,{op:'deathSave',id:this.id+'/death',
+        successes:h.successes,failures:h.failures,modifier:active.deathModifier??0,exhaustion:active.exhaustion,
+        advantage:active.saveAdvantage,disadvantage:active.saveDisadvantage},death.die)
+      if(typeof result!=='object'||!('status' in result)) throw Error('DEATH_SAVE')
+      if(death.wake&&result.status!=='stable') throw Error('UNREQUESTED')
+      switch(result.status){
+        case 'dead':active.diedAt=f.time;active.health={...h,status:'dead',successes:0,failures:0};break
+        case 'revived':this.heal(next,1);break
+        case 'stable':
+          if(!death.wake) throw Error('WAKE_BINDING')
+          this.stabilize(next,death.wake)
+          break
+        case 'dying':active.health={...h,status:'dying',successes:result.successes!,failures:result.failures!};break
+        default:throw Error('DEATH_SAVE')
+      }
+      this.refresh(next)
+    }else if(death) throw Error('UNREQUESTED')
   }
   until(actor:string,phase:'start'|'end'):Deadline{
     const b=this.frame.battle
@@ -221,7 +257,7 @@ function repertoire(c:Catalog,caster:Unit,spell:string,classId:string){
   return {spell,classId,modifier:limits.modifier}
 }
 
-export function pay(t:Transition,cmd:Casting,event?:Incoming['kind']|{kind:'fall',distance:number,self:boolean,visible:boolean}){
+export function pay(t:Transition,cmd:Casting,event?:Incoming['kind']|{kind:'fall',distance:number,self:boolean,visible:boolean},components?:string[]){
   const {actor,spell,classId,slot}=cmd
   const caster=t.get(actor)
   const ready=repertoire(t.catalog,caster,spell,classId)
@@ -232,8 +268,19 @@ export function pay(t:Transition,cmd:Casting,event?:Incoming['kind']|{kind:'fall
   const status=t.view(actor).status
   const plan=planCast(t.catalog,{spell,classId,slot,ritual:false,access:'ready',
     trigger:typeof event==='object'?event:event?{kind:'incoming',event}:undefined},
-    {...r,owner,canSpeak:r.canSpeak&&!status.cannotSpeak,available:{action:true,bonus:true,reaction:true}})
-  if(plan.repeatAction||plan.consumeMaterial||Boolean(event)!==['Shield','Feather Fall'].includes(row.name)) throw Error('SPELL')
+    {...r,owner,material:components?'specific':r.material,canSpeak:r.canSpeak&&!status.cannotSpeak,available:{action:true,bonus:true,reaction:true}})
+  if(components){
+    if(row.name!=='Revivify'||!plan.consumeMaterial||!caster.diamonds) throw Error('COMPONENTS')
+    bounded(components.length,1,t.catalog.index.edition==='2024'?1:300)
+    let gp=0
+    for(const key of components){
+      if(!Object.hasOwn(caster.diamonds,key)) throw Error('DIAMOND')
+      gp+=bounded(caster.diamonds[key],1,2147483647)
+      delete caster.diamonds[key]
+    }
+    if(gp<300) throw Error('DIAMOND')
+  }
+  if(plan.repeatAction||plan.consumeMaterial&&!components||Boolean(event)!==['Shield','Feather Fall'].includes(row.name)) throw Error('SPELL')
   t.action(actor,plan.cost,true)
   const spent=r.spent
   r.spent=plan.spent
@@ -812,7 +859,10 @@ export function powerWord(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast
       if(name!=='Power Word Kill') throw Error('WORD')
       if(u.health.hp<=100||!modern){
         if(input.damage||input.focus) throw Error('UNREQUESTED')
-        if(u.health.hp<=100) u.health={...u.health,hp:0,status:'dead',successes:0,failures:0}
+        if(u.health.hp<=100){
+          u.diedAt=f.time
+          u.health={...u.health,hp:0,status:'dead',successes:0,failures:0}
+        }
         break
       }
       const raw=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/damage',critical:false,
@@ -941,5 +991,62 @@ export function setRepertoire(c:Catalog,f:Frame,revision:number,actor:string,cla
   const ready=prepareClass(c,h.training,classId,selection)
   u.ready=[...u.ready.filter(x=>x.classId!==classId),...ready]
   bounded(u.ready.length,0,1024)
+  return t.frame
+}
+
+type AidAttempt=
+  | {kind:'medicine',modifier:number,advantage:boolean,disadvantage:boolean,check?:Evidence}
+  | {kind:'spare',spell:string,classId:string,level:number}
+
+export function stabilize(c:Catalog,f:Frame,revision:number,sight:Sight,actor:string,target:string,
+  attempt:AidAttempt,wake?:Evidence){
+  const t=new Transition(c,f,revision)
+  const caster=t.get(actor),u=t.get(target)
+  const modern=c.index.edition==='2024'
+  if(u.health.status!=='dying'||!sight.clear(caster.position,u.position)) throw Error('TARGET')
+  t.action(actor,'action',attempt.kind==='spare')
+  let success:boolean
+  if(attempt.kind==='medicine'){
+    if(!sight.touch(actor,target)) throw Error('TOUCH')
+    const result=execute(c.rules,c.index.edition,{op:'d20',purpose:'ability',id:t.id+'/medicine',target:10,
+      modifier:attempt.modifier,advantage:attempt.advantage,disadvantage:attempt.disadvantage||
+        t.view(actor).status.poisoned,exhaustion:caster.exhaustion},attempt.check)
+    if(typeof result!=='object') throw Error('CHECK')
+    if(!('success' in result)) return {kind:'check',roll:result} as const
+    success=!!result.success
+  }else if(attempt.kind==='spare'){
+    const {spell,classId}=attempt
+    repertoire(c,caster,spell,classId)
+    if(resolveSource(c.index,c.index.edition,spell,c.load).name!=='Spare the Dying') throw Error('SPELL')
+    const level=bounded(attempt.level,1,20)
+    if(caster.hero&&caster.hero.training.choices.length!==level) throw Error('LEVEL')
+    const range=level>=17?120:level>=11?60:level>=5?30:15
+    if(modern?distance(caster.position,u.position)>range:!sight.touch(actor,target)) throw Error('RANGE')
+    const r=caster.resources
+    const plan=planCast(c,{spell,classId,slot:null,ritual:false,access:'ready'},
+      {...r,available:{...r.available,action:true},canSpeak:r.canSpeak&&!t.view(actor).status.cannotSpeak})
+    r.turn=plan.turn
+    success=modern||u.type==='other'
+  }else throw Error('ATTEMPT')
+  if(success){
+    if(!wake) return {kind:'wake',roll:{edition:c.index.edition,id:t.id+'/wake',quantity:1,sides:4}} as const
+    t.stabilize(target,wake)
+  }else if(wake) throw Error('UNREQUESTED')
+  return {kind:'resolved',frame:t.frame,success} as const
+}
+
+// The world owner establishes cause of death, soul availability and bodily
+// viability. The spell does not restore lost parts.
+export function revivify(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Casting,target:string,
+  ruling:{oldAge:boolean,canReturn:boolean,diamonds:string[]}){
+  const t=new Transition(c,f,revision)
+  const u=t.get(target)
+  if(u.health.status!=='dead'||u.diedAt===undefined||f.time-bounded(u.diedAt,0,f.time)>60||
+    !sight.touch(cmd.actor,target)||!sight.clear(t.get(cmd.actor).position,u.position)) throw Error('TARGET')
+  if(ruling.oldAge!==false||ruling.canReturn!==true) throw Error('REVIVAL')
+  if(resolveSource(c.index,c.index.edition,cmd.spell,c.load).name!=='Revivify') throw Error('SPELL')
+  pay(t,cmd,undefined,ruling.diamonds)
+  u.health={...u.health,hp:1,status:'alive',successes:0,failures:0,temporary:0}
+  t.refresh(target)
   return t.frame
 }
