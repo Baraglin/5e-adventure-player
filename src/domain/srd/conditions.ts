@@ -44,7 +44,7 @@ export function checkEffects(status:Status,context:{
 }
 
 type AttackContext=Relation&{distance:number,attackerVisibleToTarget:boolean,attackerCanSeeTarget:boolean,
-  defenderDodging:boolean}
+  defenderDodging:boolean,elusive?:boolean}
 export function attack(catalog:Catalog,actor:Status,target:Status,context:AttackContext,
   input:Omit<Test,'op'|'purpose'>,proof?:Evidence){
   const {rules,index}=catalog
@@ -61,7 +61,8 @@ export function attack(catalog:Catalog,actor:Status,target:Status,context:Attack
     !context.attackerCanSeeTarget||target.has('Prone')&&!near||
     target.has('Invisible')&&(!modern||!context.canSeeInvisible)||
     context.defenderDodging&&context.attackerVisibleToTarget&&target.canSee&&!target.incapacitated&&!target.zeroSpeed
-  const result=execute(rules,index.edition,{...input,op:'d20',purpose:'attack',advantage,disadvantage},proof)
+  const result=execute(rules,index.edition,{...input,op:'d20',purpose:'attack',
+    advantage:advantage&&(!context.elusive||target.incapacitated),disadvantage},proof)
   if(typeof result!=='object'||!('success' in result)) return result
   const forced=near&&(target.has('Paralyzed')||target.has('Unconscious'))
   return {...result,critical:result.critical||result.success&&forced}

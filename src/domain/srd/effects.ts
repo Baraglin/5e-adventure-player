@@ -11,7 +11,7 @@ import {conditions} from './conditions.ts'
 import {planCast} from './casting.ts'
 import {changeHealth,validateHealth} from './vitality.ts'
 import type {Health} from './vitality.ts'
-import type {Evidence} from './rules.ts'
+import type {Evidence,Test} from './rules.ts'
 import {heal} from './healing.ts'
 import {cantrip} from './cantrips.ts'
 import {beginSeries,nextStrike,strike} from './strikes.ts'
@@ -53,6 +53,10 @@ export type Sight={sunlit?:(position:Point)=>boolean,perception?:(actor:string,t
 export function unit(frame:Frame,key:string){
   if(!Object.hasOwn(frame.units,key)) throw Error('UNIT')
   return frame.units[key]
+}
+
+export function elusive(c:Catalog,u?:Unit){
+  return !!u?.hero&&character(c,c.index.edition).derive(u.hero.training).features.includes(c.index.progression['passive:Elusive'][0])
 }
 
 export function blurred(c:Catalog,sight:Sight,actor:string,target:string,victim?:Unit){
@@ -147,6 +151,7 @@ export class Transition {
         for(const count of u.resources.spent.created) bounded(count,0,2147483647)
       }
       if(u.hero){
+        bounded(u.hero.disciplineSpent??0,0,20)
         bounded(u.hero.handsSpent??0,0,100)
         bounded(u.hero.sorcerySpent??0,0,20)
         bounded(u.hero.restCredit??0,0,previous.time)
@@ -323,10 +328,16 @@ export class Transition {
       }
       this.refresh(next)
     }
+    const survivor=!!(endTurn&&active.hero&&character(this.catalog,this.catalog.index.edition)
+      .derive(active.hero.training).features.includes(this.catalog.index.progression['passive:Survivor'][0]))
+    if(survivor&&active.health.hp>0&&active.health.hp*2<=active.health.maximum){
+      const con=active.hero!.training.scores.Constitution
+      this.heal(next,5+Math.floor((con-10)/2))
+    }
     if(endTurn&&active.health.status==='dying'){
       if(!death?.die) throw Error('DEATH_SAVE')
       const h=active.health
-      const result=execute(this.catalog.rules,this.catalog.index.edition,{op:'deathSave',id:this.id+'/death',
+      const result=execute(this.catalog.rules,this.catalog.index.edition,{op:'deathSave',id:this.id+'/death',defyDeath:survivor&&this.catalog.index.edition==='2024',
         successes:h.successes,failures:h.failures,modifier:active.deathModifier??0,exhaustion:active.exhaustion,
         advantage:active.saveAdvantage,disadvantage:active.saveDisadvantage},death.die)
       if(typeof result!=='object'||!('status' in result)) throw Error('DEATH_SAVE')
@@ -520,7 +531,7 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
   if(!spec) throw Error('CANTRIP')
   const a=t.view(actor),b=obj?{armor:obj.armor,status:conditions(c,[])}:t.view(target)
   const ranged=spec.mode==='attack'&&spec.range!=='touch'
-  const context={...input,canSeeInvisible:a.seeInvisible||input.canSeeInvisible,againstGrappler:grappler(caster,target,input.againstGrappler),distance:Math.ceil(distance(caster.position,position)),
+  const context={...input,elusive:elusive(c,victim),canSeeInvisible:a.seeInvisible||input.canSeeInvisible,againstGrappler:grappler(caster,target,input.againstGrappler),distance:Math.ceil(distance(caster.position,position)),
     attackerCanSeeTarget:sight.visible(actor,position,target),
     attackerVisibleToTarget:!!obj||sight.visible(target,caster.position,actor),
     defenderDodging:f.battle.actors.find(x=>x.id===target)?.dodging??false}
@@ -706,7 +717,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
   }
   const health=victim?.health??objectHealth(obj!)
   const view=victim?t.view(target):undefined
-  const context={...cmd,canSeeInvisible:a.seeInvisible||cmd.canSeeInvisible,againstGrappler:grappler(caster,target,cmd.againstGrappler),distance:Math.ceil(distance(caster.position,position)),
+  const context={...cmd,elusive:elusive(c,victim),canSeeInvisible:a.seeInvisible||cmd.canSeeInvisible,againstGrappler:grappler(caster,target,cmd.againstGrappler),distance:Math.ceil(distance(caster.position,position)),
     attackerCanSeeTarget:sight.visible(actor,position,target),attackerVisibleToTarget:!!obj||sight.visible(target,caster.position,actor),
     defenderDodging:state.battle.actors.find(x=>x.id===target)?.dodging??false}
   const spec=resolveSource(c.index,c.index.edition,cmd.action,c.load).strike
@@ -793,7 +804,7 @@ type Bottle={item:string,quantity:number}&(
   {kind:'healing',potency:Parameters<typeof drink>[1]['potency']}|
   {kind:'timed',giant?:Parameters<typeof timedDose>[1]['giant']})
 type Hero={
-  handsSpent?:number,sorcerySpent?:number,restoredSorcery?:boolean,
+  disciplineSpent?:number,handsSpent?:number,sorcerySpent?:number,restoredSorcery?:boolean,
   spentDice?:number[],lastLongRest?:number,restCredit?:number,
   land?:string,arcaneDay?:number,training:Training,maximum:Training['scores'],spent:Parameters<ReturnType<typeof fighter>['wind']>[0],
   bottles:Record<string,Bottle>,doses:ReturnType<typeof timedDose>['effect'][],
@@ -900,11 +911,13 @@ export function flexibleCasting(c:Catalog,f:Frame,revision:number,actor:string,e
 
 // Apply the resource event only after the caller establishes completed rest.
 export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest:'short'|'long',
-  recovery?:{day:number,studied:boolean,ranks:number[]},sorcery?:number){
+  recovery?:{day:number,studied:boolean,ranks:number[]},sorcery?:number,meditationSeconds=0){
   const t=new Transition(c,f,revision)
   if(rest!=='short'&&rest!=='long') throw Error('REST')
   const u=t.get(actor)
   restoreSorcery(t,actor,rest,sorcery)
+  bounded(meditationSeconds,0,Number.MAX_SAFE_INTEGER)
+  if(u.hero&&(c.index.edition==='2024'||meditationSeconds>=1800)) delete u.hero.disciplineSpent
   if(rest==='long'&&u.hero) delete u.hero.handsSpent
   delete u.discharged
   const r=u.resources
@@ -937,6 +950,7 @@ export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest
 // in terrain, occupancy and interruption boundaries before applying them.
 export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
   event:{kind:'stand'}|{kind:'segment',destination:Point,feet:number,difficult:boolean,drag?:string,
+    surface?:{kind:'vertical'|'liquid',equipment:Parameters<ReturnType<typeof character>['defense']>[2]},
     leap?:'long'|'high',web?:'blocked'|'difficult',narrowInches?:number,
     objectPassage?:'inside'|'through',frozen?:'ice'|'snow',opening?:{member:string,admitsTiny:boolean},
     occupiedBy?:{id:string,relation:'ally'|'neutral'|'hostile',stop:boolean}}){
@@ -952,6 +966,11 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
       !resolveSource(c.index,c.index.edition,e.id,c.load).name.startsWith('Prone'))
   }else{
     if(distance(u.position,event.destination)>event.feet) throw Error('DISTANCE')
+    if(event.surface){
+      if(!u.hero||status.has('Prone')||!['vertical','liquid'].includes(event.surface.kind)||
+        !character(c,c.index.edition).defense(u.hero.training,null,event.surface.equipment).surfaces)
+        throw Error('ACROBATIC')
+    }
     if(event.leap){
       if(!u.statblock||status.has('Prone')||event.feet>standingLeap(c,u.statblock,event.leap)) throw Error('LEAP')
       const [x,y,z]=u.position
@@ -1334,4 +1353,23 @@ export function retreatDash(c:Catalog,f:Frame,revision:number,actor:string){
   t.frame.battle=turn(c,t.frame.battle,{actor,speed,incapacitated:status.incapacitated},
     {kind:'act',cost:'bonus',effect:'Dash',bonusGranted:true})
   return t.frame
+}
+
+
+// Replay the recorded failed save before requesting an obligatory replacement.
+// The surrounding transaction settles its consequences and commits the point.
+export function disciplineSave(t:Transition,actor:string,test:Test,prior:Evidence,replacement?:Evidence){
+  const c=t.catalog
+  const {edition,progression}=c.index
+  const h=hero(t.frame,actor)
+  const sheet=character(c,edition).derive(h.training)
+  const key=edition==='2014'?'Diamond Soul':'Disciplined Survivor'
+  if(test.op!=='d20'||test.purpose!=='save'||!sheet.features.includes(progression['passive:'+key][0]))
+    throw Error('DISCIPLINE')
+  const spent=bounded(h.disciplineSpent??0,0,sheet.discipline-1)
+  const first=execute(c.rules,edition,test,prior)
+  if(typeof first!=='object'||!('success' in first)||first.success) throw Error('FAILED_SAVE')
+  const result=execute(c.rules,edition,{...test,id:test.id+'/discipline'},replacement)
+  if(replacement) h.disciplineSpent=spent+1
+  return result
 }

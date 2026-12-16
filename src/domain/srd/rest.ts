@@ -13,7 +13,7 @@ type Ledger={
 type Segment={kind:'sleep'|'light'|'exertion'|'initiative'|'cantrip'|'spell'|'damage',seconds:number}
 type Spending={die:number,proof?:Evidence}
 type Options={
-  sorcery?:number,spend?:Spending[],restore?:number[],foodAndDrink?:boolean,
+  meditationSeconds?:number,sorcery?:number,spend?:Spending[],restore?:number[],foodAndDrink?:boolean,
   recovery?:Parameters<typeof recoverPools>[5]
 }
 const hour=3600
@@ -73,7 +73,9 @@ export function finishRest(c:Catalog,f:Frame,revision:number,actor:string,log:Le
   const window=restWindow(c,log,before.hero.lastLongRest)
   if(window.end!==f.time||!window.eligible||log.start<(before.hero.restCredit??0)) throw Error('REST_WINDOW')
   if(log.kind==='short'&&log.startingHP!==before.health.hp) throw Error('REST_HP')
-  const frame=recoverPools(c,f,revision,actor,log.kind,options.recovery,options.sorcery)
+  const light=log.segments.reduce((sum,s)=>s.kind==='light'?sum+s.seconds:sum,0)
+  const meditation=bounded(options.meditationSeconds??0,0,light)
+  const frame=recoverPools(c,f,revision,actor,log.kind,options.recovery,options.sorcery,meditation)
   const u=unit(frame,actor),h=u.hero!
   const api=character(c,c.index.edition)
   const sheet=api.derive(h.training)

@@ -84,7 +84,9 @@
     "regeneration-boundaries-and-instant-death-ruling",
     "incorporeal-movement",
     "font-of-magic-and-sorcerous-restoration",
-    "lay-on-hands-divine-health-and-restoring-touch"
+    "lay-on-hands-divine-health-and-restoring-touch",
+    "champion-survivor-rogue-saves-elusive",
+    "monk-discipline-and-class-movement"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -155,7 +157,7 @@
           "inlineDefinition": 2,
           "class": 12,
           "classLevel": 240,
-          "classSection": 22,
+          "classSection": 28,
           "tableRow": 123,
           "table": 1,
           "multiclassSlots": 20,
@@ -173,7 +175,7 @@
         },
         "verifiedByCategory": {
           "inlineDefinition": 1,
-          "classSection": 22,
+          "classSection": 28,
           "tableRow": 123,
           "table": 1,
           "multiclassSlots": 20,
@@ -185,7 +187,7 @@
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1058,
+        "verifiedRows": 1064,
         "registered": 5573,
         "indexed": 5573,
         "byCategory": {
@@ -244,7 +246,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "fce09b0e281efcdb3656e61359fd50a19682e8abd7b818c81d577ef1cf8e6410"
+        "sourceCoverage": "9a5607ea7ec2ffa13bea29a89aac50452bfd87a30049d5339cc55b8861361d42"
       },
       "pages": 403,
       "differingPages": [
@@ -311,12 +313,12 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1058,
+      "verifiedCompleteEntries": 1064,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "8dc227b0bed59ce87b741cb1447f5c52648a3d41ea722a9ca60efaadb9ea7095",
-          "indexBytes": 1464943,
+          "digest": "01bccf86881676da3f95cc43703e22145f57e1fc10c0e69b81db0e5121e43908",
+          "indexBytes": 1465254,
           "partitionBytes": 3470887
         },
         "bytes": 7899,
@@ -385,7 +387,7 @@
           "multiclassSlots": 20,
           "class": 12,
           "classLevel": 240,
-          "levelFeature": 27,
+          "levelFeature": 34,
           "spellListRow": 870,
           "table": 1,
           "armor": 13,
@@ -402,7 +404,7 @@
           "tableRow": 123,
           "section": 3,
           "multiclassSlots": 20,
-          "levelFeature": 27,
+          "levelFeature": 34,
           "table": 1,
           "inlineDefinition": 1,
           "spell": 33,
@@ -413,7 +415,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 924,
+        "verifiedRows": 931,
         "registered": 6393,
         "indexed": 6393,
         "byCategory": {
@@ -551,7 +553,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "8df4d79720052b9f760f328d872640dea6561a1a56a3c8a80d798e0c5a7c941d"
+        "sourceCoverage": "c69829c5b6602ee13c0f599d74f2c0204bd9f0c6a775ba0159001b470726ed26"
       },
       "pages": 364,
       "differingPages": [],
@@ -620,12 +622,12 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 924,
+      "verifiedCompleteEntries": 931,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "c6fd3261744c8488eea6cee92d3021a1c28646c787c0d9593824add7c7999be0",
-          "indexBytes": 1645709,
+          "digest": "5007874a22d0dafeb07078dfa3736d0f2c9dd8ebed3fb0b16c04175ac7f3266c",
+          "indexBytes": 1646086,
           "partitionBytes": 3698600
         },
         "bytes": 7922,

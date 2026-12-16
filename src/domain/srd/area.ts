@@ -1,6 +1,6 @@
 import {character} from './character.ts'
 import type {Breath} from './registry.ts'
-import {protectedFrom,Transition,distance,pay} from './effects.ts'
+import {disciplineSave,protectedFrom,Transition,distance,pay} from './effects.ts'
 import type {Frame,Catalog,Sight} from './effects.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {execute} from './rules.ts'
@@ -9,7 +9,7 @@ import {creatureDamage,creatureSave} from './creatures.ts'
 
 type Point=Frame['units'][string]['position']
 type Response={
-  visible?:boolean,modifier:number,cover:0|2|5,advantage:boolean,disadvantage:boolean,
+  discipline?:{replacement?:Evidence},visible?:boolean,modifier:number,cover:0|2|5,advantage:boolean,disadvantage:boolean,
   defenses:Parameters<typeof creatureDamage>[5],save?:Evidence,focus?:Evidence
 }
 
@@ -100,7 +100,9 @@ function impact(t:Transition,spec:Breath,spell:boolean,inside:(id:string,p:Point
     const test={id:t.id+'/save/'+i,target:spec.dc-cover,exhaustion:u.exhaustion,
       advantage:response.advantage||!!traits?.advantage||dex&&targets[i].dodging,
       disadvantage:response.disadvantage||dex&&status.dexDisadvantage}
-    const result=auto?{success:false}:u.statblock?creatureSave(c,u.statblock,spec.ability,
+    if(response.discipline&&(auto||u.statblock||!response.save)) throw Error('DISCIPLINE')
+    const result=response.discipline?disciplineSave(t,id,{...test,op:'d20',purpose:'save',
+      modifier:bounded(response.modifier,-100,100)},response.save!,response.discipline.replacement):auto?{success:false}:u.statblock?creatureSave(c,u.statblock,spec.ability,
       {...test,magical:spell},response.save):execute(c.rules,c.index.edition,
       {...test,op:'d20',purpose:'save',modifier:bounded(response.modifier,-100,100)},response.save)
     if(typeof result!=='object') throw Error('SAVE')

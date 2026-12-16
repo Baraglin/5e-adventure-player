@@ -1,5 +1,5 @@
 import type {CheckInput} from './effects.ts'
-import {parry,blurred,contest,Transition,distance,grappler,releaseBeyondReach,takeAttack} from './effects.ts'
+import {elusive,parry,blurred,contest,Transition,distance,grappler,releaseBeyondReach,takeAttack} from './effects.ts'
 import type {Frame,Catalog,Sight} from './effects.ts'
 import {attack} from './conditions.ts'
 import {conditionImmune,creatureDamage,creatureSave} from './creatures.ts'
@@ -34,7 +34,7 @@ export function unarmed(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
   const {edition}=c.index
   if(cmd.kind==='damage'){
     if(![0,2,5].includes(cmd.cover)) throw Error('COVER')
-    const resolve=(bonus:number)=>attack(c,a.status,b.status,{distance:Math.ceil(feet),attackerVisibleToTarget:sight.visible(target,from,actor),
+    const resolve=(bonus:number)=>attack(c,a.status,b.status,{elusive:elusive(c,victim),distance:Math.ceil(feet),attackerVisibleToTarget:sight.visible(target,from,actor),
       attackerCanSeeTarget:sight.visible(actor,to,target),defenderDodging:f.battle.actors.find(x=>x.id===target)!.dodging,
       againstGrappler:grappler(attacker,target,false),againstCharmer:cmd.againstCharmer,
       fearVisible:cmd.fearVisible,canSeeInvisible:a.seeInvisible||cmd.canSeeInvisible},

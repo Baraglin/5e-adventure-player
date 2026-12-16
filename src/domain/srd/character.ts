@@ -64,7 +64,7 @@ export function character(catalog:Catalog,edition:Edition) {
     const features=new Set<string>()
     const hitDice:Record<number,number>={}
     const con=modifier(scores.Constitution)
-    let maximum=0
+    let maximum=0,monkSpeed=0,discipline=0
     const start=get(choices[0].classId,'class').data as ClassStats
     for(const [i,{classId,hp}] of choices.entries()) {
       const cls=get(classId,'class').data as ClassStats
@@ -79,6 +79,10 @@ export function character(catalog:Catalog,edition:Edition) {
           if(edition==='2014'&&(ref===monk||ref===barbarian)&&(features.has(monk)||features.has(barbarian))) continue
           features.add(ref)
         }
+      if(row.data.movement&&row.data.movement!=='—'){
+        monkSpeed=bounded(parseInt(String(row.data.movement)),10,30)
+        discipline=bounded(Number(row.data.ki??row.data.focus),2,20)
+      }
       const die=cls.hitDie
       hitDice[die]=(hitDice[die]??0)+1
       if(!i&&hp!=='fixed') throw Error('FIRST_HP')
@@ -104,8 +108,16 @@ export function character(catalog:Catalog,edition:Edition) {
       spellSlots=slots9?[...slots9 as number[]]:[...slots5 as number[],0,0,0,0]
     }
     if(casters>1) spellSlots=slots(full+(edition==='2014'?Math.floor:Math.ceil)(half/2))
-    const saves=Object.fromEntries(abilities.map(a=>[a,modifier(scores[a])+(start.saves.includes(a)?bonus:0)]))
-    return {level,bonus,maximum,hitDice,saves,features:[...features],levels:Object.fromEntries(levels),spellSlots,pact}
+    const acquired=(name:string)=>features.has(index.progression['passive:'+name][0])
+    const proficient=new Set(start.saves)
+    if(acquired('Slippery Mind')){
+      proficient.add('Wisdom')
+      if(edition==='2024') proficient.add('Charisma')
+    }
+    if(acquired(edition==='2014'?'Diamond Soul':'Disciplined Survivor'))
+      for(const ability of abilities) proficient.add(ability)
+    const saves=Object.fromEntries(abilities.map(a=>[a,modifier(scores[a])+(proficient.has(a)?bonus:0)]))
+    return {level,bonus,maximum,hitDice,saves,monkSpeed,discipline,features:[...features],levels:Object.fromEntries(levels),spellSlots,pact}
   }
   function skill(state:Progression,id:string,training:Training,alternate?:Ability) {
     const ability=alternate??get(id,'skill').data.ability as Ability
@@ -185,7 +197,12 @@ export function character(catalog:Catalog,edition:Edition) {
   }){
     const sheet=derive(state)
     const {suit,shield,training,speed,ignoreStrengthPenalty}=equipment
-    const result=armor(state.scores,suit,shield,training,speed,ignoreStrengthPenalty)
+    const acquired=(name:string)=>sheet.features.includes(index.progression['passive:'+name][0])
+    const fast=acquired('Fast Movement')&&(suit===null||index.armor[suit]?.kind!=='Heavy')
+    const unarmored=suit===null&&shield===null&&acquired('Unarmored Movement')
+    const adjusted=speed+Number(fast)*10+(unarmored?sheet.monkSpeed:0)
+    const result={...armor(state.scores,suit,shield,training,adjusted,ignoreStrengthPenalty),
+      surfaces:unarmored&&(edition==='2024'?acquired('Acrobatic Movement'):sheet.levels[index.progression['class:Monk'][0]]>=9)}
     if(base===null) return result
     if(suit!==null||!sheet.features.includes(base)||base===monk&&shield!==null) throw Error('AC_BASE')
     let change:number

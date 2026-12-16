@@ -99,6 +99,22 @@ export function verifyCharacter(catalog:Parameters<typeof character>[0]){
   const barbarian=index.progression['feature:Barbarian:Unarmored Defense'][0]
   const monk=index.progression['feature:Monk:Unarmored Defense'][0]
   const scales=index.progression['feature:Sorcerer:Draconic Resilience'][0]
+  for(let n=1;n<=20;n++){
+    const barbarian=trainedAs('Barbarian',n)
+    const monk=trainedAs('Monk',n)
+    const rogue=trainedAs('Rogue',n)
+    const monkBonus=n<2?0:n<6?10:n<10?15:n<14?20:n<18?25:30
+    assert.equal(api.defense(barbarian,null,equipment).speed,n>=5?40:30)
+    assert.equal(api.defense(barbarian,null,{...equipment,suit:armor[11],ignoreStrengthPenalty:true}).speed,30)
+    assert.equal(api.defense(monk,null,equipment).speed,30+monkBonus)
+    assert.equal(api.defense(monk,null,equipment).surfaces,n>=9)
+    assert.equal(api.defense(monk,null,{...equipment,shield:armor[12]}).speed,30)
+    const bonus=2+Math.floor((n-1)/4)
+    const saves=api.derive(rogue).saves
+    assert.equal(saves.Wisdom,2+(n>=15?bonus:0))
+    assert.equal(saves.Charisma,5+(n>=15&&edition==='2024'?bonus:0))
+    assert.equal(api.derive(monk).saves.Intelligence,4+(n>=14?bonus:0))
+  }
   const mixedDefense=create('Barbarian','Monk')
   const shielded={...equipment,shield:armor[12]}
   assert.equal(api.defense(mixedDefense,barbarian,shielded).ac,17)

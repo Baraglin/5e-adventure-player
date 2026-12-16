@@ -949,6 +949,82 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     data.units.a.hero!.training.choices=Array(levels).fill({classId,hp:'fixed'})
     return data
   }
+  for(const n of [17,18,20]){
+    const champion=trained('Fighter',n)
+    champion.units.a.health.hp=400
+    assert.equal(next(champion).units.a.health.hp,n>=18?407:400)
+    champion.units.a.health.hp=401
+    assert.equal(next(champion).units.a.health.hp,401)
+    const dying=structuredClone(champion)
+    dying.units.a.health.hp=0
+    dying.units.a.health.status='dying'
+    for(const face of [17,18,19,20]){
+      const t=new Transition(c,dying,0)
+      t.advance(0,true)
+      const empowered=modern&&n>=18
+      t.advance(0,true,undefined,[],{die:{edition,id:'event/0/death',faces:empowered?[1,face]:[face]}})
+      assert.equal(t.get('a').health.hp,face>=(empowered?18:20)?1:0)
+    }
+    const foe=trained('Rogue',n)
+    const start=trained('Fighter',5)
+    start.units.b.hero=foe.units.a.hero
+    const test=()=>unarmed(c,start,0,sight,{...assault,start:true,advantage:true})
+    const roll=test()
+    assert.equal(roll.kind,'roll')
+    assert.ok('quantity' in roll.request)
+    assert.equal(roll.request.quantity,n>=18?1:2)
+    start.units.b.effects.push({...permanent,kind:'condition',id:cond('Incapacitated')})
+    const down=test()
+    assert.equal(down.kind,'roll')
+    assert.ok('quantity' in down.request)
+    assert.equal(down.request.quantity,2)
+  }
+  for(const [name,handler] of [['Survivor','advance'],['Elusive','elusive'],['Slippery Mind','derive'],
+    ['Fast Movement','defense'],['Unarmored Movement','defense']]){
+    const ids=index.progression['passive:'+name]
+    assert.equal(ids.length,1)
+    verified.set(ids[0],handler)
+  }
+  if(modern) verified.set(index.progression['passive:Acrobatic Movement'][0],'defense')
+  for(const kind of ['vertical','liquid'] as const){
+    const equipment={suit:null,shield:null,speed:30,training:[],ignoreStrengthPenalty:false}
+    const step={kind:'segment' as const,destination:[0,0,10] as const,feet:10,difficult:false,surface:{kind,equipment}}
+    assert.throws(()=>locomotion(c,trained('Monk',8),0,'a',step),/ACROBATIC/)
+    assert.equal(locomotion(c,trained('Monk',9),0,'a',step).battle.spent,10)
+    assert.throws(()=>locomotion(c,trained('Monk',9),0,'a',{...step,surface:{kind,
+      equipment:{...equipment,suit:index.category.armor[0]}}}),/ACROBATIC/)
+  }
+  for(const n of [13,14,20]){
+    const target=structuredClone(base)
+    target.units.b.hero=trained('Monk',n).units.a.hero
+    const hero=target.units.b.hero!
+    const retry=(first:number,face?:number)=>areaSpell(c,target,0,{...cmd('Burning Hands'),dc:15,aim:[3,4,0]},sight,
+      new Map([['b',{modifier:0,cover:0,advantage:false,disadvantage:false,
+        defenses:ground.defenses,save:{edition,id:'event/0/save/0',faces:[first]},
+        discipline:{replacement:face?{edition,id:'event/0/save/0/discipline',faces:[face]}:undefined}}]]),
+      face?{edition,id:'event/0/damage',faces:[3,3,3]}:undefined)
+    if(n===13){
+      assert.throws(()=>retry(14,15),/DISCIPLINE/)
+      continue
+    }
+    assert.throws(()=>retry(15,14),/FAILED_SAVE/)
+    assert.equal(retry(14).kind,'saves')
+    assert.equal(hero.disciplineSpent,undefined)
+    for(const face of [1,15]){
+      const done=retry(14,face)
+      assert.equal(done.kind,'resolved')
+      assert.equal(done.frame.units.b.health.hp,face===15?30:26)
+      assert.equal(done.frame.units.b.hero!.disciplineSpent,1)
+      for(const rest of ['short','long'] as const){
+        const recover=(seconds:number):Frame=>recoverPools(c,done.frame,1,'b',rest,undefined,undefined,seconds)
+        assert.equal(recover(1799).units.b.hero!.disciplineSpent,modern?undefined:1)
+        assert.equal(recover(1800).units.b.hero!.disciplineSpent,undefined)
+      }
+    }
+    hero.disciplineSpent=n
+    assert.throws(()=>retry(14,15))
+  }
+  verified.set(index.progression[modern?'passive:Disciplined Survivor':'passive:Diamond Soul'][0],'disciplineSave')
   const touch=(f:Frame,points:number,target='b')=>layHands(c,f,f.revision,sight,'a',target,
     modern?{kind:'modern',points,conditions:[]}:{kind:'legacy',points,afflictions:[]})
   for(let n=1;n<=20;n++){

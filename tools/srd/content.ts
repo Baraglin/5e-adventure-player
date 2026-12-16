@@ -197,6 +197,9 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       assert.equal(name.split(' [')[0],action)
       put(index.progression,'combat:'+action,id)
     }
+    if((category==='levelFeature'||category==='classSection')&&
+      ['Survivor','Slippery Mind','Elusive','Fast Movement','Unarmored Movement','Acrobatic Movement',
+        'Diamond Soul','Disciplined Survivor'].includes(name)) put(index.progression,'passive:'+name,id)
     if(category==='class'&&name==='Paladin') put(index.progression,'class:Paladin',id)
     if((category==='classSection'||category==='levelFeature')&&
       ['lay on hands','divine health','restoring touch'].includes(name.toLowerCase())){

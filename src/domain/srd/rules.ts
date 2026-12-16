@@ -16,7 +16,7 @@ export type Test = {
 export type Input = Test | {op:'ability',score:number} | {op:'advancement',xp:number}
   | {op:'exhaustion',level:number,speed:number,maximum:number}
   | {op:'defenses',damage:number,resistant:boolean,vulnerable:boolean,immune:boolean}
-  | {op:'deathSave',id:string,successes:number,failures:number,modifier:number,advantage?:boolean,disadvantage?:boolean,exhaustion?:number}
+  | {op:'deathSave',id:string,defyDeath?:boolean,successes:number,failures:number,modifier:number,advantage?:boolean,disadvantage?:boolean,exhaustion?:number}
   | {op:'vitality',state:Health,event:HealthChange}
   | {op:'damageDice',id:string,critical:boolean,modifier:number,pool:{count:number,sides:4|6|8|10|12|20|100}[]}
   | {op:'restoreDice',level:number,spent:number}
@@ -28,7 +28,8 @@ function request(edition:Edition,input:Test|Extract<Input,{op:'deathSave'}>):Rol
   if (typeof input.id!=='string'||!input.id||input.id.length>128) throw Error('REQUEST')
   let select:Roll['select']='single'
   if(input.op==='deathSave'){
-    const advantage=input.advantage??false,disadvantage=input.disadvantage??false
+    if(input.defyDeath!==undefined&&(typeof input.defyDeath!=='boolean'||input.defyDeath&&edition!=='2024')) throw Error('DEFY_DEATH')
+    const advantage=input.defyDeath||(input.advantage??false),disadvantage=input.disadvantage??false
     flags(advantage,disadvantage)
     const exhausted=bounded(input.exhaustion??0,0,5)>=3
     const dis=disadvantage||edition==='2014'&&exhausted
@@ -117,7 +118,7 @@ function evaluate(edition:Edition,input:Input,rule:Declaration,evidence?:Evidenc
       const penalty=edition==='2024'?2*(input.exhaustion??0):0
       const total=bounded(face+input.modifier-penalty,-2147483648,2147483647)
       if (input.op==='deathSave') {
-        if (face===20) return {status:'revived',hp:1,successes:0,failures:0}
+        if (face===20||input.defyDeath&&face>=18) return {status:'revived',hp:1,successes:0,failures:0}
         const pass=face!==1&&total>=10
         const successes=input.successes+Number(pass)
         const failures=input.failures+(pass?0:face===1?2:1)
