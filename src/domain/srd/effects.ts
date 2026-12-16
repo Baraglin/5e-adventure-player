@@ -29,6 +29,7 @@ type Energy=typeof energies[number]
 type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:string}&(
   | {kind:'condition',id:string,endSave?:number,hold?:{key:string,dc:number|null,reach:number,hand?:string}}
   | {kind:'falseLife'|'retreat'|'seeInvisible'}
+  | {kind:'marked'|'mocked'}
   | {kind:'spider'}
   | {kind:'blur'}
   | {kind:'energy',damage:Energy}
@@ -54,6 +55,16 @@ export type Sight={sunlit?:(position:Point)=>boolean,perception?:(actor:string,t
 export function unit(frame:Frame,key:string){
   if(!Object.hasOwn(frame.units,key)) throw Error('UNIT')
   return frame.units[key]
+}
+
+// Mutate only the staged frame. Retries start from the original revision,
+// so the next-roll effects are spent exactly once, including on a miss.
+export function nextAttack(attacker:Unit,victim?:Unit){
+  const disadvantage=attacker.effects.some(e=>e.kind==='mocked')
+  const advantage=!!victim?.effects.some(e=>e.kind==='marked')
+  if(disadvantage) attacker.effects=attacker.effects.filter(e=>e.kind!=='mocked')
+  if(advantage&&victim) victim.effects=victim.effects.filter(e=>e.kind!=='marked')
+  return {advantage,disadvantage}
 }
 
 export function elusive(c:Catalog,u?:Unit){
@@ -405,7 +416,7 @@ type Casting={actor:string,spell:string,classId:string,slot:Slot}
 type Selection={target:string,amount?:number,remove?:string}
 type Incoming={kind:'hit',origin?:DamageOrigin,total:number,critical:boolean}|{kind:'magicMissile'}
 
-function repertoire(c:Catalog,caster:Unit,spell:string,classId:string){
+export function repertoire(c:Catalog,caster:Unit,spell:string,classId:string){
   const prepared=caster.ready.find(x=>x.spell===spell&&x.classId===classId)
   if(prepared) return prepared
   const h=caster.hero
@@ -467,7 +478,7 @@ export function parry(t:Transition,target:string,choice:Parry,ranged:boolean,vis
   return bonus
 }
 
-function interrupt(t:Transition,target:string,reaction:Omit<Casting,'actor'>,event:Incoming['kind']='hit'){
+export function interrupt(t:Transition,target:string,reaction:Omit<Casting,'actor'>,event:Incoming['kind']='hit'){
   pay(t,{...reaction,actor:target},event)
   t.add(target,{kind:'shield',source:reaction.spell,owner:target,until:t.until(target,'start')})
 }
@@ -586,17 +597,18 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
   t.action(actor,'action',true)
   const danger=spec.mode==='Dexterity'&&victim?.hero&&character(c,c.index.edition)
     .dexterityTraits(victim.hero.training,b.status,context.attackerVisibleToTarget).advantage
+  const extra=spec.mode==='attack'?nextAttack(caster,victim):undefined
   let halved=false
   const resolve=(armor:number,evidence:typeof proof)=>cantrip(c,{spell,classId,slot:null,ritual:false,access:'ready'},
     {...r,owner,available:{...r.available,action:true},canSpeak:r.canSpeak&&!a.status.cannotSpeak},
-    {...input,halved,advantage:input.advantage||!!(victim&&caster.statblock&&spec.mode==='attack'&&
+    {...input,halved,advantage:!!extra?.advantage||input.advantage||!!(victim&&caster.statblock&&spec.mode==='attack'&&
         bloodFrenzy(c,caster.statblock,ranged,health.hp,health.maximum)),
       defenses:{...input.defenses,immune:input.defenses.immune||!!(victim&&spec.damage==='Poison'&&pure(c,victim)),resistant:input.defenses.resistant||protectedFrom(victim,spec.damage)},
       save:{...input.save,advantage:input.save.advantage||!!danger},context,id:t.id,actor:a.status,target:b.status,exhaustion:caster.exhaustion,
       armor:armor+cover(input.coverAC),object:!!obj,flammable:!!obj?.flammable,carriedOrWorn:!!obj?.carriedOrWorn,
       undead:victim?.type==='undead',health,
       blocked:!sight.clear(caster.position,position)||spec.range==='touch'&&!sight.touch(actor,target),
-      disadvantage:input.disadvantage||!!(caster.statblock&&spec.mode==='attack'&&
+      disadvantage:!!extra?.disadvantage||input.disadvantage||!!(caster.statblock&&spec.mode==='attack'&&
         sunPenalty(c,caster.statblock,sight.sunlit?.(caster.position),'attack'))||spec.mode==='attack'&&blurred(c,sight,actor,target,victim)||ranged&&input.threatened||
         caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target)},evidence)
   if(reaction){
@@ -674,15 +686,15 @@ export function groupHealing(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:C
 
 type Scenery={position:Point,armor:number,hp:number,threshold:number,
   flammable:boolean,carriedOrWorn:boolean,burning:boolean}
-function objectHealth(obj:Scenery){
+export function objectHealth(obj:Scenery){
   bounded(obj.hp,1,2147483647)
   bounded(obj.threshold,0,2147483647)
   return {status:'alive' as const,hp:obj.hp,maximum:obj.hp,successes:0,failures:0,temporary:0}
 }
-function hurtObject(obj:Scenery,amount:number){
+export function hurtObject(obj:Scenery,amount:number){
   if(amount>=obj.threshold) obj.hp=Math.max(0,obj.hp-amount)
 }
-function cover(value:number){
+export function cover(value:number){
   if(![0,2,5].includes(value)) throw Error('COVER')
   return value
 }
@@ -786,8 +798,9 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
   for(const e of victim?.effects??[]){
     if(e.kind==='energy'&&defenses[e.damage]) defenses[e.damage]={...defenses[e.damage]!,resistant:true}
   }
-  const intent:StrikeIntent={...cmd,halve:undefined,sunlight:sight.sunlit?.(caster.position),form:caster.form,context,actor:a.status,exhaustion:caster.exhaustion,
-    disadvantage:cmd.disadvantage||blurred(c,sight,actor,target,victim)||caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target),
+  const extra=nextAttack(caster,victim)
+  const intent:StrikeIntent={...cmd,advantage:cmd.advantage||extra.advantage,halve:undefined,sunlight:sight.sunlit?.(caster.position),form:caster.form,context,actor:a.status,exhaustion:caster.exhaustion,
+    disadvantage:cmd.disadvantage||extra.disadvantage||blurred(c,sight,actor,target,victim)||caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target),
     target:{id:target,kind:obj?'object':'creature',armor:(obj?.armor??view!.armor)+cover(cmd.coverAC),
       statblock:victim?.statblock,defenses,health,status:view?.status??conditions(c,[])}}
   const resolve=(evidence:typeof proof)=>series?nextStrike(c,state.battle,series,intent,evidence):

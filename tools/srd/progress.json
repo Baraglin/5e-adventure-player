@@ -89,7 +89,9 @@
     "monk-discipline-and-class-movement",
     "uncanny-dodge",
     "monk-condition-removal-and-purity",
-    "nutrition-and-exhaustion-locks"
+    "nutrition-and-exhaustion-locks",
+    "independent-ray-attacks-and-next-roll-effects",
+    "magic-missile-grouping-and-shield"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -183,14 +185,14 @@
           "table": 1,
           "multiclassSlots": 20,
           "section": 12,
-          "spell": 32,
+          "spell": 37,
           "magicItem": 26,
           "resistanceOption": 30,
           "creaturePart": 759,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1070,
+        "verifiedRows": 1075,
         "registered": 5573,
         "indexed": 5573,
         "byCategory": {
@@ -249,7 +251,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "7302c2d10c852446f0f4643b564d0c62d2a86e127c3ae73057f30e5d7dd21b9b"
+        "sourceCoverage": "a383cd78c4016fd958d22abf689e4e1d6d5c5a2bf70e2f3bcd6b04402cd6bfd4"
       },
       "pages": 403,
       "differingPages": [
@@ -316,7 +318,7 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1070,
+      "verifiedCompleteEntries": 1075,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
@@ -410,7 +412,7 @@
           "levelFeature": 36,
           "table": 3,
           "inlineDefinition": 1,
-          "spell": 33,
+          "spell": 38,
           "creaturePart": 618,
           "condition": 5,
           "glossary": 9,
@@ -418,7 +420,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 937,
+        "verifiedRows": 942,
         "registered": 6393,
         "indexed": 6393,
         "byCategory": {
@@ -556,7 +558,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "ec9fa09ffebf091823a628edf6d907a5a21c4513c6aeeaf1ee16b9dffa5a2f7a"
+        "sourceCoverage": "d65b7dbd2a8c937e80e58a58f88d7de424bbc4a48b2336d625944891e7bd9a95"
       },
       "pages": 364,
       "differingPages": [],
@@ -625,7 +627,7 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 937,
+      "verifiedCompleteEntries": 942,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {

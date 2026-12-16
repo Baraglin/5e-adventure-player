@@ -1,3 +1,4 @@
+import {verifyRays} from './rays.ts'
 import {verifyNeeds} from './needs.ts'
 import {halveAttack} from '../../src/domain/srd/strikes.ts'
 import {layHands} from '../../src/domain/srd/paladin.ts'
@@ -28,7 +29,8 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   names.push(...boosts,'Aid')
   const offensive=['Fire Bolt','Ray of Frost','Shocking Grasp','Sacred Flame','Poison Spray','Chill Touch']
   const areas=['Burning Hands','Lightning Bolt','Fireball','Circle of Death']
-  names.push(...areas)
+  const beams=['Eldritch Blast','Scorching Ray','Guiding Bolt']
+  names.push(...areas,...beams,'Vicious Mockery','Magic Missile')
   names.push('Mass Healing Word','Mass Cure Wounds',...offensive)
   const ready=names.map(name=>{
     const row=spell(name)
@@ -64,6 +66,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     return t.frame
   }
   const next=(f:Frame)=>advance(advance(f,f.time,true),f.time,true)
+  verifyRays(c,base,sight,cmd,next)
   const boost=(name:string,choice:Parameters<typeof augment>[5],start=base,rank?:number)=>{
     const result=augment(c,start,start.revision,sight,cmd(name,rank),choice)
     assert.equal(result.kind,'resolved')
@@ -1475,7 +1478,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
 
   assert.deepEqual(base,before)
   for(const n of names.filter(n=>n!=='Chill Touch')) verified.set(spell(n).id,
-    boosts.includes(n)?'augment':n==='Revivify'?'revivify':n==='Spare the Dying'?'stabilize':n.startsWith('Power Word')?'powerWord':n==='Feather Fall'?'descend':areas.includes(n)?'areaSpell':offensive.includes(n)?'castCantrip':n==='Shield'?'incoming':
+    n==='Magic Missile'?'missiles':beams.includes(n)?'rays':n==='Vicious Mockery'?'mockery':boosts.includes(n)?'augment':n==='Revivify'?'revivify':n==='Spare the Dying'?'stabilize':n.startsWith('Power Word')?'powerWord':n==='Feather Fall'?'descend':areas.includes(n)?'areaSpell':offensive.includes(n)?'castCantrip':n==='Shield'?'incoming':
       ['Mass Healing Word','Mass Cure Wounds'].includes(n)?'groupHealing':'resolveSpell')
   return verified
 }

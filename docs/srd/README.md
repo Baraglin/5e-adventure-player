@@ -96,3 +96,7 @@ Class movement and saving throw proficiencies derive from the current progressio
 Uncanny Dodge halves the hit before defenses. For mixed damage with several odd components, the scenario assigns residual points explicitly by component index. Monk recovery distinguishes a selected legacy effect from removal of a modern condition at turn end.
 
 `provision` settles one day of intake in ounces and US fluid ounces. Supply consecutive day identifiers and hazard ordering. Legacy quantities between printed ration bands require explicit classification. Track locked Exhaustion by cause until full intake. Apply the day settlement before claiming corresponding recovery on a rest.
+
+`rays` uses separate indexed attack and damage evidence for Eldritch Blast, Scorching Ray and Guiding Bolt. An incomplete sequence commits no frame. Guiding Bolt and Vicious Mockery affect the next eligible attack roll, including misses, and expire at their respective turn boundaries.
+
+Magic Missile assigns simultaneous darts and settles Shield before damage. The trusted scenario must resolve the shared versus individual d4 and damage-source grouping questions. The source gives damage per dart and simultaneous timing. The grouping decision affects resistance rounding and concentration checks.

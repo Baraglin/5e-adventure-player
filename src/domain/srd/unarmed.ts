@@ -1,5 +1,5 @@
 import type {DodgeChoice,CheckInput} from './effects.ts'
-import {uncanny,elusive,parry,blurred,contest,Transition,distance,grappler,releaseBeyondReach,takeAttack} from './effects.ts'
+import {nextAttack,uncanny,elusive,parry,blurred,contest,Transition,distance,grappler,releaseBeyondReach,takeAttack} from './effects.ts'
 import type {Frame,Catalog,Sight} from './effects.ts'
 import {attack} from './conditions.ts'
 import {conditionImmune,creatureDamage,creatureSave} from './creatures.ts'
@@ -34,11 +34,12 @@ export function unarmed(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
   const {edition}=c.index
   if(cmd.kind==='damage'){
     if(![0,2,5].includes(cmd.cover)) throw Error('COVER')
+    const extra=nextAttack(attacker,victim)
     const resolve=(bonus:number)=>attack(c,a.status,b.status,{elusive:elusive(c,victim),distance:Math.ceil(feet),attackerVisibleToTarget:sight.visible(target,from,actor),
       attackerCanSeeTarget:sight.visible(actor,to,target),defenderDodging:f.battle.actors.find(x=>x.id===target)!.dodging,
       againstGrappler:grappler(attacker,target,false),againstCharmer:cmd.againstCharmer,
       fearVisible:cmd.fearVisible,canSeeInvisible:a.seeInvisible||cmd.canSeeInvisible},
-      {id,target:b.armor+cmd.cover+bonus,modifier,advantage:cmd.advantage,disadvantage:cmd.disadvantage||blurred(c,sight,actor,target,victim),
+      {id,target:b.armor+cmd.cover+bonus,modifier,advantage:cmd.advantage||extra.advantage,disadvantage:cmd.disadvantage||extra.disadvantage||blurred(c,sight,actor,target,victim),
         exhaustion:attacker.exhaustion},proof)
     let result=resolve(0)
     if(cmd.reaction){
