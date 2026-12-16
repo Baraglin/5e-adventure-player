@@ -88,7 +88,7 @@ type Event=
   | {kind:'spend',cost:'action'|'bonus',magic?:boolean}
   | {kind:'react',trigger:string}
   | {kind:'stand'}
-  | {kind:'move',feet:number,difficult:boolean,crawl?:boolean,drag?:boolean,space?:Space,stopInside?:boolean}
+  | {kind:'move',feet:number,difficult:boolean,crawl?:boolean,unspecialized?:boolean,drag?:boolean,space?:Space,stopInside?:boolean}
   | {kind:'condition'}
   | {kind:'act',cost:'action'|'bonus',effect:'Dash'|'Dodge'|'Disengage',bonusGranted:boolean}
 type Context={actor:string,speed:number,incapacitated:boolean}
@@ -137,7 +137,7 @@ export function turn(catalog:Catalog,state:Battle,context:Context,event:Event):B
     if(occupancy&&(!occupancy.pass||event.stopInside)) throw Error('OCCUPIED')
     const difficult=event.difficult||occupancy?.difficult
     if(difficult) requireRule(catalog,'Difficult Terrain')
-    return spend(bounded(event.feet,1,2147483647)*(1+Number(!!difficult)+Number(event.crawl===true)+Number(event.drag===true)))
+    return spend(bounded(event.feet,1,2147483647)*(1+Number(!!difficult)+Number(event.crawl===true)+Number(event.unspecialized===true)+Number(event.drag===true)))
   }
   if(event.kind==='attack'||event.kind==='spend'){
     const cost=event.kind==='attack'?'action':event.cost

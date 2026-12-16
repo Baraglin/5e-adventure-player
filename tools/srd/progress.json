@@ -73,7 +73,9 @@
     "aid-overlap-and-expiration",
     "false-life-and-retreat",
     "vision-spells",
-    "blur-and-protection-from-energy"
+    "blur-and-protection-from-energy",
+    "climbing-swimming-and-spider-climb",
+    "travel-gear-and-stealth"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -129,10 +131,10 @@
           "multiclassSlots": 20,
           "armor": 13,
           "skill": 18,
-          "section": 19,
+          "section": 20,
           "spellListRow": 778,
           "spell": 319,
-          "magicItem": 22,
+          "magicItem": 26,
           "resistanceOption": 30,
           "statblock": 319,
           "creaturePart": 647,
@@ -144,15 +146,15 @@
           "classSection": 18,
           "tableRow": 123,
           "multiclassSlots": 20,
-          "section": 8,
-          "spell": 31,
-          "magicItem": 22,
+          "section": 9,
+          "spell": 32,
+          "magicItem": 26,
           "resistanceOption": 30,
           "creaturePart": 647,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 935,
+        "verifiedRows": 941,
         "registered": 5573,
         "indexed": 5573,
         "byCategory": {
@@ -211,7 +213,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "aec2bd3a7226d04ae2b5ee00bd5250d5facb09454b901f704bdefb5d98ade361"
+        "sourceCoverage": "52f507d178c84c9591dd63c80b3f3cc15e75d939d5e8fde90e3f5c8cbfac4a9e"
       },
       "pages": 403,
       "differingPages": [
@@ -278,12 +280,12 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 935,
+      "verifiedCompleteEntries": 941,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "1c3fc64e7480422c9797879d07d390c8edcaaf5b1106c211438ead8d1d07ec10",
-          "indexBytes": 1464081,
+          "digest": "46c43e59bc2d16f2e388562315bb6bec85451ed9e15a8a538cd64686a8a2f510",
+          "indexBytes": 1464494,
           "partitionBytes": 3462192
         },
         "bytes": 7899,
@@ -345,8 +347,8 @@
           "statblock": 336,
           "creaturePart": 556,
           "condition": 14,
-          "glossary": 8,
-          "magicItem": 22,
+          "glossary": 11,
+          "magicItem": 26,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
@@ -356,15 +358,15 @@
           "multiclassSlots": 20,
           "levelFeature": 23,
           "inlineDefinition": 1,
-          "spell": 32,
+          "spell": 33,
           "creaturePart": 556,
           "condition": 5,
-          "glossary": 4,
-          "magicItem": 22,
+          "glossary": 7,
+          "magicItem": 26,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 849,
+        "verifiedRows": 857,
         "registered": 6393,
         "indexed": 6393,
         "byCategory": {
@@ -502,7 +504,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "63dae1866a0d32b62bf34e3d458a393f5e65be7b13030aabb49e97da87cbf051"
+        "sourceCoverage": "e1baffc4029ac84b5e49758cad8165f6a6828ff8d0e952b1b5b53449f8b9ca44"
       },
       "pages": 364,
       "differingPages": [],
@@ -571,12 +573,12 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 849,
+      "verifiedCompleteEntries": 857,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "7e0ec08f9bf6d94e1198615fd34836d53df78eb94e42e42267d0aa4d96dc4eed",
-          "indexBytes": 1644473,
+          "digest": "2b959643c9a28d6c516cbdd4af9bf1900cc7358018934b3da6a9d488f53a728f",
+          "indexBytes": 1644934,
           "partitionBytes": 3693984
         },
         "bytes": 7922,

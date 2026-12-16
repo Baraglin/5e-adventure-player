@@ -125,6 +125,10 @@ export type ItemRule=
   | {kind:'giant',scores:number[]}
   | {kind:'evasion'}
   | {kind:'resistance',form:'Armor'|'Ring'|'Potion',attune:boolean,options:string[]}
+  | {kind:'swimming',speed:40}
+  | {kind:'night',bonus:60}
+  | {kind:'silent',movementOnly:boolean}
+  | {kind:'slippers'}
   | {kind:'feather'}
   | {kind:'bracers',bonus:2}
   | {kind:'protection',bonus:number}

@@ -1,3 +1,4 @@
+import {traverse,stealth} from '../../src/domain/srd/traverse.ts'
 import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
 import {augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
@@ -19,7 +20,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const names=['Spare the Dying','Revivify','Feather Fall','Shield','Longstrider','Shield of Faith','Cure Wounds','Healing Word','Heal','Mass Heal','Lesser Restoration']
   names.push('Power Word Stun','Power Word Kill')
   if(modern) names.push('Power Word Heal')
-  const boosts=['Blur','Protection from Energy','False Life','See Invisibility','Darkvision','Expeditious Retreat']
+  const boosts=['Spider Climb','Blur','Protection from Energy','False Life','See Invisibility','Darkvision','Expeditious Retreat']
   names.push(...boosts,'Aid')
   const offensive=['Fire Bolt','Ray of Frost','Shocking Grasp','Sacred Flame','Poison Spray','Chill Touch']
   const areas=['Burning Hands','Lightning Bolt','Fireball','Circle of Death']
@@ -429,6 +430,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   assert.equal(locomotion(c,fallen.frame,1,'a',{...crawl,difficult:false}).battle.spent,10)
   assert.equal(locomotion(c,base,0,'a',{...crawl,difficult:false}).battle.spent,5)
   assert.deepEqual(moved.units.a.position,[0,5,0])
+  if(modern) verified.set(index.progression['travel:Crawling'][0],'locomotion')
   const upright=locomotion(c,moved,2,'a',{kind:'stand'})
   assert.equal(upright.battle.spent,30)
   assert.equal(project(c,upright,'a').status.has('Prone'),false)
@@ -724,6 +726,56 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const evidence={edition,id:'event/0',faces:[7]}
   const book=structuredClone(player)
   verifyRest(c,player)
+  const path={mode:'Climbing' as const,destination:[0,0,10] as const,feet:10,difficult:false,
+    specialSpeed:null,requiresAdhesion:false,check:null}
+  const wallPath={...path,requiresAdhesion:true}
+  assert.throws(()=>traverse(c,player,0,'a',wallPath),/SURFACE/)
+  const gearItem=(name:string)=>({owner:'a',instance:name,item:index.names[name].find(id=>!!index.items[id])!})
+  for(const movingSilently of [true,false]){
+    const worn=[gearItem('boots of elvenkind')]
+    const {silentFootsteps,result}=stealth(c,player,'a',{worn,bonds:[],slippery:false},
+      {id:'hide',training:'none',movingSilently,advantage:false,disadvantage:false,fearVisible:false,
+        target:15,jack:false,reliable:false},{id:'hide',edition,faces:modern||movingSilently?[3,15]:[3]})
+    assert.ok(silentFootsteps)
+    assert.ok(typeof result==='object'&&'success' in result)
+    assert.equal(result.success,modern||movingSilently)
+  }
+  const shoes=gearItem('slippers of spider climbing')
+  const gear={worn:[shoes],bonds:[shoes],slippery:false}
+  assert.equal(traverse(c,player,0,'a',{...wallPath,gear}).handsFree,true)
+  assert.throws(()=>traverse(c,player,0,'a',{...wallPath,gear:{...gear,slippery:true}}),/SURFACE/)
+  const swim=traverse(c,player,0,'a',{...path,mode:'Swimming',feet:40,destination:[0,40,0],
+    gear:{...gear,worn:[gearItem('ring of swimming')]}})
+  assert.equal(swim.frame!.battle.spent,40)
+  const spider={kind:'spider' as const,targets:[{target:'a',willing:true}]}
+  const sticky=boost('Spider Climb',spider)
+  const climbed=traverse(c,sticky,1,'a',wallPath)
+  assert.equal(climbed.kind,'moved')
+  assert.equal(climbed.handsFree,true)
+  assert.equal(climbed.frame.battle.spent,10)
+  assert.throws(()=>traverse(c,advance(sticky,3600),2,'a',wallPath),/SURFACE/)
+  const doubleClimb=()=>boost('Spider Climb',{...spider,targets:[...spider.targets,{target:'b',willing:true}]},base,3)
+  if(modern) assert.ok(project(c,doubleClimb(),'b').spider)
+  else assert.throws(doubleClimb)
+  for(const mode of ['Climbing','Swimming'] as const){
+    const route={...path,mode}
+    assert.equal(traverse(c,player,0,'a',route).frame!.battle.spent,20)
+    assert.equal(traverse(c,player,0,'a',{...route,difficult:true}).frame!.battle.spent,30)
+    assert.equal(traverse(c,player,0,'a',{...route,specialSpeed:20}).frame!.battle.spent,10)
+    const check={dc:modern?15:12,training:'proficient' as const,jack:false,reliable:false,
+      advantage:false,disadvantage:false,fearVisible:false}
+    const attempt=(n:number)=>traverse(c,player,0,'a',{...route,check},{edition,id:'event/0/athletics',faces:[n]})
+    assert.equal(attempt(check.dc-6).kind,'moved')
+    const miss=attempt(check.dc-7)
+    assert.equal(miss.kind,'failed')
+    assert.deepEqual(miss.frame.units.a.position,[0,0,0])
+    const npc=structuredClone(base)
+    npc.units.a.statblock=index.category.statblock[0]
+    assert.equal(traverse(c,npc,0,'a',{...route,check:{...check,training:null}}).kind,'roll')
+    assert.throws(()=>traverse(c,npc,0,'a',{...route,check}),/ATHLETICS/)
+    verified.set(index.progression['travel:'+mode][0],'traverse')
+    if(modern) assert.throws(()=>traverse(c,player,0,'a',{...route,check:{...check,dc:14}}),/DC/)
+  }
   const ground={liquid:false,defenses:{immune:false,vulnerable:false,resistant:false}}
   const assault={actor:'a',target:'b',kind:'damage' as const,advantage:false,disadvantage:false,
     fearVisible:false,againstCharmer:false,canSeeInvisible:true,cover:0 as const,defenses:ground.defenses}

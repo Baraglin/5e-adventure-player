@@ -29,7 +29,7 @@ export function validateBonds(catalog:Catalog,bonds:readonly Bond[]){
   const owners=new Map<string,Set<string>>()
   for(const {owner,instance,item} of bonds){
     const entry=rule(catalog,item)
-    if(!owner||!instance||instances.has(instance)||['potion','study','duration','giant'].includes(entry.kind)||entry.kind==='resistance'&&!entry.attune) throw Error('BOND')
+    if(!owner||!instance||instances.has(instance)||['night','silent','swimming','potion','study','duration','giant'].includes(entry.kind)||entry.kind==='resistance'&&!entry.attune) throw Error('BOND')
     instances.add(instance)
     const keys=owners.get(owner)??new Set<string>()
     if(keys.has(item)||keys.size>=3) throw Error('ATTUNEMENT_LIMIT')
@@ -258,4 +258,38 @@ export function studyBook(catalog:Catalog,log:StudyLog,score:number,maximum:numb
   const next=book.raisesLimit?Math.min(30,maximum+2):maximum
   return {reader:log.reader,item:log.item,ability:book.ability,score:Math.min(30,score+2),
     maximum:next,availableAt:bounded(centuryAfter(previous),previous+1,Number.MAX_SAFE_INTEGER)}
+}
+
+// Resolve the currently worn travel items from the inventory owner's snapshot.
+// Removing an item or losing attunement takes effect on the next projection.
+export function travelGear(c:Catalog,owner:string,worn:readonly Bond[],bonds:readonly Bond[],
+  context:{darkvision:number,swimSpeed:number,movingSilently:boolean,slippery:boolean}){
+  validateBonds(c,bonds)
+  bounded(worn.length,0,4)
+  const seen=new Set<string>()
+  const instances=new Set<string>()
+  let footwear=false,silent=false,stealthAdvantage=false,spider=false
+  let darkvision=bounded(context.darkvision,0,2147483647)
+  let swimSpeed=bounded(context.swimSpeed,0,2147483647)
+  for(const entry of worn){
+    const {item,instance}=entry
+    if(!instance||!owner||entry.owner!==owner||seen.has(item)||instances.has(instance)) throw Error('WORN')
+    seen.add(item)
+    instances.add(instance)
+    const spec=rule(c,item)
+    switch(spec.kind){
+      case 'night':darkvision=bounded(darkvision+spec.bonus,0,2147483647);break
+      case 'swimming':swimSpeed=Math.max(swimSpeed,spec.speed);break
+      case 'silent':case 'slippers':
+        if(footwear) throw Error('FOOTWEAR')
+        footwear=true
+        if(spec.kind==='silent'){
+          silent=true
+          stealthAdvantage=!spec.movementOnly||context.movingSilently===true
+        }else spider=context.slippery===false&&bonds.some(b=>b.owner===owner&&b.instance===instance&&b.item===item)
+        break
+      default:throw Error('TRAVEL_ITEM')
+    }
+  }
+  return {darkvision,swimSpeed,silent,stealthAdvantage,spider}
 }

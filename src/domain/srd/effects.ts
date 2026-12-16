@@ -26,6 +26,7 @@ type Energy=typeof energies[number]
 type Effect={source:string,owner:string,until:Deadline,focus?:string}&(
   | {kind:'condition',id:string,endSave?:number,hold?:{key:string,dc:number|null,reach:number,hand?:string}}
   | {kind:'falseLife'|'retreat'|'seeInvisible'}
+  | {kind:'spider'}
   | {kind:'blur'}
   | {kind:'energy',damage:Energy}
   | {kind:'aid',amount:number}
@@ -91,7 +92,7 @@ export function project(c:Catalog,f:Frame,key:string){
   else armor+=v
   const seeInvisible=u.effects.some(e=>e.kind==='seeInvisible')
   const darkvision=u.effects.reduce((n,e)=>e.kind==='darkvision'?Math.max(n,e.feet):n,0)
-  return {status,armor,seeInvisible,etherealSight:seeInvisible,darkvision,speed:u.effects.some(e=>e.kind==='immobile')||status.zeroSpeed||status.cannotMove?0:Math.max(0,speed),
+  return {status,armor,spider:u.effects.some(e=>e.kind==='spider'),seeInvisible,etherealSight:seeInvisible,darkvision,speed:u.effects.some(e=>e.kind==='immobile')||status.zeroSpeed||status.cannotMove?0:Math.max(0,speed),
     shield,noHealing,noReaction:noReaction||status.incapacitated,
     noOpportunity:noOpportunity||noReaction||status.incapacitated}
 }
@@ -1106,6 +1107,7 @@ export function revivify(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Casti
 }
 
 type Augment=
+  | {kind:'spider',targets:{target:string,willing:boolean}[]}
   | {kind:'energy',target:string,willing:boolean,damage:Energy}
   | {kind:'blur'}
   | {kind:'vision',target:string,willing:boolean}
@@ -1121,6 +1123,19 @@ export function augment(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Castin
   const modern=c.index.edition==='2024'
   const timed=(seconds:number)=>({source,owner:actor,until:{kind:'time' as const,at:f.time+seconds}})
   switch(choice.kind){
+    case 'spider':{
+      const {targets}=choice
+      bounded(targets.length,1,modern?level-1:1)
+      if(name!=='Spider Climb'||new Set(targets.map(x=>x.target)).size!==targets.length) throw Error('SPELL')
+      t.focus(actor,{kind:'begin',effect:t.id,expiresAt:f.time+3600})
+      for(const {target,willing} of targets){
+        const u=t.get(target)
+        if(willing!==true||u.health.status==='dead'||!sight.touch(actor,target)||
+          !sight.clear(caster.position,u.position)) throw Error('TARGET')
+        t.add(target,{...timed(3600),kind:'spider',focus:t.id})
+      }
+      break
+    }
     case 'blur':
       if(name!=='Blur') throw Error('SPELL')
       t.focus(actor,{kind:'begin',effect:t.id,expiresAt:f.time+60})

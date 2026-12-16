@@ -76,3 +76,7 @@ Review remaining wrapped and uncaptioned tables, embedded content, inline except
 `augment` resolves False Life, Expeditious Retreat, Darkvision and See Invisibility. Sight providers combine projected magical senses with intrinsic senses and world visibility. `resolveSpell` settles Aid using the strongest active increase, including expiration without a damage event.
 
 Blur requires the sight provider to report how the attacker perceives the target. Protection from Energy contributes resistance before damage settlement for area, cantrip and creature attacks. Both effects end with concentration.
+
+`traverse` resolves a climbing or swimming segment. The world supplies surface constraints, selected movement speed and any required Athletics check. Failed checks leave position unchanged for scenario adjudication. Spider Climb grants hands-free wall and ceiling movement at walking speed while concentration holds.
+
+`travelGear` projects Goggles of Night, Boots of Elvenkind, Ring of Swimming and Slippers of Spider Climbing from the current worn inventory and bonds. `stealth` applies edition-specific advantage to Dexterity (Stealth) checks.

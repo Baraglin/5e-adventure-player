@@ -217,6 +217,12 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     }
     if(category===(edition==='2014'?'section':'glossary')&&['Long Rest','Short Rest'].includes(name))
       put(index.progression,'rest:'+name,id)
+    if(category==='glossary'&&name==='Crawling') put(index.progression,'travel:Crawling',id)
+    if(category==='skill'&&['Athletics','Stealth'].includes(name)) put(index.progression,'travel:'+name,id)
+    for(const mode of ['Climbing','Swimming']){
+      if(edition==='2014'?category==='section'&&name==='Climbing, Swimming, and Crawling':
+        category==='glossary'&&name===mode) put(index.progression,'travel:'+mode,id)
+    }
     if(name==='Slow Fall'&&(category==='classSection'||category==='levelFeature'))
       put(index.progression,'monk:slowFall',id)
     if(edition==='2014'?name==='Falling'&&category==='section':name==='Falling [Hazard]'&&category==='glossary'){
@@ -281,6 +287,19 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
           const scores=[...body.matchAll(/\b(2[13579])\b/g)].map(m=>Number(m[1]))
           assert.deepEqual(scores,[21,23,25,27,29])
           index.items[id]={kind:'belt',scores}
+        }else if(name==='Ring of Swimming'){
+          assert(/swim(ming)? speed of 40 feet/i.test(body))
+          index.items[id]={kind:'swimming',speed:40}
+        }else if(name==='Goggles of Night'){
+          assert.equal(body.match(/60 feet/g)?.length,2)
+          index.items[id]={kind:'night',bonus:60}
+        }else if(name==='Boots of Elvenkind'){
+          assert(body.includes('steps make no sound')&&body.includes('Dexterity (Stealth)'))
+          assert.equal(body.includes('moving silently'),edition==='2014')
+          index.items[id]={kind:'silent',movementOnly:edition==='2014'}
+        }else if(name==='Slippers of Spider Climbing'){
+          assert(body.includes('hands free')&&body.includes('ice or oil'))
+          index.items[id]={kind:'slippers'}
         }else if(name==='Ring of Feather Falling'){
           assert(body.includes('60 feet per round')&&body.includes('no damage from falling'))
           index.items[id]={kind:'feather'}
@@ -296,7 +315,8 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
           assert(doses.every(d=>d.count>0&&d.count<=10&&d.bonus<=20))
           index.items[id]={kind:'potion',doses}
         }
-        if(index.items[id]&&index.items[id].kind!=='resistance'&&index.items[id].kind!=='study'&&data.itemType!=='Potion') assert(/requires attunement/i.test(body))
+        if(index.items[id]&&['night','swimming','silent'].includes(index.items[id].kind)) assert(!data.attunementMention)
+        else if(index.items[id]&&index.items[id].kind!=='resistance'&&index.items[id].kind!=='study'&&data.itemType!=='Potion') assert(/requires attunement/i.test(body))
         break
       }
       case 'armor': {

@@ -2,17 +2,35 @@ import {studyBook,timedDose,potionEffects} from '../../src/domain/srd/items.ts'
 import {initiative} from '../../src/domain/srd/combat.ts'
 import {resistanceOption,consumeResistance,resist,evade,dawn} from '../../src/domain/srd/items.ts'
 import assert from 'node:assert/strict'
-import {attune,drink,wornEffects} from '../../src/domain/srd/items.ts'
+import {travelGear,attune,drink,wornEffects} from '../../src/domain/srd/items.ts'
 
 export function verifyItems(catalog:Parameters<typeof attune>[0]){
   const {index}=catalog
   const {edition}=index
   const keys=Object.keys(index.items)
-  assert.equal(keys.length,22)
+  assert.equal(keys.length,26)
   const id=(name:string)=>index.names[name].find(k=>keys.includes(k))!
   const rest={uninterrupted:true,focused:true}
   const equip=(item:string,instance=item,owner='a')=>({kind:'attune' as const,rest,contact:true,eligible:true,
     identifiedDuringRest:false,bond:{item,instance,owner}})
+  const goggles=equip(id('goggles of night')).bond
+  const fins=equip(id('ring of swimming')).bond
+  const boots=equip(id('boots of elvenkind')).bond
+  const slippers=equip(id('slippers of spider climbing')).bond
+  const travelContext={darkvision:0,swimSpeed:0,movingSilently:false,slippery:false}
+  const travel=[goggles,fins,boots]
+  for(const entry of travel) assert.throws(()=>attune(catalog,[],equip(entry.item)),/BOND/)
+  const active=travelGear(catalog,'a',travel,[],travelContext)
+  assert.deepEqual(active,{darkvision:60,swimSpeed:40,silent:true,stealthAdvantage:edition==='2024',spider:false})
+  const enhanced=travelGear(catalog,'a',travel,[],{...travelContext,darkvision:90,swimSpeed:60,movingSilently:true})
+  assert.equal(enhanced.darkvision,150)
+  assert.equal(enhanced.swimSpeed,60)
+  assert.equal(enhanced.stealthAdvantage,true)
+  assert.throws(()=>travelGear(catalog,'a',[boots,slippers],[slippers],travelContext),/FOOTWEAR/)
+  assert.throws(()=>travelGear(catalog,'b',travel,[],travelContext),/WORN/)
+  assert.equal(travelGear(catalog,'a',[slippers],[],travelContext).spider,false)
+  assert.equal(travelGear(catalog,'a',[slippers],[slippers],travelContext).spider,true)
+  assert.equal(travelGear(catalog,'a',[slippers],[slippers],{...travelContext,slippery:true}).spider,false)
   const scores={Strength:11,Dexterity:12,Constitution:13,Intelligence:14,Wisdom:15,Charisma:16}
   const ring=id('ring of protection')
   const cloak=id('cloak of protection')

@@ -1,0 +1,81 @@
+import {character} from './character.ts'
+import {creatureSkill} from './creatures.ts'
+import {travelGear} from './items.ts'
+import {turn} from './combat.ts'
+import {unit,project,Transition,distance,releaseBeyondReach} from './effects.ts'
+import type {Frame,Catalog} from './effects.ts'
+import {bounded,resolveSource} from './registry.ts'
+import type {Evidence} from './rules.ts'
+
+type Skill=Parameters<ReturnType<typeof character>['skillTest']>[2]
+type Route={
+  gear?:{worn:Parameters<typeof travelGear>[2],bonds:Parameters<typeof travelGear>[3],slippery:boolean},
+  mode:'Climbing'|'Swimming',destination:Frame['units'][string]['position'],feet:number,
+  difficult:boolean,specialSpeed:number|null,requiresAdhesion:boolean,
+  check:null|{dc:number,training:Skill|null,jack:boolean,reliable:boolean,advantage:boolean,
+    disadvantage:boolean,fearVisible:boolean}
+}
+
+// The world provides one homogeneous segment, any intrinsic movement speed
+// in use, and the explicit GM decision on slippery surfaces or rough water.
+export function traverse(c:Catalog,f:Frame,revision:number,actor:string,path:Route,proof?:Evidence){
+  const t=new Transition(c,f,revision)
+  const u=t.get(actor)
+  const view=t.view(actor)
+  const {mode,check,feet,destination}=path
+  const keys=c.index.progression['travel:'+mode]
+  if(keys?.length!==1||!['Climbing','Swimming'].includes(mode)) throw Error('MODE')
+  resolveSource(c.index,c.rules.edition,keys[0],c.load)
+  const gear=path.gear&&travelGear(c,actor,path.gear.worn,path.gear.bonds,
+    {darkvision:view.darkvision,swimSpeed:0,slippery:path.gear.slippery,movingSilently:false})
+  const spider=(view.spider||!!gear?.spider)&&mode==='Climbing'
+  if(path.requiresAdhesion&&!spider) throw Error('SURFACE')
+  if(!view.speed||view.status.has('Prone')||distance(u.position,destination)>feet) throw Error('MOVEMENT')
+  const special=Math.max(mode==='Swimming'?gear?.swimSpeed??0:0,
+    path.specialSpeed===null?0:bounded(path.specialSpeed,1,2147483647))
+  const speed=spider?Math.max(special,view.speed):special||view.speed
+  const battle=turn(c,f.battle,{actor,speed,incapacitated:view.status.incapacitated},
+    {kind:'move',feet,difficult:path.difficult,unspecialized:!special&&!spider})
+  if(check){
+    if(c.index.edition==='2024'&&check.dc!==15) throw Error('DC')
+    const skills=c.index.progression['travel:Athletics']
+    if(skills?.length!==1||typeof check.fearVisible!=='boolean') throw Error('ATHLETICS')
+    const test={
+      id:t.id+'/athletics',target:check.dc,advantage:check.advantage,exhaustion:u.exhaustion,
+      disadvantage:check.disadvantage||view.status.poisoned||view.status.has('Frightened')&&check.fearVisible
+    }
+    let roll
+    if(u.hero&&check.training!==null)
+      roll=character(c,c.index.edition).skillTest(u.hero.training,skills[0],check.training,test,proof,
+        {jack:check.jack,reliable:check.reliable})
+    else if(!u.hero&&u.statblock&&check.training===null&&!check.jack&&!check.reliable)
+      roll=creatureSkill(c,u.statblock,skills[0],'bright',{...test,reliesOn:[]},proof)
+    else throw Error('ATHLETICS')
+    if(typeof roll!=='object') throw Error('ATHLETICS')
+    if(!('success' in roll)) return {kind:'roll',request:roll} as const
+    // A failed check authorizes no traversal. The scenario owns consequences.
+    if(!roll.success) return {kind:'failed',frame:t.frame,source:keys[0]} as const
+  }else if(proof) throw Error('UNREQUESTED')
+  t.frame.battle=battle
+  u.position=[...destination]
+  releaseBeyondReach(t,actor)
+  return {kind:'moved',frame:t.frame,handsFree:spider} as const
+}
+
+// A Dexterity (Stealth) check is distinct from the decision whether hiding
+// is possible. Silence suppresses footsteps, not sight or other noise.
+export function stealth(c:Catalog,f:Frame,actor:string,gear:NonNullable<Route['gear']>,
+  check:{id:string,training:Skill,movingSilently:boolean,advantage:boolean,disadvantage:boolean,
+    fearVisible:boolean,target:number,jack:boolean,reliable:boolean},proof?:Evidence){
+  const u=unit(f,actor)
+  const skills=c.index.progression['travel:Stealth']
+  if(f.battle.source!==c.index.source||!u.hero||skills?.length!==1) throw Error('STEALTH')
+  const view=project(c,f,actor)
+  const effects=travelGear(c,actor,gear.worn,gear.bonds,{darkvision:view.darkvision,swimSpeed:0,
+    movingSilently:check.movingSilently,slippery:gear.slippery})
+  const result=character(c,c.index.edition).skillTest(u.hero.training,skills[0],check.training,{
+    id:check.id,target:check.target,advantage:check.advantage||effects.stealthAdvantage,
+    disadvantage:check.disadvantage||view.status.poisoned||view.status.has('Frightened')&&check.fearVisible,
+    exhaustion:u.exhaustion},proof,{jack:check.jack,reliable:check.reliable})
+  return {result,silentFootsteps:effects.silent}
+}

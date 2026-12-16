@@ -170,7 +170,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
       r.id===index.progression['casting:concentration'][0]?'concentrate':
       r.category==='condition'&&name!=='Exhaustion'?'conditions':
       action?(['Initiative','Surprise'].includes(action)?'initiative':action==='Opportunity Attacks'?'opportunity':'turn'):
-      item?({feather:'descend',bracers:'wornEffects',potion:'drink',evasion:'evade',resistance:'resist',study:'studyBook',duration:'timedDose',
+      item?({night:'travelGear',swimming:'travelGear',silent:'travelGear',slippers:'travelGear',feather:'descend',bracers:'wornEffects',potion:'drink',evasion:'evade',resistance:'resist',study:'studyBook',duration:'timedDose',
         giant:'timedDose',floor:'wornEffects',protection:'wornEffects',belt:'wornEffects'}[item.kind]):
       tables.get(table)??(Object.hasOwn(index.healing,r.id)?'heal':
         r.category==='statblock'?'creatureHP':
