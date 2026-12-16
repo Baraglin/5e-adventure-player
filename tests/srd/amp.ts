@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {adjudicate} from '../../src/domain/srd/amp.ts'
+import {adjudicate,settle} from '../../src/domain/srd/amp.ts'
 import type {Hero} from '../../src/domain/srd/amp.ts'
 import type {Progression} from '../../src/domain/srd/character.ts'
 
@@ -44,4 +44,26 @@ export function verifyAmp(catalog:Parameters<typeof adjudicate>[0],progression:P
   assert.deepEqual(adjudicate(catalog,grant,input).grant,{target:'a',item:'item:coin',quantity:2})
   assert.equal(adjudicate(catalog,{...grant,heroes:[{...hero,entitled:false}]},input).tag,'blocked')
   assert.throws(()=>adjudicate(catalog,grant,{treasure:new Set()}),/ITEM/)
+  const state={revision:2,heroes:[hero,other],inventory:new Map(),receipts:new Map()}
+  assert.equal(settle(catalog,state,save,input).state,state)
+  const saved=settle(catalog,state,save,{...input,evidence:[roll(0,10),roll(1,11)]})
+  saved.outcome.failedSave!.failures.length=0
+  assert.deepEqual(saved.state.prior!.failures,['a'])
+  const applied=settle(catalog,saved.state,hit,damage)
+  assert.equal(applied.state.revision,4)
+  assert.equal(applied.state.prior,undefined)
+  assert.deepEqual(applied.state.heroes.map(h=>[h.health.hp,h.version]),[[0,2],[5,1]])
+  assert.throws(()=>settle(catalog,applied.state,hit,damage),/STALE/)
+  assert.throws(()=>settle(catalog,applied.state,{...hit,revision:4},damage),/PREDECESSOR/)
+  const reward={...grant,reward:'reward:first'}
+  const awarded=settle(catalog,state,reward,input)
+  assert.equal(awarded.state.inventory.get('a')!.get('item:coin'),2)
+  assert.equal(state.inventory.size,0)
+  assert.equal(awarded.state.heroes[0].version,2)
+  assert.throws(()=>settle(catalog,awarded.state,{...reward,revision:3},input),/RECEIPT/)
+  const none={...state,heroes:[{...hero,entitled:false}]}
+  assert.equal(settle(catalog,none,reward,input).state,none)
+  const full={...state,inventory:new Map([['a',new Map([['item:coin',2147483647]])]])}
+  assert.throws(()=>settle(catalog,full,reward,input),/RANGE/)
+  assert.equal(full.receipts.size,0)
 }

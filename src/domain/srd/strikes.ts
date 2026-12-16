@@ -15,12 +15,12 @@ type Target={
   health:Health,statblock?:string,defenses:Partial<Record<Damage,Flags>>
 }
 type Intent={
-  id:string,attacker:string,form?:string,action:string,actor:Parameters<typeof attack>[1],
+  id:string,attacker:string,form?:string,ranged?:{threatened:boolean},action:string,actor:Parameters<typeof attack>[1],
   allies:Parameters<typeof packAdvantage>[2],context:Parameters<typeof attack>[3],
   advantage:boolean,disadvantage:boolean,exhaustion:number,source:Parameters<typeof creatureDamage>[4],
   target:Target
 }
-type Proof={attack:Evidence,damage?:Evidence[]}
+type Proof={attack:Evidence,damage?:Evidence[],save?:Evidence}
 
 // Authorize the actor, action cost and target before submitting this immutable
 // intent. Resolve interruptions before applying the proposed health transition.
@@ -32,13 +32,16 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   if(!id||id.length>96||!target.id||!spec||row.data.parent!==attacker||index.source!==rules.source)
     throw Error('STRIKE_BINDING')
   if(spec.forms&&(!intent.form||!spec.forms.includes(intent.form))) throw Error('FORM')
+  const ranged=intent.ranged
+  if(ranged?(!spec.range||typeof ranged.threatened!=='boolean'):!spec.reach) throw Error('ATTACK_MODE')
+  const penalty=ranged&&(ranged.threatened||context.distance>spec.range!.normal)
   if(!['object','creature'].includes(target.kind)||target.kind==='object'&&(spec.creatureOnly||target.statblock)||
-    context.distance>spec.reach||!intent.source.attack) throw Error('TARGET')
+    context.distance>(ranged?spec.range!.long:spec.reach)||!intent.source.attack) throw Error('TARGET')
   validateHealth(target.health)
   if(target.health.status==='dead'||proof&&!proof.attack) throw Error('STRIKE_CONTEXT')
   const roll=attack(catalog,actor,target.status,context,{id:id+'/attack',target:target.armor,modifier:spec.modifier,
     advantage:intent.advantage||packAdvantage(catalog,attacker,allies),
-    disadvantage:intent.disadvantage,exhaustion:intent.exhaustion},proof?.attack)
+    disadvantage:intent.disadvantage||!!penalty,exhaustion:intent.exhaustion},proof?.attack)
   if(typeof roll!=='object') throw Error('STRIKE_ROLL')
   if(!('success' in roll)) return {kind:'attack',roll} as const
   if(typeof roll.critical!=='boolean') throw Error('STRIKE_ROLL')
@@ -73,7 +76,7 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   })
   // Object destruction and creature death policy belong to the target domain.
   const health=target.kind==='creature'?changeHealth(target.health,{kind:'hit',amount,critical:roll.critical}):undefined
-  return {kind:'hit',roll,components,amount,health} as const
+  return {kind:'hit',roll,components,amount,health,prone:spec.prone} as const
 }
 
 type Battle=Parameters<typeof turn>[1]

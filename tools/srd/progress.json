@@ -46,7 +46,14 @@
     "area-healing-and-cantrip-impacts",
     "form-restricted-melee-and-series-commit",
     "second-wind-and-tactical-shift",
-    "inventory-dose-and-study-commit"
+    "inventory-dose-and-study-commit",
+    "legendary-boundaries-and-use-pools",
+    "tail-pounce-detect",
+    "ranged-and-dual-mode-attacks",
+    "knockdown-crawl-and-standing",
+    "recharging-breath-areas",
+    "four-damage-area-spells",
+    "amp-slice-ledger"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -66,9 +73,12 @@
           "blocked": 0
         },
         "strikeChecks": {
-          "simple": 289,
+          "simple": 290,
           "paired": 40,
-          "multi": 34
+          "multi": 35,
+          "ranged": 34,
+          "dual": 7,
+          "knockdowns": 7
         },
         "traitChecks": {
           "amphibious": 30,
@@ -104,7 +114,8 @@
           "magicItem": 20,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 539,
+          "creaturePart": 647,
+          "legendaryBudget": 30,
           "condition": 14
         },
         "verifiedByCategory": {
@@ -113,15 +124,16 @@
           "multiclassSlots": 20,
           "tableRow": 80,
           "section": 3,
-          "spell": 15,
+          "spell": 19,
           "magicItem": 20,
           "resistanceOption": 30,
-          "creaturePart": 539,
-          "condition": 4
+          "creaturePart": 647,
+          "legendaryBudget": 30,
+          "condition": 5
         },
-        "verifiedRows": 714,
-        "registered": 5500,
-        "indexed": 5500,
+        "verifiedRows": 857,
+        "registered": 5530,
+        "indexed": 5530,
         "byCategory": {
           "legal": 1,
           "frontMatter": 2,
@@ -151,6 +163,7 @@
           "resistanceOption": 30,
           "statblock": 319,
           "creaturePart": 1432,
+          "legendaryBudget": 30,
           "creatureOption": 47,
           "condition": 15
         },
@@ -177,7 +190,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "c4dc91e50d390bee937cc7d299b2c64610a462dbe3776b1ffabd495b69bf1115"
+        "sourceCoverage": "6a910e365f0d69db3505a34cadc7fedcd4adb0ded515e96648a0be3df2b0ca0e"
       },
       "pages": 403,
       "differingPages": [
@@ -244,13 +257,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 714,
+      "verifiedCompleteEntries": 857,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "0cc9d2c887212a8b73636756d014f37a91f75e2b75dd2401c4417aba66339c55",
-          "indexBytes": 1431160,
-          "partitionBytes": 3425982
+          "digest": "f3ba487ac6e83073a050916211afb1d0453f32048b2f9b5a5f662b8667ff2109",
+          "indexBytes": 1443345,
+          "partitionBytes": 3447745
         },
         "bytes": 7899,
         "normalized": 4370,
@@ -271,8 +284,11 @@
         },
         "strikeChecks": {
           "simple": 132,
-          "paired": 89,
-          "multi": 48
+          "paired": 90,
+          "multi": 53,
+          "ranged": 47,
+          "dual": 13,
+          "knockdowns": 17
         },
         "traitChecks": {
           "spider": 15,
@@ -305,11 +321,12 @@
           "armor": 13,
           "spell": 336,
           "statblock": 336,
-          "creaturePart": 414,
+          "creaturePart": 542,
           "condition": 14,
           "glossary": 4,
           "magicItem": 20,
-          "resistanceOption": 30
+          "resistanceOption": 30,
+          "legendaryBudget": 30
         },
         "verifiedByCategory": {
           "tableRow": 90,
@@ -317,16 +334,17 @@
           "multiclassSlots": 20,
           "levelFeature": 5,
           "inlineDefinition": 1,
-          "spell": 15,
-          "creaturePart": 414,
-          "condition": 4,
+          "spell": 19,
+          "creaturePart": 542,
+          "condition": 5,
           "glossary": 2,
           "magicItem": 20,
-          "resistanceOption": 30
+          "resistanceOption": 30,
+          "legendaryBudget": 30
         },
-        "verifiedRows": 602,
-        "registered": 6330,
-        "indexed": 6330,
+        "verifiedRows": 765,
+        "registered": 6360,
+        "indexed": 6360,
         "byCategory": {
           "legal": 1,
           "contents": 2,
@@ -358,6 +376,7 @@
           "condition": 15,
           "magicItem": 258,
           "resistanceOption": 30,
+          "legendaryBudget": 30,
           "creatureOption": 11
         },
         "creatureSections": {
@@ -461,7 +480,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "af2d8d0bf50b5248a181bb51da06d5a397312ab5a0108eaa986eae1c149aff70"
+        "sourceCoverage": "dd11ba7175cefd850714c6d119d9d34cbf596838a897cbc808faf31c77657fdc"
       },
       "pages": 364,
       "differingPages": [],
@@ -530,13 +549,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 602,
+      "verifiedCompleteEntries": 765,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "421cffea776f1123c8e7fd7d3b64ddadf17df6bf81f3b77ff77e8a61d60ad37d",
-          "indexBytes": 1615521,
-          "partitionBytes": 3652325
+          "digest": "8571e041bfdc548ce664735687d6ad652f0360f5bb29ffea88f667db099c7ea3",
+          "indexBytes": 1627303,
+          "partitionBytes": 3679717
         },
         "bytes": 7922,
         "normalized": 4396,

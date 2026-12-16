@@ -1,3 +1,7 @@
+import {execute} from './rules.ts'
+import {sizes} from './registry.ts'
+import {conditionImmune,creatureSave,creatureSkill} from './creatures.ts'
+import {changeSlots} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {turn} from './combat.ts'
 import {concentrate} from './concentration.ts'
@@ -8,7 +12,7 @@ import type {Health} from './vitality.ts'
 import type {Evidence} from './rules.ts'
 import {heal} from './healing.ts'
 import {cantrip} from './cantrips.ts'
-import {beginSeries,nextStrike} from './strikes.ts'
+import {beginSeries,nextStrike,strike} from './strikes.ts'
 import {fighter} from './fighter.ts'
 import {doseActive,drink,timedDose,studyBook,potionEffects} from './items.ts'
 
@@ -23,7 +27,7 @@ type Effect={source:string,owner:string,until:Deadline,focus?:string}&(
   | {kind:'speed'|'armor',amount:number}
   | {kind:'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
 export type Unit={
-  hero?:Hero,
+  size?:typeof sizes[number],strengthSave?:number,hero?:Hero,discharged?:string,legendary?:{spent:number,round:number,turn:number},
   statblock?:string,form?:string,health:Health,type:'undead'|'construct'|'other',position:Point,speed:number,armor:number,
   focus:Parameters<typeof concentrate>[1],effects:Effect[],
   resources:Resources,ready:{spell:string,classId:string,modifier:number}[],
@@ -135,11 +139,11 @@ export class Transition {
     if(result.ended) for(const target of Object.values(this.frame.units))
       target.effects=target.effects.filter(e=>e.owner!==actor||e.focus!==result.ended)
   }
-  hit(target:string,amount:number,critical:boolean,proof?:Evidence){
+  hit(target:string,amount:number,critical:boolean,proof?:Evidence,request=this.id+'/focus'){
     const u=this.get(target)
     u.health=changeHealth(u.health,{kind:'hit',amount,critical})
     this.refresh(target)
-    if(u.focus&&amount>0) this.focus(target,{kind:'damage',amount,id:this.id+'/focus',
+    if(u.focus&&amount>0) this.focus(target,{kind:'damage',amount,id:request,
       modifier:u.constitutionSave,advantage:u.saveAdvantage,disadvantage:u.saveDisadvantage,exhaustion:u.exhaustion},proof)
     else if(proof) throw Error('UNREQUESTED')
   }
@@ -147,7 +151,7 @@ export class Transition {
     const u=this.get(target)
     if(!this.view(target).noHealing) u.health=changeHealth(u.health,{kind:'heal',amount})
   }
-  advance(to:number,endTurn:boolean){
+  advance(to:number,endTurn:boolean,recharge?:Evidence){
     const f=this.frame
     f.time=bounded(to,f.time,Number.MAX_SAFE_INTEGER)
     const old=f.battle
@@ -158,6 +162,14 @@ export class Transition {
       f.battle=turn(this.catalog,old,{actor,speed:view.speed,incapacitated:view.status.incapacitated},{kind:'end'})
     }
     const next=f.battle.actors[f.battle.current].id
+    const active=this.get(next)
+    if(endTurn) delete active.legendary
+    if(endTurn&&active.discharged){
+      const spec=resolveSource(this.catalog.index,this.catalog.index.edition,active.discharged,this.catalog.load)
+      if(!spec.breath||spec.data.parent!==active.statblock||!recharge||recharge.edition!==this.catalog.index.edition||
+        recharge.id!==this.id+'/recharge'||recharge.faces.length!==1) throw Error('RECHARGE')
+      if(bounded(recharge.faces[0],1,6)>=5) delete active.discharged
+    }else if(recharge) throw Error('UNREQUESTED')
     for(const [key,u] of Object.entries(f.units)){
       if(u.hero) u.hero.doses=u.hero.doses.filter(d=>doseActive(this.catalog,d,to))
       if(u.focus) this.focus(key,{kind:'time'})
@@ -186,7 +198,7 @@ type Incoming={kind:'hit',total:number,critical:boolean}|{kind:'magicMissile'}
 
 // Only trusted combat resolution supplies an incoming event. Damage is
 // post-defense and is committed together with any reaction and focus save.
-function pay(t:Transition,cmd:Casting,event?:Incoming['kind']){
+export function pay(t:Transition,cmd:Casting,event?:Incoming['kind']){
   const {actor,spell,classId,slot}=cmd
   const caster=t.get(actor)
   const ready=caster.ready.find(x=>x.spell===spell&&x.classId===classId)
@@ -405,14 +417,14 @@ function cover(value:number){
   return value
 }
 type StrikeIntent=Parameters<typeof nextStrike>[3]
-type Melee=Pick<StrikeIntent,'action'|'allies'|'advantage'|'disadvantage'|'source'>&
+type StrikeCommand=Pick<StrikeIntent,'ranged'|'action'|'allies'|'advantage'|'disadvantage'|'source'>&
   Pick<Contest,'againstGrappler'|'againstCharmer'|'fearVisible'|'canSeeInvisible'|'coverAC'>&{
     actor:string,start?:string,target:string,defenses:StrikeIntent['target']['defenses']
   }
 
 // Open once with the Action record. Remaining steps are selected only from
 // the stored sequence. Resolve a Shield interruption before requesting damage.
-export function melee(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Melee,
+export function creatureAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:StrikeCommand,
   proof?:Parameters<typeof nextStrike>[4],reaction?:Omit<Casting,'actor'>,focus?:Evidence){
   const t=new Transition(c,f,revision)
   const {actor,target,action}=cmd
@@ -429,6 +441,52 @@ export function melee(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Melee,
   }
   const series=state.series
   if(!series||series.owner!==actor||series.attacker!==caster.statblock) throw Error('SERIES')
+  return attackTarget(t,sight,cmd,proof,reaction,focus,series)
+}
+
+type Path={destination:Point,cost:(from:Point,to:Point)=>number}
+
+// Called by the turn owner exclusively during the outgoing turn's closing
+// window, before advance starts the next actor. No standard action is spent.
+export function legendaryCost(t:Transition,actor:string,option:string,inLair:boolean){
+  const c=t.catalog
+  const u=t.get(actor)
+  const {round,current,actors}=t.frame.battle
+  const slot=actors.find(x=>x.id===actor)
+  const ids=c.index.progression['legendary:'+u.statblock]
+  const row=resolveSource(c.index,c.index.edition,option,c.load)
+  if(!slot||slot.surprised||!u.statblock||ids?.length!==1||!row.legendary||row.data.parent!==u.statblock||
+    typeof inLair!=='boolean'||actors[current].id===actor||t.view(actor).status.incapacitated||
+    u.legendary?.round===round&&u.legendary.turn===current) throw Error('LEGENDARY_WINDOW')
+  const budget=resolveSource(c.index,c.index.edition,ids[0],c.load)
+  const maximum=Number(inLair?budget.data.lair:budget.data.uses)
+  const spent=bounded(u.legendary?.spent??0,0,maximum)+row.legendary.cost
+  if(spent>maximum) throw Error('LEGENDARY_COST')
+  u.legendary={spent,round,turn:current}
+  return row.legendary
+}
+
+export function legendaryAttack(c:Catalog,f:Frame,revision:number,sight:Sight,
+  cmd:Omit<StrikeCommand,'start'|'action'|'ranged'>&{option:string,inLair:boolean,path?:Path},
+  proof?:Parameters<typeof nextStrike>[4],reaction?:Omit<Casting,'actor'>,focus?:Evidence){
+  const t=new Transition(c,f,revision)
+  const spec=legendaryCost(t,cmd.actor,cmd.option,cmd.inLair)
+  if(!spec.attack||cmd.path&&!spec.move) throw Error('LEGENDARY_ATTACK')
+  if(cmd.path){
+    const u=t.get(cmd.actor)
+    const {destination,cost}=cmd.path
+    bounded(cost(u.position,destination),Math.ceil(distance(u.position,destination)),Math.floor(t.view(cmd.actor).speed/2))
+    u.position=[...destination]
+  }
+  return attackTarget(t,sight,{...cmd,action:spec.attack},proof,reaction,focus)
+}
+
+function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameters<typeof nextStrike>[4],
+  reaction:Omit<Casting,'actor'>|undefined,focus:Evidence|undefined,series?:Frame['series']){
+  const {catalog:c,frame:state}=t
+  const {actor,target}=cmd
+  const caster=t.get(actor)
+  const a=t.view(actor)
   const obj=state.objects&&Object.hasOwn(state.objects,target)?state.objects[target]:undefined
   if(obj&&Object.hasOwn(state.units,target)) throw Error('TARGET')
   const victim=obj?undefined:t.get(target)
@@ -446,22 +504,50 @@ export function melee(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Melee,
     disadvantage:cmd.disadvantage||caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target),
     target:{id:target,kind:obj?'object':'creature',armor:(obj?.armor??view!.armor)+cover(cmd.coverAC),
       statblock:victim?.statblock,defenses:cmd.defenses,health,status:view?.status??conditions(c,[])}}
+  const resolve=(evidence:typeof proof)=>series?nextStrike(c,state.battle,series,intent,evidence):
+    {result:strike(c,{...intent,attacker:caster.statblock!,id:t.id},evidence),series:undefined}
   if(reaction){
     if(!proof) throw Error('TRIGGER')
-    const check=nextStrike(c,state.battle,series,intent,{attack:proof.attack}).result
+    const check=resolve({attack:proof.attack}).result
     if(check.kind!=='hit'&&check.kind!=='damage') throw Error('TRIGGER')
     interrupt(t,target,reaction)
     intent.target.armor=t.view(target).armor+cmd.coverAC
   }
-  const step=nextStrike(c,state.battle,series,intent,proof)
+  const step=resolve(proof)
   const {result}=step
   if(result.kind==='attack'||result.kind==='damage') return result
-  if(step.series.remaining.length) state.series=step.series
-  else delete state.series
+  const rider=result.kind==='hit'&&victim?result.prone:undefined
+  let falls=false,requested=false
+  if(rider&&victim){
+    if(rider.kind==='size'){
+      if(!victim.size||!sizes.includes(victim.size)) throw Error('SIZE')
+      falls=sizes.indexOf(victim.size)<=sizes.indexOf(rider.max)
+    }else if(view!.status.automatic) falls=true
+    else{
+      requested=true
+      const test={id:t.id+'/strength',target:rider.dc,advantage:victim.saveAdvantage,
+        disadvantage:victim.saveDisadvantage,exhaustion:victim.exhaustion}
+      const save=victim.statblock?creatureSave(c,victim.statblock,'Str',{...test,magical:false},proof?.save):
+        execute(c.rules,c.index.edition,{...test,op:'d20',purpose:'save',modifier:bounded(victim.strengthSave!,-100,100)},proof?.save)
+      if(typeof save!=='object') throw Error('SAVE')
+      if(!('success' in save)) return {kind:'save',roll:save} as const
+      falls=!save.success
+    }
+    if(falls&&victim.statblock&&conditionImmune(c,victim.statblock,rider.condition,{})) falls=false
+  }
+  if(!requested&&proof?.save) throw Error('UNREQUESTED')
+  if(step.series){
+    if(step.series.remaining.length) state.series=step.series
+    else delete state.series
+  }
   if(result.kind==='hit'){
     if(obj){
       hurtObject(obj,result.amount)
-    }else t.hit(target,result.amount,result.roll.critical!,focus)
+    }else{
+      t.hit(target,result.amount,result.roll.critical!,focus)
+      if(falls&&rider&&!view!.status.has('Prone')) t.add(target,{source:cmd.action,owner:actor,
+        kind:'condition',id:rider.condition,until:{kind:'permanent'}})
+    }
   }else if(focus) throw Error('UNREQUESTED')
   return {kind:result.kind,frame:state,roll:result.roll} as const
 }
@@ -484,7 +570,7 @@ function hero(f:Frame,actor:string){
 // The movement port supplies an already traversable path cost, including
 // terrain. Tactical Shift does not debit normal movement or open opportunity attacks.
 export function secondWind(c:Catalog,f:Frame,revision:number,actor:string,proof?:Evidence,
-  shift?:{destination:Point,cost:(from:Point,to:Point)=>number}){
+  shift?:Path){
   const t=new Transition(c,f,revision)
   const h=hero(t.frame,actor),u=t.get(actor)
   const feature=fighter(c,h.training)
@@ -544,5 +630,61 @@ export function finishStudy(c:Catalog,f:Frame,revision:number,actor:string,insta
   book.availableAt=result.availableAt
   h.training.scores[ability]=result.score
   h.maximum[ability]=result.maximum
+  return t.frame
+}
+
+export function detect(c:Catalog,f:Frame,revision:number,actor:string,option:string,
+  input:{dc:number,light:Parameters<typeof creatureSkill>[3],reliesOn:Parameters<typeof creatureSkill>[4]['reliesOn'],
+    advantage:boolean,disadvantage:boolean},evidence?:Evidence){
+  const t=new Transition(c,f,revision)
+  const {skill}=legendaryCost(t,actor,option,false)
+  if(!skill) throw Error('DETECT')
+  const u=t.get(actor)
+  const status=t.view(actor).status
+  const senses=input.reliesOn.filter(s=>s==='sight'?status.canSee:s==='hearing'?status.canHear:true)
+  if(input.reliesOn.length&&!senses.length){
+    if(evidence) throw Error('UNREQUESTED')
+    return {kind:'resolved',frame:t.frame,success:false} as const
+  }
+  const result=creatureSkill(c,u.statblock!,skill,input.light,{id:t.id,target:input.dc,reliesOn:senses,
+    advantage:input.advantage,disadvantage:input.disadvantage||status.poisoned,exhaustion:u.exhaustion},evidence)
+  if(typeof result!=='object') throw Error('PERCEPTION')
+  if(!('success' in result)) return {kind:'roll',request:result} as const
+  return {kind:'resolved',frame:t.frame,success:result.success} as const
+}
+
+// Apply the resource event only after the caller establishes completed rest.
+export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest:'short'|'long'){
+  const t=new Transition(c,f,revision)
+  if(rest!=='short'&&rest!=='long') throw Error('REST')
+  const u=t.get(actor)
+  delete u.discharged
+  const r=u.resources
+  r.spent=changeSlots(r.capacity,r.spent,{kind:rest==='short'?'shortRest':'longRest'})
+  if(u.hero?.training.choices.some(x=>x.classId===c.index.progression['fighter:class'][0]))
+    u.hero.spent=fighter(c,u.hero.training).recover(u.hero.spent,rest)
+  return t.frame
+}
+
+// A segment has one terrain cost. The world owner splits paths at changes
+// in terrain, occupancy and interruption boundaries before applying them.
+export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
+  event:{kind:'stand'}|{kind:'segment',destination:Point,feet:number,difficult:boolean}){
+  const t=new Transition(c,f,revision)
+  const u=t.get(actor)
+  const {status,speed}=t.view(actor)
+  const context={actor,speed,incapacitated:status.incapacitated}
+  if(status.cannotMove||status.has('Unconscious')) throw Error('IMMOBILE')
+  if(event.kind==='stand'){
+    if(!status.has('Prone')) throw Error('POSTURE')
+    t.frame.battle=turn(c,f.battle,context,event)
+    u.effects=u.effects.filter(e=>e.kind!=='condition'||
+      !resolveSource(c.index,c.index.edition,e.id,c.load).name.startsWith('Prone'))
+  }else{
+    if(distance(u.position,event.destination)>event.feet) throw Error('DISTANCE')
+    t.frame.battle=turn(c,f.battle,context,{kind:'move',feet:event.feet,
+      difficult:event.difficult,crawl:status.has('Prone')})
+    u.position=[...event.destination]
+  }
   return t.frame
 }

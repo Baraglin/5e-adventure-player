@@ -78,8 +78,10 @@ export type CreatureStats={
     {kind:'object'}|{kind:'avatar'},
   initiative:number,score:number|null,saves:Record<string,number|null>
 }
+export const sizes=['Tiny','Small','Medium','Large','Huge','Gargantuan'] as const
 export type Strike={
-  modifier:number,reach:number,creatureOnly:boolean,forms?:string[],
+  prone?:{condition:string}&({kind:'size',max:typeof sizes[number]}|{kind:'save',dc:number})
+  modifier:number,reach:number,creatureOnly:boolean,forms?:string[],range?:{normal:number,long:number},
   components:{damage:Damage,amount:number,dice:null|{count:number,sides:4|6|8|10|12|20,modifier:number}}[]
 }
 export type Cantrip={
@@ -105,6 +107,8 @@ export type Casting={
 export type SourceRow = {
   casting?:Casting
   strike?:Strike
+  legendary?:{cost:number,skill?:string,attack?:string,move:boolean}
+  breath?:Breath
   multi?:string[]
   creature?:CreatureStats
   trait?:Trait
@@ -140,4 +144,9 @@ export function resolveSource(index:SourceIndex,edition:Edition,id:string,
   const part=load(index.primary[id])
   if(part.edition!==edition||part.source!==index.source||part.values[id]?.id!==id) throw Error('BINDING')
   return part.values[id]
+}
+
+export type Breath={
+  ability:'Dex'|'Con',dc:number,length:number,width:number|null,
+  count:number,sides:4|6|8|10|12,damage:Damage
 }

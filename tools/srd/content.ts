@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto'
 import {existsSync, readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {compileCasting} from './casting.ts'
-import {compileStats,compileTrait,compileStrike,compileMulti} from './creatures.ts'
+import {compileBreath,compileStats,compileTrait,compileStrike,compileMulti} from './creatures.ts'
 import {abilities} from '../../src/domain/srd/character.ts'
 import {editions} from '../../src/domain/srd/registry.ts'
 import type {SourceIndex,SourceRow,Edition,Index} from '../../src/domain/srd/registry.ts'
@@ -84,8 +84,17 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
   }
   for(const row of sorted){
     if(row.category!=='creaturePart') continue
-    const strike=compileStrike(row,lines,edition)
+    const breath=compileBreath(row,lines,edition)
+    if(breath){
+      groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,breath}
+      continue
+    }
+    const strike=compileStrike(row,lines,edition,conditionIds)
     if(strike){
+      if(strike.prone){
+        put(index.dependencies,row.id,strike.prone.condition)
+        put(index.reverse,strike.prone.condition,row.id)
+      }
       groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,strike}
       continue
     }
@@ -112,7 +121,28 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
   put(index.progression,'fighter:class',fighter.id)
   const compiled=(row:SourceRow)=>groups.get(Math.floor((row.location[0]-1)/8))![row.id]
   for(const row of sorted){
-    if(row.category!=='creaturePart'||row.name!=='Multiattack') continue
+    if(row.category!=='creaturePart') continue
+    if(row.data.section==='Legendary Actions'){
+      const cost=Number(/Costs (\d+) Actions/.exec(row.name)?.[1]??1)
+      const text=lines.slice(...row.span).join(' ')
+      const skill=/^Detect\. The [a-z ]+ makes a Wisdom \(Perception\) check\.$/.test(text)?skillIds.get('Perception'):undefined
+      if(skill){
+        put(index.dependencies,row.id,skill)
+        put(index.reverse,skill,row.id)
+      }
+      const move=text==='Pounce. The dragon moves up to half its Speed, and it makes one Rend attack.'
+      const name=move?'Rend':text==='Tail Attack. The dragon makes a tail attack.'?'Tail':null
+      const owner=rows.get(String(row.data.parent))!
+      const hits=(owner.data.parts as string[]).map(k=>compiled(rows.get(k)!)).filter(r=>r.name===name&&r.strike)
+      const attack=hits.length===1?hits[0].id:undefined
+      if(attack){
+        put(index.dependencies,row.id,attack)
+        put(index.reverse,attack,row.id)
+      }
+      groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,legendary:{cost,move,attack,skill}}
+      continue
+    }
+    if(row.name!=='Multiattack') continue
     const owner=rows.get(String(row.data.parent))
     assert(owner?.category==='statblock')
     const parts=(owner.data.parts as string[]).map(k=>compiled(rows.get(k)!))
@@ -360,6 +390,11 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         break
       case 'levelFeature':
         edge('parent',data.parent,['class','subclass'])
+        break
+      case 'legendaryBudget':
+        edge('parent',data.parent,['statblock'])
+        assert(data.uses===3&&(data.lair===3||edition==='2024'&&data.lair===4))
+        put(index.progression,'legendary:'+data.parent,row.id)
         break
       case 'creatureOption':edge('parent',data.parent,['creaturePart']);break
       case 'creaturePart':edge('parent',data.parent,['statblock']);break

@@ -22,7 +22,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
   assert.equal(start.kind,'ready')
   const turn={actor:'a',speed:30,incapacitated:false}
   const maxima=new Map<string,number>()
-  let simple=0,paired=0,multi=0
+  let knockdowns=0,simple=0,paired=0,multi=0,ranged=0,dual=0
   for(const action of index.category.creaturePart){
     const row=load(index.primary[action]).values[action]
     if(row.multi){
@@ -40,7 +40,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
         const part=load(index.primary[key]).values[key]
         assert.equal(part.data.parent,row.data.parent)
         assert(text.includes(part.name.toLowerCase()))
-        const event={...base,action:key}
+        const event={...base,action:key,ranged:part.strike!.reach?undefined:{threatened:false}}
         const pending=nextStrike(catalog,opened.state,series,event)
         assert.equal(pending.series,series)
         const done=nextStrike(catalog,opened.state,series,event,{attack:{edition,id:'series/'+step+'/attack',faces:[1]}})
@@ -54,24 +54,53 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     if(!row.strike) continue
     const text=corpus.lines.slice(...row.span).join(' ').replaceAll('- ','')
     const [header,hit]=text.split(' Hit: ')
-    const reach=Number(header.split('reach ')[1].split(' ')[0])
+    const reach=parseInt(header.split('reach ')[1])||0
+    const [normal,long=normal]=(header.split('range ')[1]??'0').split(' ')[0].split('/').map(Number)
+    if(normal) ranged++
+    if(normal&&reach) dual++
+    assert.equal(row.strike.reach,reach)
+    assert.deepEqual(row.strike.range,normal?{normal,long}:undefined)
     const bonus=Number(header.split(': ')[1].split(/[ ,]/)[0].replace('−','-'))
     const form=header.split('(')[1]?.split(' ')[0]
-    const intent={...base,form,attacker:String(row.data.parent),action,context:{...context,distance:reach}}
+    const intent={...base,form,ranged:reach?undefined:{threatened:false},attacker:String(row.data.parent),action,context:{...context,distance:reach||normal}}
     if(form){
       assert.throws(()=>strike(catalog,{...intent,form:undefined}),/FORM/)
       assert.throws(()=>strike(catalog,{...intent,form:'Other'}),/FORM/)
       if(header.includes(' or Hybrid Form Only')) assert.equal(strike(catalog,{...intent,form:'Hybrid'}).kind,'attack')
     }
-    const parts=hit.slice(0,-1).split(' plus ')
+    const [main,rider]=hit.slice(0,-1).split('. ')
+    const parts=main.split(' plus ')
+    if(rider){
+      knockdowns++
+      assert.ok(row.strike.prone)
+      if(row.strike.prone.kind==='size') assert.equal(row.strike.prone.max,rider.split(' ')[5])
+      else assert.equal(row.strike.prone.dc,parseInt(rider.split('DC ')[1]))
+    }else assert.equal(row.strike.prone,undefined)
     assert.equal(parts.length,row.strike.components.length)
-    if(parts.length===1) simple++
-    else paired++
+    if(!normal&&!rider){
+      if(parts.length===1) simple++
+      else paired++
+    }
     const evidence=(face:number)=>({edition,id:'a/attack',faces:[face]})
     assert.equal(strike(catalog,intent).kind,'attack')
     assert.throws(()=>strike(catalog,{...intent,attacker:'wrong'}),/BINDING/)
-    assert.throws(()=>strike(catalog,{...intent,context:{...context,distance:reach+1}}),/TARGET/)
+    assert.throws(()=>strike(catalog,{...intent,context:{...context,distance:(reach||long)+1}}),/TARGET/)
     assert.equal(strike(catalog,intent,{attack:evidence(1)}).kind,'miss')
+    if(normal){
+      const shot={...intent,ranged:{threatened:false}}
+      const attempt=(distance:number,threatened=false)=>strike(catalog,
+        {...shot,ranged:{threatened},context:{...context,distance}})
+      assert.throws(()=>attempt(long+1),/TARGET/)
+      const check=(feet:number,threat:boolean,qty:number)=>{
+        const res=attempt(feet,threat)
+        assert.equal(res.kind,'attack')
+        assert.equal((res.roll as {quantity:number}).quantity,qty)
+      }
+      check(normal,false,1)
+      check(normal,true,2)
+      if(long>normal) check(long,false,2)
+      if(!reach) assert.throws(()=>strike(catalog,{...intent,ranged:undefined}),/MODE/)
+    }else assert.throws(()=>strike(catalog,{...intent,ranged:{threatened:false}}),/MODE/)
     for(const face of [15,20]){
       const attack=evidence(face)
       const damage=[]
@@ -99,7 +128,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
-  assert.deepEqual([simple,paired],edition==='2014'?[289,40]:[132,89])
-  assert.equal(multi,edition==='2014'?34:48)
-  return {counts:{simple,paired,multi},maxima}
+  assert.deepEqual([simple,paired],edition==='2014'?[290,40]:[132,90])
+  assert.deepEqual([multi,ranged,dual,knockdowns],edition==='2014'?[35,34,7,7]:[53,47,13,17])
+  return {counts:{simple,paired,multi,ranged,dual,knockdowns},maxima}
 }

@@ -1,0 +1,122 @@
+import type {Breath} from './registry.ts'
+import {Transition,distance,pay} from './effects.ts'
+import type {Frame,Catalog,Sight} from './effects.ts'
+import {bounded,resolveSource} from './registry.ts'
+import {execute} from './rules.ts'
+import type {Evidence} from './rules.ts'
+import {creatureDamage,creatureSave} from './creatures.ts'
+
+type Point=Frame['units'][string]['position']
+type Response={
+  modifier:number,cover:0|2|5,advantage:boolean,disadvantage:boolean,
+  defenses:Parameters<typeof creatureDamage>[5],save?:Evidence,focus?:Evidence
+}
+
+// Point positions in feet. The authoritative world supplies unobstructed
+// paths and any applicable cover, save bonuses and external defenses.
+export function exhale(c:Catalog,f:Frame,revision:number,actor:string,action:string,
+  aim:Point,clear:Sight['clear'],responses:ReadonlyMap<string,Response>,damage?:Evidence){
+  const t=new Transition(c,f,revision)
+  const owner=t.get(actor)
+  const row=resolveSource(c.index,c.index.edition,action,c.load)
+  const spec=row.breath
+  if(!spec||row.data.parent!==owner.statblock||owner.discharged) throw Error('BREATH')
+  t.action(actor,'action')
+  owner.discharged=action
+  const contains=directional(owner.position,aim,spec,clear)
+  return impact(t,spec,false,(id,p)=>id!==actor&&contains(p),responses,damage)
+}
+
+function directional(origin:Point,aim:Point,spec:Breath,clear:Sight['clear']){
+  const length=distance(origin,aim)
+  if(!length||!Number.isFinite(length)) throw Error('AIM')
+  const axis=aim.map((v,i)=>(v-origin[i])/length)
+  return (position:Point)=>{
+    const d=position.map((v,i)=>v-origin[i])
+    const forward=d.reduce((sum,v,i)=>sum+axis[i]*v,0)
+    const radius=(spec.width??forward)/2
+    return forward>=0&&forward<=spec.length&&
+      Math.hypot(...d.map((v,i)=>v-forward*axis[i]))<=radius&&clear(origin,position)
+  }
+}
+
+export function areaSpell(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeof pay>[1]&{
+  dc:number,aim:Point,includeOrigin?:boolean},geometry:Pick<Sight,'clear'>&{aroundCorners?:Sight['clear']},
+  responses:ReadonlyMap<string,Response>,damage?:Evidence){
+  const t=new Transition(c,f,revision)
+  const {name,level}=pay(t,cmd)
+  const {aim,actor}=cmd
+  const origin=t.get(actor).position
+  const modern=c.index.edition==='2024'
+  const dc=bounded(cmd.dc,1,99)
+  let spec:Breath,contains:(p:Point)=>boolean
+  const sphere=name==='Fireball'||name==='Circle of Death'
+  if(sphere){
+    if(distance(origin,aim)>150||!geometry.clear(origin,aim)||cmd.includeOrigin!==undefined) throw Error('CENTER')
+    const fire=name==='Fireball'
+    spec=fire?{dc,length:20,width:null,count:8+level-3,sides:6,damage:'Fire',ability:'Dex'}:
+      {dc,length:60,width:null,count:8+2*(level-6),sides:modern?8:6,damage:'Necrotic',ability:'Con'}
+    const path=fire&&!modern?geometry.aroundCorners:geometry.clear
+    if(!path) throw Error('SPREAD')
+    contains=p=>distance(aim,p)<=spec.length&&path(aim,p)
+  }else{
+    if(name!=='Burning Hands'&&name!=='Lightning Bolt') throw Error('AREA_SPELL')
+    spec=name==='Burning Hands'?{dc,length:15,width:null,count:3+level-1,sides:6,damage:'Fire',ability:'Dex'}:
+      {dc,length:100,width:5,count:8+level-3,sides:6,damage:'Lightning',ability:'Dex'}
+    contains=directional(origin,aim,spec,geometry.clear)
+  }
+  if(spec.damage==='Fire'||!modern&&spec.damage==='Lightning'){
+    for(const obj of Object.values(t.frame.objects??{}))
+      if(obj.flammable&&!obj.carriedOrWorn&&contains(obj.position)) obj.burning=true
+  }
+  return impact(t,spec,true,(id,p)=>(sphere||id!==actor||!!cmd.includeOrigin)&&contains(p),responses,damage)
+}
+
+function impact(t:Transition,spec:Breath,spell:boolean,inside:(id:string,p:Point)=>boolean,
+  responses:ReadonlyMap<string,Response>,damage?:Evidence){
+  const {frame:f,catalog:c}=t
+  const targets=f.battle.actors.filter(({id})=>{
+    const u=t.get(id)
+    return u.health.status!=='dead'&&inside(id,u.position)
+  })
+  if(targets.length!==responses.size) throw Error('RESPONSES')
+  if(!targets.length){
+    if(damage) throw Error('UNREQUESTED')
+    return {kind:'resolved',frame:t.frame} as const
+  }
+  const pending=[]
+  const results=[]
+  for(const [i,{id}] of targets.entries()){
+    const response=responses.get(id)
+    if(!response||![0,2,5].includes(response.cover)) throw Error('RESPONSE')
+    const u=t.get(id)
+    const status=t.view(id).status
+    const dex=spec.ability==='Dex'
+    const auto=dex&&status.automatic
+    if(auto&&response.save) throw Error('UNREQUESTED')
+    const cover=dex?response.cover:0
+    const test={id:t.id+'/save/'+i,target:spec.dc-cover,exhaustion:u.exhaustion,
+      advantage:response.advantage||dex&&targets[i].dodging,
+      disadvantage:response.disadvantage||dex&&status.dexDisadvantage}
+    const result=auto?{success:false}:u.statblock?creatureSave(c,u.statblock,spec.ability,
+      {...test,magical:spell},response.save):execute(c.rules,c.index.edition,
+      {...test,op:'d20',purpose:'save',modifier:bounded(response.modifier,-100,100)},response.save)
+    if(typeof result!=='object') throw Error('SAVE')
+    if(!('success' in result)) pending.push({id,roll:result})
+    else results.push({id,response,saved:result.success})
+  }
+  if(pending.length) return {kind:'saves',pending} as const
+  const total=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/damage',
+    critical:false,modifier:0,pool:[{count:spec.count,sides:spec.sides}]},damage)
+  if(typeof total!=='number') return {kind:'damage',roll:total} as const
+  for(const [i,{id,response,saved}] of results.entries()){
+    const amount=saved?Math.floor(total/2):total
+    const defenses={...response.defenses,resistant:response.defenses.resistant||t.view(id).status.resistant}
+    const block=t.get(id).statblock
+    const value=block?creatureDamage(c,block,spec.damage,amount,{attack:false,magic:spell,weapon:false,
+      spell,silvered:false,adamantine:false,good:false,blessed:false},defenses):
+      execute(c.rules,c.index.edition,{op:'defenses',damage:amount,...defenses}) as number
+    t.hit(id,value,false,response.focus,t.id+'/focus/'+i)
+  }
+  return {kind:'resolved',frame:t.frame} as const
+}

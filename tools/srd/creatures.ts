@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {damageTypes} from '../../src/domain/srd/registry.ts'
+import {damageTypes,sizes} from '../../src/domain/srd/registry.ts'
 import type {Strike,Trait,Defense,CreatureStats,Edition,SourceRow} from '../../src/domain/srd/registry.ts'
 
 export function compileStats(row:SourceRow,edition:Edition,skillIds:Map<string,string>,conditionIds:Map<string,string>):CreatureStats{
@@ -212,18 +212,40 @@ export function compileTrait(row:SourceRow,lines:string[],edition:Edition):Trait
 
 // Only complete, single-target melee entries with unconditional hit components.
 // Keep any additional rider, choice or continuation out of this operation.
-export function compileStrike(row:SourceRow,lines:string[],edition:Edition):Strike|undefined{
+export function compileStrike(row:SourceRow,lines:string[],edition:Edition,conditionIds:Map<string,string>):Strike|undefined{
   if(row.data.section!=='Actions') return
   const body=lines.slice(...row.span).join(' ').replace(/- (?=[a-z])/g,'')
   const header=edition==='2014'?
-    /^[^.]+\. Melee Weapon Attack: ([+−-]\d+) to hit, reach (\d+) ft\., one (target|creature)\. Hit: (.+)\.$/:
-    /^[^.]+\. Melee Attack Roll: ([+−-]\d+), reach (\d+) ft\. Hit: (.+)\.$/
+    /^[^.]+\. (Melee or Ranged|Melee|Ranged) Weapon Attack: ([+−-]\d+) to hit, (.+?), one (target|creature)\. Hit: (.+)\.$/:
+    /^[^.]+\. (Melee or Ranged|Melee|Ranged) Attack Roll: ([+−-]\d+)(?: to hit)?, (.+?\.) Hit: (.+)\.$/
   const match=header.exec(body)
   if(!match) return
+  const limits=/^(?:reach (\d+) ft\.(?: or )?)?(?:range (\d+)(?:\/(\d+))? ft\.)?$/.exec(match[3])
+  if(!limits||!!limits[1]!==match[1].includes('Melee')||!!limits[2]!==match[1].includes('Ranged')) return
+  const reach=Number(limits[1]??0)
+  const range=limits[2]?{normal:Number(limits[2]),long:Number(limits[3]??limits[2])}:undefined
+  if(range) assert(range.normal>0&&range.long>=range.normal)
   const restriction=/\(([A-Za-z]+(?: or [A-Za-z]+)?) Form Only\)$/.exec(row.name)
   if(row.name.includes('(')&&!restriction) return
   const components:Strike['components']=[]
-  for(const part of match.at(-1)!.split(' plus ')){
+  const [hit,rider,...other]=match.at(-1)!.split('. ')
+  if(other.length) return
+  let prone:Strike['prone']
+  if(rider){
+    const condition=conditionIds.get('Prone')
+    assert(condition)
+    if(edition==='2024'){
+      const clause=/^If the target is a (\w+) or smaller creature, it has the Prone condition$/.exec(rider)
+      const max=sizes.find(s=>s===clause?.[1])
+      if(!max) return
+      prone={kind:'size',condition,max}
+    }else{
+      const clause=/^If the target is a creature, it must succeed on a DC (\d+) Strength saving throw or be knocked prone$/.exec(rider)
+      if(!clause) return
+      prone={kind:'save',condition,dc:Number(clause[1])}
+    }
+  }
+  for(const part of hit.split(' plus ')){
     const m=/^(\d+) (?:\((\d+)d(\d+)(?: ([+−-]) (\d+))?\) )?([A-Za-z]+) damage$/.exec(part)
     if(!m) return
     const damage=damageTypes.find(d=>d.toLowerCase()===m[6].toLowerCase())
@@ -239,8 +261,8 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition):Stri
     }
   }
   assert(components.length<=2)
-  return {forms:restriction?.[1].split(' or '),modifier:Number(match[1].replace('−','-')),reach:Number(match[2]),
-    creatureOnly:edition==='2014'&&match[3]==='creature',components}
+  return {prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
+    creatureOnly:edition==='2014'&&match[4]==='creature',components}
 }
 
 export function compileMulti(row:SourceRow,lines:string[],parts:SourceRow[]){
@@ -271,4 +293,25 @@ export function compileMulti(row:SourceRow,lines:string[],parts:SourceRow[]){
   }
   assert(ids.length>=2&&ids.length<=6)
   return ids
+}
+
+// Match the entire action. Additional riders or adjacent section text
+// require independent review before the record can be credited.
+export function compileBreath(row:SourceRow,lines:string[],edition:Edition):SourceRow['breath']{
+  if(row.data.section!=='Actions'||!/^\w+ Breath \(Recharge 5–6\)$/.test(row.name)) return
+  const body=lines.slice(...row.span).join(' ').replace(/[\u00ad\u2010\u2011]/g,'').replace(/- (?=[a-z])/g,'')
+  if(!body.startsWith(row.name+'. ')) return
+  const text=body.slice(row.name.length+2)
+  const modern=edition==='2024'
+  const m=modern?
+    /^(Dexterity|Constitution) Saving Throw: DC (\d+), each creature in a (\d+)-foot(?: Cone|-long, (\d+)-foot-?wide Line)\. Failure: (\d+) \((\d+)d(\d+)\) (\w+) damage\. Success: Half damage\.$/.exec(text):
+    /^The [a-z ]+ exhales [a-z ]+ (\d+)(?:-foot cone|-foot line that is (\d+) feet wide| feet long and (\d+) feet wide)\. Each creature in that (?:area|line) must make a DC (\d+) (Dexterity|Constitution) saving throw, taking (\d+) \((\d+)d(\d+)\) (\w+) damage on a failed save, or half as much damage on a successful one\.$/.exec(text)
+  if(!m) return
+  const [ability,dc,length,width]=modern?m.slice(1,5):[m[5],m[4],m[1],m[2]??m[3]]
+  const [average,count,sides]=m.slice(-4,-1).map(Number)
+  const damage=damageTypes.find(t=>t.toLowerCase()===m.at(-1)!.toLowerCase())
+  assert(damage&&[4,6,8,10,12].includes(sides)&&count>0&&count<=256)
+  assert.equal(average,Math.floor(count*(sides+1)/2))
+  return {ability:ability==='Dexterity'?'Dex':'Con',dc:Number(dc),length:Number(length),
+    width:width?Number(width):null,count,sides:sides as 4|6|8|10|12,damage}
 }

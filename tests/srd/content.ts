@@ -89,7 +89,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const creatureChecks=verifyCreatures(catalog)
   const traitChecks=verifyTraits(catalog,corpus)
   const {counts:strikeChecks,maxima}=verifyStrikes(catalog,corpus)
-  const resolved=verifyEffects(catalog,maxima)
+  const resolved=verifyEffects(catalog,maxima,corpus.lines)
   const fighterBindings=new Map(Object.entries(index.progression)
     .filter(([k])=>k.startsWith('fighter:')&&k!=='fighter:class')
     .map(([k,v])=>[v[0],k.slice(8)]))
@@ -110,7 +110,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const verifiedByCategory:Record<string,number>={}
   const coverage=records.map(r=>{
     const row=resolveSource(index,edition,r.id,load)
-    const {creature,trait,strike,multi,casting,...sourceRow}=row
+    const {creature,trait,strike,multi,breath,legendary,casting,...sourceRow}=row
     assert.deepEqual(sourceRow,r)
     assert.equal(Boolean(casting),r.category==='spell')
     assert.equal(Boolean(creature),r.category==='statblock')
@@ -156,7 +156,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     const feature=fighterBindings.get(r.id)
     const op=casts.tested.has(r.id)?'planCast':feature?(['Second Wind','Tactical Mind','Tactical Shift'].includes(feature)?'wind':
       feature==='Action Surge'?'surge':feature==='Studied Attacks'?'study':feature==='Indomitable'?'indomitable':'attacks'):
-      multi?'beginSeries':strike?'strike':trait?traitHandlers[trait.kind]:r.category==='resistanceOption'?'resistanceOption':
+      legendary?.skill?'detect':legendary?.attack?'legendaryAttack':r.category==='legendaryBudget'?'legendaryCost':breath?'exhale':multi?'beginSeries':strike?'strike':trait?traitHandlers[trait.kind]:r.category==='resistanceOption'?'resistanceOption':
       r.id===index.progression['casting:concentration'][0]?'concentrate':
       r.category==='condition'&&name!=='Exhaustion'?'conditions':
       action?(['Initiative','Surprise'].includes(action)?'initiative':action==='Opportunity Attacks'?'opportunity':'turn'):
@@ -174,7 +174,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
       r.category==='multiclassSlots'||op==='pointBuy'||op==='fixedHP'||op==='halflingReroll'
     if(complete) verifiedByCategory[r.category]=(verifiedByCategory[r.category]??0)+1
     const handlers=op?[op]:binding?.capability==='deterministic'?[binding.rule.op]:[]
-    if(resolved.has(r.id)) handlers.push(resolved.get(r.id)!)
+    if(resolved.has(r.id)&&resolved.get(r.id)!==op) handlers.push(resolved.get(r.id)!)
     if(casting?.cantrip) handlers.push('cantrip')
     if(index.healing[r.id]) handlers.push('heal')
     if(multi) handlers.push('nextStrike')

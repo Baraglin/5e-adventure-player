@@ -123,3 +123,44 @@ export function adjudicate(catalog:Catalog,request:Request,input:Input){
     default:throw Error('OPERATION')
   }
 }
+
+// Trusted domain state for one frozen roster. The caller owns persistence,
+// pending request identity, authorization and atomic revision comparison.
+export type Ledger={
+  revision:number,heroes:Hero[],prior?:SaveFailure,
+  inventory:Map<string,Map<string,number>>,receipts:Map<string,{target:string,item:string,quantity:number}>
+}
+type BoundCommand=Omit<Request,'heroes'|'operation'>&(
+  {operation:Exclude<Operation,{op:'inventory.grant'}>,reward?:never}|
+  {operation:Extract<Operation,{op:'inventory.grant'}>,reward?:string})
+
+export function settle(c:Catalog,state:Ledger,command:BoundCommand,input:Omit<Input,'prior'>){
+  if(command.revision!==state.revision) throw Error('STALE')
+  const {reward,operation}=command
+  if(reward!==undefined){
+    if(operation.op!=='inventory.grant'||!reward||reward.length>128) throw Error('REWARD')
+    if(state.receipts.has(reward)) throw Error('RECEIPT')
+  }
+  const outcome=adjudicate(c,{...command,heroes:state.heroes},{
+    treasure:input.treasure,evidence:input.evidence,
+    prior:operation.op==='damage.slashing'?state.prior:undefined})
+  if(outcome.tag==='pending'||outcome.tag==='blocked') return {state,outcome}
+  const revision=bounded(state.revision+1,1,Number.MAX_SAFE_INTEGER)
+  const changes=new Map(outcome.results.map(r=>[r.target,r.health]))
+  const grant=outcome.grant
+  const heroes=state.heroes.map(h=>{
+    const health=changes.get(h.id)
+    if(!health&&grant?.target!==h.id) return h
+    return {...h,version:bounded(h.version+1,1,Number.MAX_SAFE_INTEGER),health:health?{...health}:h.health}
+  })
+  let {inventory,receipts}=state
+  if(grant){
+    const bag=new Map(inventory.get(grant.target))
+    const current=bounded(bag.get(grant.item)??0,0,2147483647)
+    bag.set(grant.item,bounded(current+grant.quantity,1,2147483647))
+    inventory=new Map(inventory).set(grant.target,bag)
+    if(reward!==undefined) receipts=new Map(receipts).set(reward,{...grant})
+  }
+  const prior=outcome.failedSave?structuredClone(outcome.failedSave):undefined
+  return {state:{revision,heroes,inventory,receipts,prior},outcome}
+}

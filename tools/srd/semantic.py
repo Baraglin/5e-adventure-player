@@ -270,6 +270,17 @@ class Source:
                 else:self.issues.append(['unnamed-part',self.locations[j]])
             for ix,(j,section,title) in enumerate(pieces):
                 stop=pieces[ix+1][0] if ix+1<len(pieces) else end
+                if 'Legendary Actions' in self.words[j:stop]:
+                    boundary=self.words.index('Legendary Actions',j,stop)
+                    intro=' '.join(self.words[boundary+1:stop])
+                    pattern=(r'The .+ can take (\d+) legendary actions, choosing from the options below\. Only one legendary action option can be used at a time and only at the end of another creature’s turn\. The .+ regains spent legendary actions at the start of its turn\.' if self.old else
+                             r'Legendary Action Uses: (\d+)(?: \((\d+) in Lair\))?\. Immediately after another creature’s turn, the .+ can expend a use to take one of the following actions\. The .+ regains all expended uses at the start of each of its turns\.')
+                    budget=re.fullmatch(pattern,intro)
+                    check(budget,'legendary',intro)
+                    daily=int(budget[1])
+                    self.record(boundary,stop,'legendaryBudget',parent=data['id'],uses=daily,
+                                lair=int(budget[2]) if not self.old and budget[2] else daily)
+                    stop=boundary
                 while self.words[stop-1] in ('Actions','Bonus Actions','Reactions','Legendary Actions'):stop-=1
                 part=self.record(j,stop,'creaturePart',title,parent=data['id'],section=section)
                 data['data']['parts'].append(part['id'])

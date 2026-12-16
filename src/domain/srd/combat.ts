@@ -87,7 +87,8 @@ type Event=
   | {kind:'attack'}
   | {kind:'spend',cost:'action'|'bonus'}
   | {kind:'react',trigger:string}
-  | {kind:'move',feet:number,difficult:boolean,space?:Space,stopInside?:boolean}
+  | {kind:'stand'}
+  | {kind:'move',feet:number,difficult:boolean,crawl?:boolean,space?:Space,stopInside?:boolean}
   | {kind:'condition'}
   | {kind:'act',cost:'action'|'bonus',effect:'Dash'|'Dodge'|'Disengage',bonusGranted:boolean}
 type Context={actor:string,speed:number,incapacitated:boolean}
@@ -122,17 +123,20 @@ export function turn(catalog:Catalog,state:Battle,context:Context,event:Event):B
       action:true,bonus:true,spent:0,dashes:[],disengaged:false}
   }
   if(actor.surprised) throw Error('SURPRISE')
-  if(event.kind==='move'){
+  if(event.kind==='move'||event.kind==='stand'){
+    const extra=state.dashes.reduce((n,v)=>n+(catalog.index.edition==='2014'?speed:v),0)
+    function spend(feet:number){
+      if(!speed||state.spent+feet>speed+extra) throw Error('MOVEMENT')
+      next.spent+=feet
+      return next
+    }
+    if(event.kind==='stand') return spend(Math.floor(speed/2))
     if(typeof event.difficult!=='boolean') throw Error('TERRAIN')
     const occupancy=event.space&&occupied(catalog,event.space)
     if(occupancy&&(!occupancy.pass||event.stopInside)) throw Error('OCCUPIED')
     const difficult=event.difficult||occupancy?.difficult
     if(difficult) requireRule(catalog,'Difficult Terrain')
-    const extra=state.dashes.reduce((n,v)=>n+(catalog.index.edition==='2014'?speed:v),0)
-    const cost=bounded(event.feet,1,2147483647)*(difficult?2:1)
-    if(!speed||state.spent+cost>speed+extra) throw Error('MOVEMENT')
-    next.spent+=cost
-    return next
+    return spend(bounded(event.feet,1,2147483647)*(1+Number(!!difficult)+Number(event.crawl===true)))
   }
   if(event.kind==='attack'||event.kind==='spend'){
     const cost=event.kind==='attack'?'action':event.cost
