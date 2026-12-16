@@ -170,8 +170,69 @@ function mobility(data:SourceRow['data']){
 
 export function compileTrait(row:SourceRow,lines:string[],edition:Edition):Trait|undefined{
   const {name}=row
-  if(!/^(Magic Resistance|Pack Tactics|Amphibious|Water Breathing|Spider Climb|Legendary Resistance|Keen |Hold Breath)/.test(name)) return
+  if(!/^(Parry$|Reactive$|Devil’s Sight|Echolocation|Web Sense|Blood Frenzy|Ice Walk|Amorphous|Flyby|Magic Weapons|Siege Monster|Standing Leap|Web Walker|Magic Resistance|Pack Tactics|Amphibious|Water Breathing|Spider Climb|Legendary Resistance|Keen |Hold Breath)/.test(name)) return
   const body=lines.slice(...row.span).join(' ').replaceAll('- ','').toLowerCase()
+  if(name==='Reactive'){
+    assert(/can take one reaction on every turn (in a|of) combat\.$/.test(body))
+    return {kind:'reactive'}
+  }
+  if(name==='Parry'){
+    const bonus=/adds ([2-5]) to its ac/.exec(body)
+    assert(bonus)
+    assert(edition==='2014'?body.includes('against one melee attack that would hit it')&&
+      body.endsWith('must see the attacker and be wielding a melee weapon.'):
+      body.includes('hit by a melee attack roll while holding a weapon.')&&body.endsWith('against that attack, possibly causing it to miss.'))
+    return {kind:'parry',bonus:Number(bonus[1])}
+  }
+  if(name==='Devil’s Sight'){
+    assert(body.includes('magical darkness doesn’t impede')&&body.endsWith('darkvision.'))
+    return {kind:'devil'}
+  }
+  if(name==='Echolocation'){
+    assert(body.endsWith('can’t use its blindsight while deafened.'))
+    return {kind:'echo'}
+  }
+  if(name==='Web Sense'){
+    assert(body.includes('while in contact with a web')&&body.endsWith('knows the exact location of any other creature in contact with the same web.'))
+    return {kind:'webSense'}
+  }
+  if(name==='Amorphous'){
+    assert(/can move through a space as narrow as 1 inch( wide without squeezing| without expending extra movement to do so)\.$/.test(body))
+    return {kind:'amorphous'}
+  }
+  if(name==='Ice Walk'){
+    // Legacy text prints "moment" in the difficult terrain clause.
+    assert(/can move across and climb icy surfaces without needing to make an ability check. additionally, difficult terrain composed of ice or snow doesn’t cost it extra (moment|movement)\.$/.test(body))
+    return {kind:'ice'}
+  }
+  if(name==='Blood Frenzy'){
+    assert(/has advantage on (melee )?attack rolls against any creature that doesn’t have all its hit points\.$/.test(body))
+    assert.equal(body.includes('melee'),edition==='2014')
+    return {kind:'frenzy',meleeOnly:edition==='2014'}
+  }
+  if(name==='Flyby'){
+    assert(/doesn’t provoke (an opportunity attack|opportunity attacks) when it flies out of an enemy’s reach\.$/.test(body))
+    return {kind:'flyby'}
+  }
+  if(name==='Magic Weapons'){
+    assert(edition==='2014'&&body.endsWith('weapon attacks are magical.'))
+    return {kind:'enchanted'}
+  }
+  if(name==='Siege Monster'){
+    assert(body.endsWith('deals double damage to objects and structures.'))
+    return {kind:'siege'}
+  }
+  if(name==='Web Walker'){
+    const locates=edition==='2024'
+    assert(locates?/ignores movement restrictions caused by webs, and .+ knows the location of any other creature in contact with the same web\.$/.test(body):
+      body.endsWith('ignores movement restrictions caused by webbing.'))
+    return {kind:'web',locates}
+  }
+  if(name==='Standing Leap'){
+    const match=/long jump is up to (\d+) feet and its high jump is up to (\d+) feet,? with or without a running start\.$/.exec(body)
+    assert(match)
+    return {kind:'leap',long:Number(match[1]),high:Number(match[2])}
+  }
   if(name==='Magic Resistance'){
     assert(body.endsWith('has advantage on saving throws against spells and other magical effects.'))
     return {kind:'magic'}

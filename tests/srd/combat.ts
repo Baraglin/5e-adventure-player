@@ -46,6 +46,11 @@ export function verifyCombat(catalog:Parameters<typeof initiative>[0]){
   assert.equal(state.round,2)
   assert(!state.actors[0].reactionUsed)
   assert(opportunity(catalog,state,bob,crossing))
+  for(const key of catalog.index.category.creaturePart){
+    const row=catalog.load(catalog.index.primary[key]).values[key]
+    if(row.name==='Flyby')
+      assert(!opportunity(catalog,state,bob,{...crossing,flyingStatblock:String(row.data.parent)}))
+  }
   assert.equal(opportunity(catalog,state,bob,{...crossing,hostile:false}),!legacy)
   for(const cause of ['teleport','forced'] as const) assert(!opportunity(catalog,state,bob,{...crossing,cause}))
   const ally={size:2,occupantSize:2,relation:'ally',incapacitated:false} as const

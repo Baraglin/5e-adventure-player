@@ -100,7 +100,9 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     .filter(([k])=>k.startsWith('fighter:')&&k!=='fighter:class')
     .map(([k,v])=>[v[0],k.slice(8)]))
   assert.equal(fighterBindings.size,edition==='2014'?4:9)
-  const traitHandlers={magic:'creatureSave',pack:'packAdvantage',keen:'creatureSkill',spider:'spiderClimb',
+  const traitHandlers={parry:'parryBonus',reactive:'reactive',echo:'senses',devil:'senses',webSense:'webContact',ice:'iceWalk',amorphous:'amorphousPassage',
+    frenzy:'bloodFrenzy',leap:'standingLeap',web:'webContact',flyby:'flyby',siege:'strikeTraits',enchanted:'strikeTraits',
+    magic:'creatureSave',pack:'packAdvantage',keen:'creatureSkill',spider:'spiderClimb',
     amphibious:'breathing',breath:'breathing',water:'breathing',legendary:'legendarySave'}
   const combat=new Map(Object.entries(index.progression).filter(([key])=>key.startsWith('combat:'))
     .map(([key,ids])=>[ids[0],key.slice(7)]))

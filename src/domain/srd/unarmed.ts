@@ -1,5 +1,5 @@
 import type {CheckInput} from './effects.ts'
-import {blurred,contest,Transition,distance,grappler,releaseBeyondReach,takeAttack} from './effects.ts'
+import {parry,blurred,contest,Transition,distance,grappler,releaseBeyondReach,takeAttack} from './effects.ts'
 import type {Frame,Catalog,Sight} from './effects.ts'
 import {attack} from './conditions.ts'
 import {conditionImmune,creatureDamage,creatureSave} from './creatures.ts'
@@ -9,7 +9,7 @@ import type {Evidence} from './rules.ts'
 
 type Intent={actor:string,target:string,start:boolean,advantage:boolean,disadvantage:boolean,
   proof?:Evidence,againstCharmer:boolean}&(
-  {kind:'damage',fearVisible:boolean,canSeeInvisible:boolean,cover:0|2|5,
+  {kind:'damage',reaction?:Parameters<typeof parry>[2],fearVisible:boolean,canSeeInvisible:boolean,cover:0|2|5,
     defenses:Parameters<typeof creatureDamage>[5],focus?:Evidence}|
   (({save:'Str'|'Dex',modifier:number}|{opposed:CheckInput,skill:'Athletics'|'Acrobatics',athletics:number})&(
     {kind:'grapple',hand:string,free:boolean}|{kind:'prone'}|
@@ -34,12 +34,17 @@ export function unarmed(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
   const {edition}=c.index
   if(cmd.kind==='damage'){
     if(![0,2,5].includes(cmd.cover)) throw Error('COVER')
-    const result=attack(c,a.status,b.status,{distance:Math.ceil(feet),attackerVisibleToTarget:sight.visible(target,from,actor),
+    const resolve=(bonus:number)=>attack(c,a.status,b.status,{distance:Math.ceil(feet),attackerVisibleToTarget:sight.visible(target,from,actor),
       attackerCanSeeTarget:sight.visible(actor,to,target),defenderDodging:f.battle.actors.find(x=>x.id===target)!.dodging,
       againstGrappler:grappler(attacker,target,false),againstCharmer:cmd.againstCharmer,
       fearVisible:cmd.fearVisible,canSeeInvisible:a.seeInvisible||cmd.canSeeInvisible},
-      {id,target:b.armor+cmd.cover,modifier,advantage:cmd.advantage,disadvantage:cmd.disadvantage||blurred(c,sight,actor,target,victim),
+      {id,target:b.armor+cmd.cover+bonus,modifier,advantage:cmd.advantage,disadvantage:cmd.disadvantage||blurred(c,sight,actor,target,victim),
         exhaustion:attacker.exhaustion},proof)
+    let result=resolve(0)
+    if(cmd.reaction){
+      if(typeof result!=='object'||!('success' in result)||!result.success) throw Error('TRIGGER')
+      result=resolve(parry(t,target,cmd.reaction,false,sight.visible(target,from,actor)))
+    }
     if(typeof result!=='object') throw Error('ATTACK')
     if(!('success' in result)) return {kind:'roll',request:result} as const
     if(result.success){

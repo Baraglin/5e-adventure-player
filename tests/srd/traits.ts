@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {breathing,creatureSave,creatureSkill,legendarySave,packAdvantage,spiderClimb} from '../../src/domain/srd/creatures.ts'
+import {reactive,parryBonus,iceWalk,amorphousPassage,bloodFrenzy,senses,flyby,strikeTraits,standingLeap,webContact,breathing,creatureSave,creatureSkill,legendarySave,packAdvantage,spiderClimb} from '../../src/domain/srd/creatures.ts'
 import type {Corpus} from '../../tools/srd/content.ts'
 
 export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corpus){
@@ -18,6 +18,68 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
     assert.equal(get(id).creature?.traits[kind],key)
     counts[kind]=(counts[kind]??0)+1
     switch(kind){
+      case 'parry':{
+        const ac=Number(source.match(/adds (\d+)/)![1])
+        assert.equal(parryBonus(catalog,id,'melee',true),ac)
+        if(index.edition==='2014'){
+          assert.throws(()=>parryBonus(catalog,id,'other',true),/PARRY/)
+          assert.throws(()=>parryBonus(catalog,id,'melee',false),/PARRY/)
+        }else assert.equal(parryBonus(catalog,id,'other',false),ac)
+        break
+      }
+      case 'reactive':
+        assert(reactive(catalog,id))
+        break
+      case 'echo':
+        assert(senses(catalog,id,{deafened:false,ratForm:false}).blindsight>0)
+        assert.equal(senses(catalog,id,{deafened:true,ratForm:false}).blindsight,0)
+        break
+      case 'devil':
+        assert(senses(catalog,id,{deafened:false,ratForm:false}).magicalDarkness)
+        break
+      case 'webSense':
+        assert(webContact(catalog,id,true).located)
+        assert(!webContact(catalog,id,false).located)
+        break
+      case 'ice':
+        assert(iceWalk(catalog,id))
+        break
+      case 'amorphous':
+        assert(amorphousPassage(catalog,id,1))
+        assert(!amorphousPassage(catalog,id,0.9))
+        break
+      case 'frenzy':
+        assert(!bloodFrenzy(catalog,id,false,12,12))
+        assert(bloodFrenzy(catalog,id,false,11,12))
+        assert.equal(bloodFrenzy(catalog,id,true,11,12),!source.includes('melee'))
+        break
+      case 'enchanted':case 'siege':{
+        const attack={magic:false,attack:true,weapon:true,silvered:false,adamantine:false,
+          good:false,blessed:false,spell:false}
+        const hit=strikeTraits(catalog,id,attack,false)
+        assert.equal(hit.multiplier,1)
+        if(source.includes('magical')){
+          assert(hit.source.magic)
+          assert(!strikeTraits(catalog,id,{...attack,weapon:false},false).source.magic)
+        }else{
+          assert(source.includes('double damage'))
+          assert.equal(strikeTraits(catalog,id,attack,true).multiplier,2)
+        }
+        break
+      }
+      case 'flyby':
+        assert(source.includes('flies out'))
+        assert(flyby(catalog,id))
+        break
+      case 'web':
+        assert.deepEqual(webContact(catalog,id,false),{unimpeded:true,located:false})
+        assert.equal(webContact(catalog,id,true).located,source.includes('knows the location')||!!get(id).creature!.traits.webSense)
+        break
+      case 'leap':{
+        const feet=[...source.matchAll(/(\d+) feet/g)].map(x=>Number(x[1]))
+        assert.deepEqual([standingLeap(catalog,id,'long'),standingLeap(catalog,id,'high')],feet)
+        break
+      }
       case 'magic':{
         for(const magical of [true,false]){
           const roll=creatureSave(catalog,id,'Dex',{...input,magical})
@@ -77,7 +139,7 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
     }
   }
   assert.deepEqual(counts,index.edition==='2014'?
-    {magic:31,pack:16,keen:48,spider:11,amphibious:30,water:9,breath:8,legendary:23}:
-    {magic:34,pack:18,spider:15,amphibious:31,water:9,breath:6,legendary:32})
+    {reactive:1,parry:6,ice:3,devil:8,echo:5,webSense:4,amorphous:4,frenzy:5,leap:4,web:6,siege:4,enchanted:12,flyby:3,magic:31,pack:16,keen:48,spider:11,amphibious:30,water:9,breath:8,legendary:23}:
+    {reactive:1,parry:7,ice:4,amorphous:4,frenzy:1,leap:3,web:5,siege:4,flyby:7,magic:34,pack:18,spider:15,amphibious:31,water:9,breath:6,legendary:32})
   return counts
 }

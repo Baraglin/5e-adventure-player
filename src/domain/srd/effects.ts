@@ -1,6 +1,6 @@
 import {execute} from './rules.ts'
 import {sizes} from './registry.ts'
-import {conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
+import {reactive,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
 import {character,changeSlots,spellTraining,prepareClass} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {turn} from './combat.ts'
@@ -253,6 +253,8 @@ export class Transition {
         return d.kind==='start'?d.actor!==next||d.round>f.battle.round:d.actor!==actor||d.round>old.round
       })
       if(previousAid) adjustAid(u,previousAid)
+      if(endTurn&&u.statblock&&reactive(this.catalog,u.statblock))
+        f.battle.actors.find(a=>a.id===key)!.reactionUsed=false
       if(endTurn) u.resources.turn={bonusSpell:false,otherThanActionCantrip:false,slotCast:false}
     }
     for(const [key,unit] of Object.entries(f.units)){
@@ -332,6 +334,18 @@ export function pay(t:Transition,cmd:Casting,event?:Incoming['kind']|{kind:'fall
   r.spent=plan.spent
   r.turn=plan.turn
   return {name:row.name,level:plan.level,modifier:ready.modifier,spent}
+}
+
+type Parry={parry:'melee'|'other'}
+type DefenseReaction=Parry|Omit<Casting,'actor'>
+
+// Run only after a hit is established. This AC change belongs to one attack.
+export function parry(t:Transition,target:string,choice:Parry,ranged:boolean,visible:boolean){
+  const block=t.get(target).statblock
+  if(!block||ranged) throw Error('PARRY')
+  const bonus=parryBonus(t.catalog,block,choice.parry,visible&&t.view(target).status.canSee)
+  t.action(target,'reaction')
+  return bonus
 }
 
 function interrupt(t:Transition,target:string,reaction:Omit<Casting,'actor'>,event:Incoming['kind']='hit'){
@@ -430,7 +444,7 @@ type Contest=Pick<Intent,'level'|'attackModifier'|'dc'|'reach'|'advantage'|'disa
 
 export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
   cmd:Omit<Casting,'slot'>&{target:string},input:Contest,
-  proof:{test?:Evidence,damage?:Evidence,focus?:Evidence}={},reaction?:Omit<Casting,'actor'>){
+  proof:{test?:Evidence,damage?:Evidence,focus?:Evidence}={},reaction?:DefenseReaction){
   const t=new Transition(c,f,revision)
   const {actor,target,spell,classId}=cmd
   const caster=t.get(actor)
@@ -455,7 +469,9 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
     .dexterityTraits(victim.hero.training,b.status,context.attackerVisibleToTarget).advantage
   const resolve=(armor:number,evidence:typeof proof)=>cantrip(c,{spell,classId,slot:null,ritual:false,access:'ready'},
     {...r,owner,available:{...r.available,action:true},canSpeak:r.canSpeak&&!a.status.cannotSpeak},
-    {...input,defenses:{...input.defenses,resistant:input.defenses.resistant||protectedFrom(victim,spec.damage)},
+    {...input,advantage:input.advantage||!!(victim&&caster.statblock&&spec.mode==='attack'&&
+        bloodFrenzy(c,caster.statblock,ranged,health.hp,health.maximum)),
+      defenses:{...input.defenses,resistant:input.defenses.resistant||protectedFrom(victim,spec.damage)},
       save:{...input.save,advantage:input.save.advantage||!!danger},context,id:t.id,actor:a.status,target:b.status,exhaustion:caster.exhaustion,
       armor:armor+cover(input.coverAC),object:!!obj,flammable:!!obj?.flammable,carriedOrWorn:!!obj?.carriedOrWorn,
       undead:victim?.type==='undead',health,
@@ -464,8 +480,11 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
         caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target)},evidence)
   if(reaction){
     if(spec.mode!=='attack'||!proof.test||resolve(b.armor,{test:proof.test}).kind!=='damage') throw Error('TRIGGER')
-    interrupt(t,target,reaction)
-    b.armor=t.view(target).armor
+    if('parry' in reaction) b.armor+=parry(t,target,reaction,ranged,context.attackerVisibleToTarget)
+    else{
+      interrupt(t,target,reaction)
+      b.armor=t.view(target).armor
+    }
   }
   const result=resolve(b.armor,proof)
   if(result.kind==='test'||result.kind==='damage') return result
@@ -551,7 +570,7 @@ type StrikeCommand=Pick<StrikeIntent,'ranged'|'action'|'allies'|'advantage'|'dis
 // Open once with the Action record. Remaining steps are selected only from
 // the stored sequence. Resolve a Shield interruption before requesting damage.
 export function creatureAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:StrikeCommand,
-  proof?:Parameters<typeof nextStrike>[4],reaction?:Omit<Casting,'actor'>,focus?:Evidence){
+  proof?:Parameters<typeof nextStrike>[4],reaction?:DefenseReaction,focus?:Evidence){
   const t=new Transition(c,f,revision)
   const {actor,target,action}=cmd
   const caster=t.get(actor)
@@ -594,7 +613,7 @@ export function legendaryCost(t:Transition,actor:string,option:string,inLair:boo
 
 export function legendaryAttack(c:Catalog,f:Frame,revision:number,sight:Sight,
   cmd:Omit<StrikeCommand,'start'|'action'|'ranged'>&{option:string,inLair:boolean,path?:Path},
-  proof?:Parameters<typeof nextStrike>[4],reaction?:Omit<Casting,'actor'>,focus?:Evidence){
+  proof?:Parameters<typeof nextStrike>[4],reaction?:DefenseReaction,focus?:Evidence){
   const t=new Transition(c,f,revision)
   const spec=legendaryCost(t,cmd.actor,cmd.option,cmd.inLair)
   if(!spec.attack||cmd.path&&!spec.move) throw Error('LEGENDARY_ATTACK')
@@ -609,7 +628,7 @@ export function legendaryAttack(c:Catalog,f:Frame,revision:number,sight:Sight,
 }
 
 function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameters<typeof nextStrike>[4],
-  reaction:Omit<Casting,'actor'>|undefined,focus:Evidence|undefined,series?:Frame['series']){
+  reaction:DefenseReaction|undefined,focus:Evidence|undefined,series?:Frame['series']){
   const {catalog:c,frame:state}=t
   const {actor,target}=cmd
   const caster=t.get(actor)
@@ -651,8 +670,12 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     if(!proof) throw Error('TRIGGER')
     const check=resolve({attack:proof.attack}).result
     if(check.kind!=='hit'&&check.kind!=='damage') throw Error('TRIGGER')
-    interrupt(t,target,reaction)
-    intent.target.armor=t.view(target).armor+cmd.coverAC
+    if('parry' in reaction)
+      intent.target.armor+=parry(t,target,reaction,!!cmd.ranged,context.attackerVisibleToTarget)
+    else{
+      interrupt(t,target,reaction)
+      intent.target.armor=t.view(target).armor+cmd.coverAC
+    }
   }
   const step=resolve(proof)
   const {result}=step
@@ -840,7 +863,9 @@ export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest
 // A segment has one terrain cost. The world owner splits paths at changes
 // in terrain, occupancy and interruption boundaries before applying them.
 export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
-  event:{kind:'stand'}|{kind:'segment',destination:Point,feet:number,difficult:boolean,drag?:string}){
+  event:{kind:'stand'}|{kind:'segment',destination:Point,feet:number,difficult:boolean,drag?:string,
+    leap?:'long'|'high',web?:'blocked'|'difficult',narrowInches?:number,
+    frozen?:'ice'|'snow'}){
   const t=new Transition(c,f,revision)
   const u=t.get(actor)
   const {status,speed}=t.view(actor)
@@ -853,6 +878,17 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
       !resolveSource(c.index,c.index.edition,e.id,c.load).name.startsWith('Prone'))
   }else{
     if(distance(u.position,event.destination)>event.feet) throw Error('DISTANCE')
+    if(event.leap){
+      if(!u.statblock||status.has('Prone')||event.feet>standingLeap(c,u.statblock,event.leap)) throw Error('LEAP')
+      const [x,y,z]=u.position
+      if(event.leap==='long'?event.destination[2]!==z:
+        event.destination[0]!==x||event.destination[1]!==y||event.destination[2]<=z) throw Error('LEAP')
+    }
+    if(event.narrowInches!==undefined&&(!u.statblock||!amorphousPassage(c,u.statblock,event.narrowInches)))
+      throw Error('CLEARANCE')
+    const frozen=event.frozen&&!(u.statblock&&iceWalk(c,u.statblock))
+    const web=event.web&&!(u.statblock&&webContact(c,u.statblock,false).unimpeded)
+    if(web&&event.web==='blocked') throw Error('WEB')
     let drag=false
     if(event.drag!==undefined){
       const other=t.get(event.drag)
@@ -865,7 +901,7 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
       other.position=[x,y,z]
     }
     t.frame.battle=turn(c,f.battle,context,{kind:'move',feet:event.feet,drag,
-      difficult:event.difficult,crawl:status.has('Prone')})
+      difficult:event.difficult||!!web||!!frozen,crawl:status.has('Prone')})
     u.position=[...event.destination]
     releaseBeyondReach(t,actor)
     if(event.drag) releaseBeyondReach(t,event.drag)

@@ -58,9 +58,9 @@ export function creatureSave(catalog:Catalog,id:string,ability:'Str'|'Dex'|'Con'
 export function senses(catalog:Catalog,id:string,context:{deafened:boolean,ratForm:boolean}){
   if(typeof context.deafened!=='boolean'||typeof context.ratForm!=='boolean') throw Error('SENSE_CONTEXT')
   const s=stats(catalog,id).senses
-  return {passive:s.passive,blindsight:context.deafened?s.deafenedRange??s.blindsight:s.blindsight,
+  return {passive:s.passive,blindsight:context.deafened?(trait(catalog,id,'echo')?0:s.deafenedRange??s.blindsight):s.blindsight,
     blindBeyond:s.blindBeyond,darkvision:s.ratOnly&&!context.ratForm?0:s.darkvision,
-    magicalDarkness:s.magicalDarkness,truesight:s.truesight,tremorsense:s.tremorsense}
+    magicalDarkness:s.magicalDarkness||!!trait(catalog,id,'devil'),truesight:s.truesight,tremorsense:s.tremorsense}
 }
 
 export function creatureSkill(catalog:Catalog,id:string,skill:string,light:'bright'|'dim'|'dark',
@@ -202,4 +202,52 @@ export function breathing(catalog:Catalog,id:string,medium:'air'|'water'){
   const holdMinutes=hold?.kind==='breath'?hold.minutes:
     water?.kind==='water'&&medium==='air'?water.outsideMinutes:null
   return {canBreathe,holdMinutes}
+}
+
+export function flyby(c:Catalog,id:string){
+  return !!trait(c,id,'flyby')
+}
+
+export function strikeTraits(c:Catalog,id:string,source:Source,objectOrStructure:boolean){
+  const enchanted=source.attack&&source.weapon&&!!trait(c,id,'enchanted')
+  return {source:enchanted?{...source,magic:true}:source,
+    multiplier:objectOrStructure&&trait(c,id,'siege')?2:1}
+}
+
+export function standingLeap(c:Catalog,id:string,direction:'long'|'high'){
+  const spec=trait(c,id,'leap')
+  if(spec?.kind!=='leap'||!['long','high'].includes(direction)) throw Error('LEAP')
+  return spec[direction]
+}
+
+// Only web contact supplies location. It never grants sight.
+export function webContact(c:Catalog,id:string,sameWeb:boolean){
+  const spec=trait(c,id,'web')
+  const locates=spec?.kind==='web'&&spec.locates||!!trait(c,id,'webSense')
+  return {unimpeded:spec?.kind==='web',located:locates&&required(sameWeb)}
+}
+
+export function bloodFrenzy(c:Catalog,id:string,ranged:boolean,hp:number,maximum:number){
+  const spec=trait(c,id,'frenzy')
+  return spec?.kind==='frenzy'&&(!spec.meleeOnly||!ranged)&&hp<maximum
+}
+
+export function iceWalk(c:Catalog,id:string){
+  return !!trait(c,id,'ice')
+}
+
+export function amorphousPassage(c:Catalog,id:string,inches:number){
+  if(!Number.isFinite(inches)||inches<0) throw Error('CLEARANCE')
+  return inches>=1&&!!trait(c,id,'amorphous')
+}
+
+export function parryBonus(c:Catalog,id:string,held:'melee'|'other',visible:boolean){
+  const spec=trait(c,id,'parry')
+  if(spec?.kind!=='parry'||!['melee','other'].includes(held)||
+    c.index.edition==='2014'&&(!visible||held!=='melee')) throw Error('PARRY')
+  return spec.bonus
+}
+
+export function reactive(c:Catalog,id:string){
+  return !!trait(c,id,'reactive')
 }

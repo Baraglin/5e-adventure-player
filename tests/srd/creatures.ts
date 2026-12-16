@@ -79,7 +79,9 @@ export function verifyCreatures(catalog:Parameters<typeof creatureHP>[0]){
     const limited=senses(catalog,key,{deafened:true,ratForm:false})
     if(attrs.Senses.includes('while deafened')) assert.equal(limited.blindsight,10)
     if(attrs.Senses.includes('rat form only')) assert.equal(limited.darkvision,0)
-    assert.equal(sight.magicalDarkness,attrs.Senses.includes('unimpeded'))
+    const devil=row.creature!.traits.devil
+    assert.equal(sight.magicalDarkness,attrs.Senses.includes('unimpeded')||
+      !!devil&&load(index.primary[devil]).values[devil].name==='Devil’s Sight')
     assert.equal(sight.blindBeyond,attrs.Senses.includes('blind beyond'))
     for(const skill of index.category.skill){
       const def=load(index.primary[skill]).values[skill]

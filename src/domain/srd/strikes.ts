@@ -2,7 +2,7 @@ import {turn} from './combat.ts'
 import {bounded,resolveSource} from './registry.ts'
 import type {Damage} from './registry.ts'
 import {attack} from './conditions.ts'
-import {packAdvantage,creatureDamage} from './creatures.ts'
+import {bloodFrenzy,strikeTraits,packAdvantage,creatureDamage} from './creatures.ts'
 import {execute} from './rules.ts'
 import type {Evidence} from './rules.ts'
 import {changeHealth,validateHealth} from './vitality.ts'
@@ -40,7 +40,8 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   validateHealth(target.health)
   if(target.health.status==='dead'||proof&&!proof.attack) throw Error('STRIKE_CONTEXT')
   const roll=attack(catalog,actor,target.status,context,{id:id+'/attack',target:target.armor,modifier:spec.modifier,
-    advantage:intent.advantage||packAdvantage(catalog,attacker,allies),
+    advantage:intent.advantage||target.kind==='creature'&&
+      bloodFrenzy(catalog,attacker,!!ranged,target.health.hp,target.health.maximum)||packAdvantage(catalog,attacker,allies),
     disadvantage:intent.disadvantage||!!penalty,exhaustion:intent.exhaustion},proof?.attack)
   if(typeof roll!=='object') throw Error('STRIKE_ROLL')
   if(!('success' in roll)) return {kind:'attack',roll} as const
@@ -64,12 +65,13 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   }
   if(pending.length) return {kind:'damage',roll,pending} as const
   let amount=0
+  const traits=strikeTraits(catalog,attacker,intent.source,target.kind==='object')
   const components=spec.components.map(({damage,dice,amount:fixed})=>{
-    const raw=dice?amounts.shift()!:fixed
+    const raw=bounded((dice?amounts.shift()!:fixed)*traits.multiplier,0,2147483647)
     const flags=target.defenses[damage]
     if(!flags) throw Error('DEFENSE_CONTEXT')
     const effects={...flags,resistant:flags.resistant||target.status.resistant}
-    const value=target.statblock?creatureDamage(catalog,target.statblock,damage,raw,intent.source,effects):
+    const value=target.statblock?creatureDamage(catalog,target.statblock,damage,raw,traits.source,effects):
       execute(rules,index.edition,{...effects,op:'defenses',damage:raw}) as number
     amount=bounded(amount+value,0,2147483647)
     return {damage,raw,value}

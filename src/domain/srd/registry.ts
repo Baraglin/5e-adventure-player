@@ -57,7 +57,12 @@ export type Defense={
   when:'always'|'nonmagical'|'notSilvered'|'notAdamantine'|'stoneskin'|'blessed'|'goodMagic'|'mindBlank'
 }
 export type Trait=
-  | {kind:'magic'|'pack'|'amphibious'}
+  | {kind:'magic'|'pack'|'amphibious'|'flyby'|'siege'|'enchanted'}
+  | {kind:'parry',bonus:number}
+  | {kind:'reactive'|'devil'|'echo'|'webSense'|'amorphous'|'ice'}
+  | {kind:'frenzy',meleeOnly:boolean}
+  | {kind:'leap',long:number,high:number}
+  | {kind:'web',locates:boolean}
   | {kind:'spider',requiresClimb:boolean}
   | {kind:'water',outsideMinutes:number|null}
   | {kind:'breath',minutes:number}

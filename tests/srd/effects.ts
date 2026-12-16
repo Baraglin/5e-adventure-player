@@ -562,6 +562,38 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   let interrupted=false
   for(const id of index.category.creaturePart){
     const row=get(id)
+    if(row.trait){
+      const creature=structuredClone(base)
+      creature.units.a.statblock=String(row.data.parent)
+      const segment={kind:'segment' as const,destination:[5,0,0] as const,feet:5,difficult:false}
+      if(row.trait.kind==='ice'){
+        for(const frozen of ['ice','snow'] as const){
+          assert.equal(locomotion(c,creature,0,'a',{...segment,frozen}).battle.spent,5)
+          assert.equal(locomotion(c,base,0,'a',{...segment,frozen}).battle.spent,10)
+        }
+        const check={dc:15,training:null,jack:false,reliable:false,advantage:false,disadvantage:false,fearVisible:false}
+        const up=traverse(c,creature,0,'a',{...segment,mode:'Climbing',specialSpeed:30,
+          requiresAdhesion:false,check,frozen:'ice'})
+        assert.equal(up.kind,'moved')
+        assert.equal(up.frame.battle.spent,5)
+      }
+      if(row.trait.kind==='amorphous'){
+        assert.equal(locomotion(c,creature,0,'a',{...segment,narrowInches:1}).battle.spent,5)
+        assert.throws(()=>locomotion(c,creature,0,'a',{...segment,narrowInches:0.99}),/CLEARANCE/)
+      }
+      if(row.trait.kind==='web'){
+        const web={...segment,web:'blocked' as const}
+        assert.throws(()=>locomotion(c,base,0,'a',web),/WEB/)
+        assert.equal(locomotion(c,creature,0,'a',web).battle.spent,5)
+      }
+      if(row.trait.kind==='leap'){
+        const feet=row.trait.long
+        creature.units.a.speed=60
+        const leap={...segment,leap:'long' as const,feet,destination:[feet,0,0] as const}
+        assert.equal(locomotion(c,creature,0,'a',leap).battle.spent,feet)
+        assert.throws(()=>locomotion(c,creature,0,'a',{...leap,feet:feet+1}),/LEAP/)
+      }
+    }
     if(!row.multi&&!row.strike) continue
     const sequence=row.multi??[id]
     let state=structuredClone(base)
@@ -576,7 +608,9 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const spec=get(action).strike!
       const start=i===0?id:undefined
       const prone=project(c,state,'b').status.has('Prone')||project(c,state,'b').status.has('Restrained')
-      const attack={edition,id:'event/0/'+i+'/attack',faces:prone?[15,2]:[15]}
+      const frenzy=get(String(row.data.parent)).creature!.traits.frenzy
+      const woundedTarget=state.units.b.health.hp<800
+      const attack={edition,id:'event/0/'+i+'/attack',faces:prone||frenzy&&woundedTarget&&(modern||spec.reach)?[15,2]:[15]}
       const damage=spec.components.filter(x=>x.dice).map((x,j)=>({edition,id:'event/0/'+i+'/damage/'+j,
         faces:Array(x.dice!.count).fill(x.dice!.sides)}))
       const expected=maxima.get(action)!
@@ -652,7 +686,8 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         const scenery={...state,objects:{wall:{flammable:false,burning:false,carriedOrWorn:false,hp:800,threshold:0,armor:1,position:[0,0,0] as const}}}
         const objectHit=creatureAttack(c,scenery,i,sight,{...swing,target:'wall'},{attack:{...attack,faces:[15]},damage})
         assert.equal(objectHit.kind,'hit')
-        assert.equal(objectHit.frame.objects!.wall.hp,800-expected)
+        const siege=get(String(row.data.parent)).creature!.traits.siege
+        assert.equal(objectHit.frame.objects!.wall.hp,800-expected*(siege?2:1))
         assert.equal(scenery.objects.wall.hp,800)
       }
       if(!interrupted&&i===0&&row.multi){
@@ -781,6 +816,30 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     fearVisible:false,againstCharmer:false,canSeeInvisible:true,cover:0 as const,defenses:ground.defenses}
   const hitBare=(f:Frame,start:boolean)=>unarmed(c,f,f.revision,sight,{...assault,start,
     proof:{edition,id:'event/'+f.revision+'/unarmed',faces:[12]}})
+  for(const key of index.category.creaturePart){
+    const row=get(key)
+    if(row.name!=='Parry') continue
+    const defender=structuredClone(player)
+    const block=String(row.data.parent)
+    defender.units.b.statblock=block
+    const deflect=(face:number,frame=defender)=>unarmed(c,frame,frame.revision,sight,
+      {...assault,start:frame.revision===0,reaction:{parry:'melee'},
+        proof:{edition,id:'event/'+frame.revision+'/unarmed',faces:[face]}})
+    assert.throws(()=>deflect(5),/TRIGGER/)
+    const defended=deflect(6)
+    assert.equal(defended.kind,'resolved')
+    assert.equal(defended.success,false)
+    assert.equal(defended.frame.units.b.health.hp,30)
+    assert.equal(defended.frame.battle.actors[1].reactionUsed,true)
+    assert.equal(project(c,defended.frame,'b').armor,12)
+    assert.throws(()=>deflect(6,defended.frame),/REACTION/)
+    assert.equal(deflect(20).success,true)
+    const again=new Transition(c,defender,0)
+    again.action('a','reaction')
+    again.frame.units.a.statblock=block
+    again.advance(0,true)
+    assert.equal(again.frame.battle.actors[0].reactionUsed,get(block).name!=='Marilith')
+  }
   const trained=(name:string,levels:number)=>{
     const data=structuredClone(player)
     data.units.a.size='Medium'

@@ -172,14 +172,15 @@ const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candid
     'subclass-spell-grant-rows','class-spell-training-and-base-selection',
     'death-save-turns','stabilization-and-recovery','spare-the-dying-and-revivify',
     'rest-windows-and-hit-dice-settlement','aid-overlap-and-expiration','false-life-and-retreat','vision-spells','blur-and-protection-from-energy',
-    'climbing-swimming-and-spider-climb','travel-gear-and-stealth'],
+    'climbing-swimming-and-spider-climb','travel-gear-and-stealth',
+    'creature-locomotion-and-special-senses','siege-magic-and-frenzy','parry-and-reactive'],
   sourceInventory:'page-complete, five signature families reconciled, semantic denominator open',registration:'open',mechanics:'open',
   indexes:'source partitions and primitive bindings',conformance:'partial, see content.verifiedByCategory and creatureChecks',editions:editionsReport,
   findings:['2024 publisher conflicts: Flaming Sphere school, Mind Spike and Phantasmal Force lists, Young White Dragon unsigned save. Archmage printed XP differs from CR table',
     'preserve apostrophe mappings and reconcile all semantic boundaries, tables and references',
     'normalize and index remaining entries with edition-specific rules and adjudication evidence',
     'complete character, dice, combat, spells, equipment and all other mechanics',
-    'complete exceptional stacking, interrupts beyond Shield, action riders, object recovery and class features',
+    'complete exceptional stacking, remaining interrupts beyond Shield and Parry, action riders, object recovery and class features',
     'rest: interrupted short credits, sleep projection, restoration of reduced abilities and maximum HP, exceptional rest features',
     'complete AMP integration, interaction tests and full-catalogue performance qualification']}
 const file='tools/srd/progress.json'

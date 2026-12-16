@@ -1,3 +1,4 @@
+import {flyby} from './creatures.ts'
 import {bounded,resolveSource} from './registry.ts'
 import type {character} from './character.ts'
 import {execute} from './rules.ts'
@@ -174,7 +175,7 @@ export function dodge(state:Battle,target:string,seesAttacker:boolean){
 
 // Evaluate before committing the movement. A declined trigger spends nothing.
 export function opportunity(catalog:Catalog,state:Battle,observer:Context,
-  crossing:{mover:string,leavesReach:boolean,visible:boolean,hostile:boolean,
+  crossing:{mover:string,flyingStatblock?:string,leavesReach:boolean,visible:boolean,hostile:boolean,
     cause:'movement'|'action'|'bonus'|'reaction'|'teleport'|'forced'}){
   requireRule(catalog,'Opportunity Attacks')
   const actor=state.actors.find(a=>a.id===observer.actor)
@@ -182,6 +183,7 @@ export function opportunity(catalog:Catalog,state:Battle,observer:Context,
      !state.actors.some(a=>a.id===crossing.mover)) throw Error('ACTOR')
   if(![crossing.leavesReach,crossing.visible,crossing.hostile,observer.incapacitated].every(x=>typeof x==='boolean')||
     !['movement','action','bonus','reaction','teleport','forced'].includes(crossing.cause)) throw Error('CROSSING')
+  if(crossing.flyingStatblock!==undefined&&crossing.hostile&&flyby(catalog,crossing.flyingStatblock)) return false
   return crossing.leavesReach&&crossing.visible&&(!state.disengaged||state.actors[state.current].id!==crossing.mover)&&
     (catalog.index.edition==='2024'||crossing.hostile)&&crossing.cause!=='teleport'&&crossing.cause!=='forced'&&
     !actor.surprised&&!actor.reactionUsed&&!observer.incapacitated

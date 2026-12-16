@@ -80,3 +80,5 @@ Blur requires the sight provider to report how the attacker perceives the target
 `traverse` resolves a climbing or swimming segment. The world supplies surface constraints, selected movement speed and any required Athletics check. Failed checks leave position unchanged for scenario adjudication. Spider Climb grants hands-free wall and ceiling movement at walking speed while concentration holds.
 
 `travelGear` projects Goggles of Night, Boots of Elvenkind, Ring of Swimming and Slippers of Spider Climbing from the current worn inventory and bonds. `stealth` applies edition-specific advantage to Dexterity (Stealth) checks.
+
+Creature traits resolve through the parent statblock. Supply flight context on opportunity crossings and distinguish web or ice costs from unrelated terrain. Web location knowledge grants no sight. Ice Walk treats the 2014 printed “extra moment” as extra movement cost in the difficult terrain clause. Parry consumes a reaction for one melee hit and reuses the same roll. Reactive refreshes that budget on every turn.

@@ -1,5 +1,5 @@
 import {character} from './character.ts'
-import {creatureSkill} from './creatures.ts'
+import {iceWalk,spiderClimb,creatureSkill} from './creatures.ts'
 import {travelGear} from './items.ts'
 import {turn} from './combat.ts'
 import {unit,project,Transition,distance,releaseBeyondReach} from './effects.ts'
@@ -10,7 +10,7 @@ import type {Evidence} from './rules.ts'
 type Skill=Parameters<ReturnType<typeof character>['skillTest']>[2]
 type Route={
   gear?:{worn:Parameters<typeof travelGear>[2],bonds:Parameters<typeof travelGear>[3],slippery:boolean},
-  mode:'Climbing'|'Swimming',destination:Frame['units'][string]['position'],feet:number,
+  frozen?:'ice'|'snow',mode:'Climbing'|'Swimming',destination:Frame['units'][string]['position'],feet:number,
   difficult:boolean,specialSpeed:number|null,requiresAdhesion:boolean,
   check:null|{dc:number,training:Skill|null,jack:boolean,reliable:boolean,advantage:boolean,
     disadvantage:boolean,fearVisible:boolean}
@@ -29,14 +29,17 @@ export function traverse(c:Catalog,f:Frame,revision:number,actor:string,path:Rou
   const gear=path.gear&&travelGear(c,actor,path.gear.worn,path.gear.bonds,
     {darkvision:view.darkvision,swimSpeed:0,slippery:path.gear.slippery,movingSilently:false})
   const spider=(view.spider||!!gear?.spider)&&mode==='Climbing'
-  if(path.requiresAdhesion&&!spider) throw Error('SURFACE')
+
   if(!view.speed||view.status.has('Prone')||distance(u.position,destination)>feet) throw Error('MOVEMENT')
   const special=Math.max(mode==='Swimming'?gear?.swimSpeed??0:0,
     path.specialSpeed===null?0:bounded(path.specialSpeed,1,2147483647))
+  const natural=mode==='Climbing'&&u.statblock&&spiderClimb(c,u.statblock,special>0)
+  const ice=mode==='Climbing'&&u.statblock&&iceWalk(c,u.statblock)
+  if(path.requiresAdhesion&&!spider&&!natural) throw Error('SURFACE')
   const speed=spider?Math.max(special,view.speed):special||view.speed
   const battle=turn(c,f.battle,{actor,speed,incapacitated:view.status.incapacitated},
-    {kind:'move',feet,difficult:path.difficult,unspecialized:!special&&!spider})
-  if(check){
+    {kind:'move',feet,difficult:path.difficult||!!path.frozen&&!ice,unspecialized:!special&&!spider})
+  if(check&&!natural&&!(ice&&path.frozen==='ice')){
     if(c.index.edition==='2024'&&check.dc!==15) throw Error('DC')
     const skills=c.index.progression['travel:Athletics']
     if(skills?.length!==1||typeof check.fearVisible!=='boolean') throw Error('ATHLETICS')
