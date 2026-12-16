@@ -29,7 +29,7 @@ function validate(catalog:Catalog,bonds:readonly Bond[]){
   const owners=new Map<string,Set<string>>()
   for(const {owner,instance,item} of bonds){
     const entry=rule(catalog,item)
-    if(!owner||!instance||instances.has(instance)||entry.kind==='potion'||entry.kind==='resistance'&&!entry.attune) throw Error('BOND')
+    if(!owner||!instance||instances.has(instance)||['potion','study','duration','giant'].includes(entry.kind)||entry.kind==='resistance'&&!entry.attune) throw Error('BOND')
     instances.add(instance)
     const keys=owners.get(owner)??new Set<string>()
     if(keys.has(item)||keys.size>=3) throw Error('ATTUNEMENT_LIMIT')
@@ -82,9 +82,7 @@ export function wornEffects(catalog:Catalog,bonds:readonly Bond[],owner:string,w
     seen.add(instance)
     const item=rule(catalog,bond.item)
     if(item.kind==='belt'){
-      if(!giant||!giants.includes(giant)) throw Error('BELT')
-      const n=giants.indexOf(giant)
-      effective.Strength=Math.max(effective.Strength,item.scores[n<2?n:n-1])
+      effective.Strength=Math.max(effective.Strength,giantScore(item.scores,giant))
     }else if(item.kind==='floor') effective[item.ability]=Math.max(effective[item.ability],item.score)
     else if(item.kind==='protection') protection+=item.bonus
     else throw Error('SPECIFIC_ITEM_RULE')
@@ -186,4 +184,69 @@ export function evade(catalog:Catalog,bonds:readonly Bond[],worn:Ring,state:Para
   const charges=bounded(worn.charges,1,3)-1
   const battle=turn(catalog,state,context,{kind:'react',trigger:save.id})
   return {battle,ring:{...worn,charges},save:{...save,success:true}}
+}
+
+type Giant=typeof giants[number]
+function giantScore(scores:number[],giant?:Giant){
+  if(!giant||!giants.includes(giant)) throw Error('GIANT')
+  const n=giants.indexOf(giant)
+  return scores[n<2?n:n-1]
+}
+
+type TimedDose={item:string,giant?:Giant,quantity:number,action:'action'|'bonus',now:number}
+export function timedDose(catalog:Catalog,event:TimedDose){
+  const entry=rule(catalog,event.item)
+  if(event.action!==(catalog.index.edition==='2014'?'action':'bonus')) throw Error('ACTION')
+  if(entry.kind!=='duration'&&entry.kind!=='giant') throw Error('POTION')
+  if(entry.kind==='giant') giantScore(entry.scores,event.giant)
+  else if(event.giant!==undefined) throw Error('GIANT')
+  const start=bounded(event.now,0,Number.MAX_SAFE_INTEGER-86400)
+  const remaining=bounded(event.quantity,1,2147483647)-1
+  return {remaining,effect:{item:event.item,start,giant:event.giant}}
+}
+
+export function potionEffects(catalog:Catalog,effects:readonly ReturnType<typeof timedDose>['effect'][],
+  now:number,strength:number,speed:number){
+  bounded(effects.length,0,256)
+  bounded(now,0,Number.MAX_SAFE_INTEGER)
+  let score=bounded(strength,1,30)
+  let water=false,climb=false
+  for(const dose of effects){
+    const entry=rule(catalog,dose.item)
+    const age=now-bounded(dose.start,0,now)
+    if(entry.kind==='giant'){
+      if(age<3600) score=Math.max(score,giantScore(entry.scores,dose.giant))
+    }else if(entry.kind==='duration'){
+      if(age>=entry.seconds) continue
+      if(entry.effect==='water') water=true
+      else climb=true
+    }else throw Error('POTION')
+  }
+  return {strength:score,waterBreathing:water,climbSpeed:climb?bounded(speed,0,2147483647):null,
+    climbAthleticsAdvantage:climb}
+}
+
+// A completed interval represents both study and practice by the same reader.
+// Calendar conversion is supplied by the campaign, including leap days.
+type StudyLog={item:string,reader:string,periods:readonly [number,number][],availableAt:number}
+export function studyBook(catalog:Catalog,log:StudyLog,score:number,maximum:number,
+  centuryAfter:(minute:number)=>number){
+  const book=rule(catalog,log.item)
+  if(book.kind!=='study'||!log.reader) throw Error('BOOK')
+  bounded(maximum,1,30)
+  bounded(score,1,book.raisesLimit?maximum:30)
+  bounded(log.periods.length,1,8640)
+  let previous=bounded(log.availableAt,0,Number.MAX_SAFE_INTEGER)
+  let minutes=0
+  for(const [start,end] of log.periods){
+    bounded(start,previous,Number.MAX_SAFE_INTEGER)
+    bounded(end,start+1,Number.MAX_SAFE_INTEGER)
+    bounded(end-log.periods[0][0],1,6*1440)
+    minutes+=end-start
+    previous=end
+  }
+  if(minutes!==48*60) throw Error('STUDY_DURATION')
+  const next=book.raisesLimit?Math.min(30,maximum+2):maximum
+  return {reader:log.reader,item:log.item,ability:book.ability,score:Math.min(30,score+2),
+    maximum:next,availableAt:bounded(centuryAfter(previous),previous+1,Number.MAX_SAFE_INTEGER)}
 }

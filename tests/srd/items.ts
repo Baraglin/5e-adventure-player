@@ -1,3 +1,4 @@
+import {studyBook,timedDose,potionEffects} from '../../src/domain/srd/items.ts'
 import {initiative} from '../../src/domain/srd/combat.ts'
 import {resistanceOption,consumeResistance,resist,evade,dawn} from '../../src/domain/srd/items.ts'
 import assert from 'node:assert/strict'
@@ -7,7 +8,7 @@ export function verifyItems(catalog:Parameters<typeof attune>[0]){
   const {index}=catalog
   const {edition}=index
   const keys=Object.keys(index.items)
-  assert.equal(keys.length,11)
+  assert.equal(keys.length,20)
   const id=(name:string)=>index.names[name].find(k=>keys.includes(k))!
   const rest={uninterrupted:true,focused:true}
   const equip=(item:string,instance=item,owner='a')=>({kind:'attune' as const,rest,contact:true,eligible:true,
@@ -113,5 +114,40 @@ export function verifyItems(catalog:Parameters<typeof attune>[0]){
     assert.equal(result.kind,'resolved')
     assert.equal(result.ring.charges,[1,1,2,2,3,3][n-1])
     assert.throws(()=>dawn(catalog,result.ring,1,'d'),/RANGE/)
+  }
+  const action=edition==='2014'?'action' as const:'bonus' as const
+  const dose={action,now:0,quantity:1,item:id('potion of water breathing')}
+  const water=timedDose(catalog,dose)
+  assert.equal(water.remaining,0)
+  const duration=edition==='2014'?3600:86400
+  assert(potionEffects(catalog,[water.effect],duration-1,12,25).waterBreathing)
+  assert(!potionEffects(catalog,[water.effect],duration,12,25).waterBreathing)
+  const climb=timedDose(catalog,{...dose,item:id('potion of climbing')})
+  assert.equal(potionEffects(catalog,[climb.effect],3599,12,25).climbSpeed,25)
+  assert(potionEffects(catalog,[climb.effect],3599,12,25).climbAthleticsAdvantage)
+  assert.equal(potionEffects(catalog,[climb.effect],3600,12,25).climbSpeed,null)
+  for(const [i,giant] of (['hill','stone','frost','fire','cloud','storm'] as const).entries()){
+    const potion=timedDose(catalog,{...dose,item:id('potion of giant strength'),giant})
+    const effects=[potion.effect]
+    assert.equal(potionEffects(catalog,effects,0,10,30).strength,[21,23,23,25,27,29][i])
+    assert.equal(potionEffects(catalog,effects,3599,30,30).strength,30)
+    assert.equal(potionEffects(catalog,effects,3600,10,30).strength,10)
+  }
+  for(const [title,ability] of Object.entries({
+    'manual of bodily health':'Constitution','manual of gainful exercise':'Strength',
+    'manual of quickness of action':'Dexterity','tome of clear thought':'Intelligence',
+    'tome of leadership and influence':'Charisma','tome of understanding':'Wisdom'})){
+    const book=id(title)
+    const century=(t:number)=>t+100*365*1440
+    const days:[number,number][]=Array.from({length:6},(_,n)=>[n*1440,n*1440+480])
+    const log={item:book,reader:'a',availableAt:0,periods:days}
+    assert.deepEqual(studyBook(catalog,log,17,20,century),
+      {item:book,reader:'a',ability,availableAt:century(7680),maximum:edition==='2014'?22:20,score:19})
+    assert.equal(studyBook(catalog,log,29,30,century).score,30)
+    assert.throws(()=>studyBook(catalog,{...log,periods:days.slice(1)},10,20,century),/DURATION/)
+    assert.throws(()=>studyBook(catalog,{...log,availableAt:1},10,20,century),/RANGE/)
+    assert.throws(()=>studyBook(catalog,{...log,periods:[[0,1440],[7201,8641]]},10,20,century),/RANGE/)
+    assert.throws(()=>studyBook(catalog,{...log,periods:[[0,1440],[1439,2879]]},10,20,century),/RANGE/)
+    assert.throws(()=>attune(catalog,[],equip(book)),/BOND/)
   }
 }

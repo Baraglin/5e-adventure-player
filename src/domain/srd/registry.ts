@@ -82,7 +82,28 @@ export type Strike={
   modifier:number,reach:number,creatureOnly:boolean,
   components:{damage:Damage,amount:number,dice:null|{count:number,sides:4|6|8|10|12|20,modifier:number}}[]
 }
+export type Cantrip={
+  name:'Poison Spray'|'Chill Touch'|'Fire Bolt'|'Shocking Grasp'|'Sacred Flame'|'Ray of Frost'
+  range:'touch'|number,mode:'Dexterity'|'Constitution'|'attack'
+  sides:6|8|10|12,damage:Damage
+}
+export type Casting={
+  cantrip?:Cantrip
+  trigger:'Counterspell'|'Feather Fall'|'Hellish Rebuke'|'Shield'|'Divine Smite'|'Ensnaring Strike'|'Searing Smite'|'Shining Smite'|null
+  timing:'action'|'bonus'|'reaction'|'extended'|'growth'
+  seconds:number
+  ritual:boolean
+  verbal:boolean
+  somatic:boolean
+  material:boolean
+  specific:boolean
+  consumes:boolean
+  concentration:boolean
+  level:number
+  classes:string[]
+}
 export type SourceRow = {
+  casting?:Casting
   strike?:Strike
   multi?:string[]
   creature?:CreatureStats
@@ -94,6 +115,9 @@ export type Armor={kind:'Light'|'Medium'|'Heavy'|'Shield',ac:number,strength:num
 export type ItemRule=
   | {kind:'floor',ability:'Strength'|'Constitution'|'Intelligence',score:number}
   | {kind:'belt',scores:number[]}
+  | {kind:'study',ability:'Strength'|'Dexterity'|'Constitution'|'Intelligence'|'Wisdom'|'Charisma',raisesLimit:boolean}
+  | {kind:'duration',effect:'water'|'climb',seconds:number}
+  | {kind:'giant',scores:number[]}
   | {kind:'evasion'}
   | {kind:'resistance',form:'Armor'|'Ring'|'Potion',attune:boolean,options:string[]}
   | {kind:'protection',bonus:number}

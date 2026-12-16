@@ -1,3 +1,4 @@
+import {verifyCasting} from './casting.ts'
 import {verifyFighter} from './fighter.ts'
 import {verifyStrikes} from './strikes.ts'
 import {verifyTraits} from './traits.ts'
@@ -79,6 +80,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const catalog={index,load,rules:compileRules(edition,primitives)}
   verifyCharacter(catalog)
   verifyFighter(catalog)
+  const casts=verifyCasting(catalog)
   verifyTables(catalog,raw)
   verifyItems(catalog)
   verifyCombat(catalog)
@@ -106,8 +108,9 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const verifiedByCategory:Record<string,number>={}
   const coverage=records.map(r=>{
     const row=resolveSource(index,edition,r.id,load)
-    const {creature,trait,strike,multi,...sourceRow}=row
+    const {creature,trait,strike,multi,casting,...sourceRow}=row
     assert.deepEqual(sourceRow,r)
+    assert.equal(Boolean(casting),r.category==='spell')
     assert.equal(Boolean(creature),r.category==='statblock')
     indexed++
     assert.deepEqual(corpus.pageOffsets[row.location[0]-1]+row.location[1]-3,row.span[0])
@@ -149,13 +152,14 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     const action=combat.get(r.id)
     const item=index.items[r.id]
     const feature=fighterBindings.get(r.id)
-    const op=feature?(['Second Wind','Tactical Mind','Tactical Shift'].includes(feature)?'wind':
+    const op=casts.tested.has(r.id)?'planCast':feature?(['Second Wind','Tactical Mind','Tactical Shift'].includes(feature)?'wind':
       feature==='Action Surge'?'surge':feature==='Studied Attacks'?'study':feature==='Indomitable'?'indomitable':'attacks'):
       multi?'beginSeries':strike?'strike':trait?traitHandlers[trait.kind]:r.category==='resistanceOption'?'resistanceOption':
       r.id===index.progression['casting:concentration'][0]?'concentrate':
       r.category==='condition'&&name!=='Exhaustion'?'conditions':
       action?(['Initiative','Surprise'].includes(action)?'initiative':action==='Opportunity Attacks'?'opportunity':'turn'):
-      item?(item.kind==='potion'?'drink':item.kind==='evasion'?'evade':item.kind==='resistance'?'resist':'wornEffects'):
+      item?({potion:'drink',evasion:'evade',resistance:'resist',study:'studyBook',duration:'timedDose',
+        giant:'timedDose',floor:'wornEffects',protection:'wornEffects',belt:'wornEffects'}[item.kind]):
       tables.get(table)??(Object.hasOwn(index.healing,r.id)?'heal':
         r.category==='statblock'?'creatureHP':
         r.id===index.progression['travel:extended'][0]?'march':
@@ -168,17 +172,20 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
       r.category==='multiclassSlots'||op==='pointBuy'||op==='fixedHP'||op==='halflingReroll'
     if(complete) verifiedByCategory[r.category]=(verifiedByCategory[r.category]??0)+1
     const handlers=op?[op]:binding?.capability==='deterministic'?[binding.rule.op]:[]
+    if(casting?.cantrip) handlers.push('cantrip')
+    if(index.healing[r.id]) handlers.push('heal')
     if(multi) handlers.push('nextStrike')
     if(creature){
       handlers.push('creatureInitiative','creatureSave','creatureSkill','senses','creatureDamage','conditionImmune','creatureProfile')
       if(r.data.rating&&!(r.data.rating as {review:boolean}).review) handlers.push('challenge')
     }
+    if(op==='timedDose') handlers.push('potionEffects')
     if(item?.kind==='evasion') handlers.push('dawn')
     if(item?.kind==='resistance'&&item.form==='Potion') handlers.push('consumeResistance')
     if(action==='Dodge') handlers.push('dodge')
     if(action?.startsWith('Moving')) handlers.push('occupied')
     if(op==='conditions') handlers.push('attack','checkEffects')
-    const suite=feature?'fighter':strike||multi?'strikes':trait?'traits':creature?'creatures':item||op==='resistanceOption'?'items':action?'combat':
+    const suite=casts.tested.has(r.id)?'casting':feature?'fighter':strike||multi?'strikes':trait?'traits':creature?'creatures':item||op==='resistanceOption'?'items':action?'combat':
       op==='conditions'||op==='concentrate'?'conditions':tables.has(table)?'challenge':'character'
     return {id:r.id,category:r.category,location:r.location,inventoried:true,normalized:true,
       indexed:true,mechanicalStatus:complete?'verified':op?'partial':binding?'primitive-tested':'unclassified',
@@ -240,7 +247,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   } else assert.equal(corpus.findings.length,0)
   const content=JSON.stringify({edition,source:index.source,records:coverage})
   writeFileSync(root+'source-coverage.json',content)
-  return {strikeChecks,traitChecks,creatureChecks,exercised,verifiedByCategory,verifiedRows:coverage.filter(r=>r.verified).length,registered:coverage.length,indexed,byCategory:counts,creatureSections:parts,
+  return {castingChecks:casts.counts,strikeChecks,traitChecks,creatureChecks,exercised,verifiedByCategory,verifiedRows:coverage.filter(r=>r.verified).length,registered:coverage.length,indexed,byCategory:counts,creatureSections:parts,
     progressionLinks:{baseLinks,subclassLinks},publisherStatIndex:independentlyNamed.size,
     reconciledSignatures:baseline,orderedPages:index.pages.length,bodyLines:corpus.lines.length,
     directCitations:corpus.citations.length,ambiguousCitations:corpus.citations.filter(c=>c.matches.length!==1),

@@ -38,7 +38,10 @@
     "eight-trait-families",
     "plain-melee-effects",
     "fully-linked-multiattack-sequences",
-    "fighter-resources-and-rerolls"
+    "fighter-resources-and-rerolls",
+    "timed-potions-and-study",
+    "class-spell-casting-checks",
+    "six-cantrip-effect-proposals"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -50,6 +53,13 @@
       "source": "2504d2a0abb0a4d491a939be4f17910a2dde0312570ab8d208080225ccf0a1f0",
       "sourceBytes": 3158713,
       "content": {
+        "castingChecks": {
+          "cantrips": 48,
+          "spells": 319,
+          "listEntries": 778,
+          "rituals": 48,
+          "blocked": 0
+        },
         "strikeChecks": {
           "simple": 289,
           "paired": 40,
@@ -84,8 +94,9 @@
           "tableRow": 80,
           "skill": 18,
           "section": 12,
-          "spell": 2,
-          "magicItem": 11,
+          "spellListRow": 778,
+          "spell": 319,
+          "magicItem": 20,
           "resistanceOption": 30,
           "statblock": 319,
           "creaturePart": 539,
@@ -97,12 +108,12 @@
           "multiclassSlots": 20,
           "tableRow": 80,
           "section": 3,
-          "magicItem": 11,
+          "magicItem": 20,
           "resistanceOption": 30,
           "creaturePart": 176,
           "condition": 4
         },
-        "verifiedRows": 326,
+        "verifiedRows": 335,
         "registered": 5500,
         "indexed": 5500,
         "byCategory": {
@@ -160,7 +171,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "74abf91a0a12fe20cd319ecd8300ba794c89606ff64f40c631f94b0ba62d5245"
+        "sourceCoverage": "474c5156da4be51a8e5491d59e3f586beb17113b29b75b5dae0a62e8db3d6174"
       },
       "pages": 403,
       "differingPages": [
@@ -227,13 +238,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 326,
+      "verifiedCompleteEntries": 335,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "1b930676d8bf1c1502951f222cfdc62cf7f61dcb3dddd760f4ff6bf9744a6605",
-          "indexBytes": 1430421,
-          "partitionBytes": 3341790
+          "digest": "e3916a13c22701f98bc5327320e2cd1c811eb44cc2c66ae89b2b3512b5697276",
+          "indexBytes": 1431160,
+          "partitionBytes": 3425740
         },
         "bytes": 7899,
         "normalized": 4370,
@@ -245,6 +256,13 @@
       "source": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
       "sourceBytes": 6031375,
       "content": {
+        "castingChecks": {
+          "cantrips": 48,
+          "spells": 336,
+          "listEntries": 870,
+          "rituals": 78,
+          "blocked": 5
+        },
         "strikeChecks": {
           "simple": 132,
           "paired": 89,
@@ -276,14 +294,15 @@
           "multiclassSlots": 20,
           "class": 12,
           "classLevel": 240,
+          "spellListRow": 870,
           "levelFeature": 9,
           "armor": 13,
+          "spell": 336,
           "statblock": 336,
-          "spell": 2,
           "creaturePart": 414,
           "condition": 14,
           "glossary": 4,
-          "magicItem": 11,
+          "magicItem": 20,
           "resistanceOption": 30
         },
         "verifiedByCategory": {
@@ -295,10 +314,10 @@
           "creaturePart": 145,
           "condition": 4,
           "glossary": 2,
-          "magicItem": 11,
+          "magicItem": 20,
           "resistanceOption": 30
         },
-        "verifiedRows": 307,
+        "verifiedRows": 316,
         "registered": 6330,
         "indexed": 6330,
         "byCategory": {
@@ -435,7 +454,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "fb407be4c97b1ea4b0dee334e496ad4d87785339f364d00107b2ebc23d3b9611"
+        "sourceCoverage": "3085bb2474da0cf4370deff20eb7e03e9fe9152412b888d8e6ed2797c95d171a"
       },
       "pages": 364,
       "differingPages": [],
@@ -504,13 +523,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 307,
+      "verifiedCompleteEntries": 316,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "82ad305bbb61a9e430290cfcfe16ffcb75bfacbb35e4d626e1cc8f9cedc0c209",
-          "indexBytes": 1614775,
-          "partitionBytes": 3561794
+          "digest": "237d85c99629de4c8d2b448f002277f8c9b0b2dd3427b4563050bcba41bdf903",
+          "indexBytes": 1615521,
+          "partitionBytes": 3652299
         },
         "bytes": 7922,
         "normalized": 4396,
