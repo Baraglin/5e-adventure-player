@@ -108,3 +108,5 @@ Bag of Tricks draws bind an edition-specific stat block, spend the action and tr
 Coin settlement uses integer copper values compiled from the edition's printed rates. Parties supply exact tender and change from separate purses. The operation validates both balances before returning either update.
 
 Character armor changes consume evidence of uninterrupted dressing time or a shield action supplied by the turn owner and recompute defense. Legacy assisted doffing halves elapsed time for suits. The legacy shield table specifies one action and provides no fractional action procedure.
+
+At 2024 character creation the optional d100 trinket grant records its source row through advancement. The trusted creation workflow supplies roll evidence before level advancement. World stocking uses the same lookup without granting a character item. Descriptions remain inert.

@@ -98,7 +98,8 @@
     "weather-stage-timing",
     "bag-draws-commands-and-expiration",
     "coin-tables-and-settlement",
-    "armor-don-and-doff"
+    "armor-don-and-doff",
+    "2024-trinket-grants"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -392,7 +393,7 @@
           "damageChecks": 4368
         },
         "exercised": {
-          "tableRow": 184,
+          "tableRow": 284,
           "skill": 18,
           "section": 11,
           "inlineDefinition": 2,
@@ -413,7 +414,7 @@
           "legendaryBudget": 30
         },
         "verifiedByCategory": {
-          "tableRow": 184,
+          "tableRow": 284,
           "section": 3,
           "multiclassSlots": 20,
           "levelFeature": 36,
@@ -427,7 +428,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1005,
+        "verifiedRows": 1105,
         "registered": 6460,
         "indexed": 6460,
         "byCategory": {
@@ -565,7 +566,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "2de9e9896ddec61b65189355325e34026e6f2e7f4696f422407bdb18cb75c6f8"
+        "sourceCoverage": "4d47d6ee7efb5652e7d01d906d0a4bd47ecc520ba1e120407f84eb1fb0f05d52"
       },
       "pages": 364,
       "differingPages": [],
@@ -634,12 +635,12 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1005,
+      "verifiedCompleteEntries": 1105,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "151ce878160d8b06a7719f519c008d02e4571ebaa43e9ae087395b872bf37b9e",
-          "indexBytes": 1667164,
+          "digest": "ccbf51307fb455c047adb88fd1a44acd34ad4fff0e6380f4ef36c60ae120cba4",
+          "indexBytes": 1671356,
           "partitionBytes": 3714687
         },
         "bytes": 7922,

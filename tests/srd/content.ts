@@ -80,7 +80,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const baseline=census(raw,edition)
   const byId=new Map(primitives.map(r=>[r.id,r]))
   const catalog={index,load,rules:compileRules(edition,primitives)}
-  verifyCharacter(catalog)
+  verifyCharacter(catalog,raw)
   verifyFighter(catalog)
   const casts=verifyCasting(catalog)
   verifyTables(catalog,raw)
@@ -165,7 +165,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     const feature=fighterBindings.get(r.id)
     const effect=resolved.get(r.id)
     const primaryEffect=!feature&&!casting&&!item&&!strike&&!multi&&!legendary&&effect
-    const op=table==='Donning and Doffing Armor'?'changeArmor':index.progression['rest:Short Rest'].includes(r.id)||index.progression['rest:Long Rest'].includes(r.id)?'finishRest':grants.has(r.id)?'subclassSpells':checks.has(r.id)?'abilityCheck':defenses.has(r.id)?'defense':
+    const op=table==='Trinkets'?'grantTrinket':table==='Donning and Doffing Armor'?'changeArmor':index.progression['rest:Short Rest'].includes(r.id)||index.progression['rest:Long Rest'].includes(r.id)?'finishRest':grants.has(r.id)?'subclassSpells':checks.has(r.id)?'abilityCheck':defenses.has(r.id)?'defense':
       primaryEffect&&r.category!=='condition'?primaryEffect:
       casts.tested.has(r.id)?'planCast':feature?(['Second Wind','Tactical Mind','Tactical Shift'].includes(feature)?'wind':
       feature==='Action Surge'?'surge':feature==='Studied Attacks'?'study':feature==='Indomitable'?'indomitable':'attacks'):
@@ -182,7 +182,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
         r.id===index.progression['halfling:luck'][0]?'halflingReroll':table==='Ability Score Point Costs'?'pointBuy':
         ['Level 1 Hit Points by Class','Fixed Hit Points by Class'].includes(table)?'fixedHP':tested[r.category])
     if(op) exercised[r.category]=(exercised[r.category]??0)+1
-    const complete=op==='changeArmor'||grants.has(r.id)||checks.has(r.id)||defenses.has(r.id)||resolved.has(r.id)||Boolean(feature&&['Indomitable','Tactical Mind','Studied Attacks'].includes(feature))||Boolean(trait)||op==='resistanceOption'||op==='conditions'&&['Blinded','Deafened','Poisoned','Restrained'].includes(name)||
+    const complete=op==='grantTrinket'||op==='changeArmor'||grants.has(r.id)||checks.has(r.id)||defenses.has(r.id)||resolved.has(r.id)||Boolean(feature&&['Indomitable','Tactical Mind','Studied Attacks'].includes(feature))||Boolean(trait)||op==='resistanceOption'||op==='conditions'&&['Blinded','Deafened','Poisoned','Restrained'].includes(name)||
       ['Dodge','Disengage','Difficult Terrain'].includes(action??'')||Boolean(item)||tables.has(table)||
       r.category==='multiclassSlots'||op==='pointBuy'||op==='fixedHP'||op==='halflingReroll'
     if(complete) verifiedByCategory[r.category]=(verifiedByCategory[r.category]??0)+1

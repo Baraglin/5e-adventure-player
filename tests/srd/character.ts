@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import {character,spend,abilities,changeSlots,halflingReroll} from '../../src/domain/srd/character.ts'
 import type {Progression} from '../../src/domain/srd/character.ts'
 
-export function verifyCharacter(catalog:Parameters<typeof character>[0]){
+export function verifyCharacter(catalog:Parameters<typeof character>[0],raw:string){
   const {index,load}=catalog
   const {edition,source}=index
   const get=(id:string)=>load(index.primary[id]).values[id]
@@ -61,6 +61,32 @@ export function verifyCharacter(catalog:Parameters<typeof character>[0]){
     assert.deepEqual(api.derive(JSON.parse(JSON.stringify(state))),api.derive(state))
   }
   const base=create('Fighter')
+  if(edition==='2014') assert.throws(()=>api.trinket('creation'))
+  else{
+    // Independent Poppler page stream, including the repeated column heading.
+    const source=raw.slice(raw.indexOf('01 A mummified goblin hand'),raw.indexOf('00 A metal urn containing the ashes of a hero')+
+      '00 A metal urn containing the ashes of a hero'.length)
+      .replace(/System Reference Document 5\.2\.1\s+27\s+/,'').replaceAll('1d100 Trinket','')
+    const rows=source.split(/^(?=\d\d )/m)
+    assert.equal(rows.length,100)
+    const request=api.trinket('creation')
+    assert(request.kind==='roll')
+    assert.deepEqual(request.sides,[100])
+    for(const [i,text] of rows.entries()){
+      const proof={edition,id:'creation',faces:[i+1]}
+      const {state,item}=api.grantTrinket(base,'creation',proof)
+      assert.equal(item.size,'Tiny')
+      assert.equal(text.slice(0,2),String((i+1)%100).padStart(2,'0'))
+      assert.equal(item.description,text.slice(3).replace(/\s+/gu,' ').trim())
+      assert.equal(state.startingTrinket,item.row)
+      assert.throws(()=>api.grantTrinket(state,'creation',proof),/CREATION_GRANT/)
+      const restored=JSON.parse(JSON.stringify(state))
+      assert.equal(api.advance(restored,choice('Fighter'),300).startingTrinket,item.row)
+    }
+    assert.throws(()=>api.derive({...base,startingTrinket:index.category.tableRow.find(k=>!get(k).data.cells||
+      !Object.hasOwn(get(k).data.cells as object,'trinket'))!}))
+    for(const face of [0,101]) assert.throws(()=>api.trinket('creation',{edition,id:'creation',faces:[face]}))
+  }
   const trainedAs=(name:string,n:number)=>create(...Array(n).fill(name))
   const roll={id:'ability',modifier:4,advantage:false,disadvantage:false,target:14,exhaustion:0}
   const choiceProof={id:'ability',edition,faces:[2]}

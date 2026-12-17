@@ -9,7 +9,7 @@ type Scores=Record<Ability,number>
 type Training='none'|'proficient'|'expertise'
 type Catalog={index:SourceIndex,rules:Artifact,load:(digest:string)=>Partition<Record<string,SourceRow>>}
 type LevelChoice={classId:string,hp:'fixed'|number}
-export type Progression={edition:Edition,source:string,scores:Scores,choices:LevelChoice[]}
+export type Progression={startingTrinket?:string,edition:Edition,source:string,scores:Scores,choices:LevelChoice[]}
 type ClassStats={classAbilities:Ability[],combination:'any'|'all',hitDie:number,saves:Ability[],levels:string[]}
 
 export function character(catalog:Catalog,edition:Edition) {
@@ -54,11 +54,36 @@ export function character(catalog:Catalog,edition:Edition) {
   const barbarian=feature('Barbarian:Unarmored Defense')
   const monk=feature('Monk:Unarmored Defense')
   const scales=feature('Sorcerer:Draconic Resilience')
+  function trinket(id:string,proof?:Evidence){
+    if(edition!=='2024'||typeof id!=='string'||!id||id.length>128) throw Error('TRINKET')
+    if(!proof) return {kind:'roll' as const,id,edition,purpose:'trinket',sides:[100]}
+    if(proof.id!==id||proof.edition!==edition||!Array.isArray(proof.faces)||proof.faces.length!==1)
+      throw Error('ROLL_BINDING')
+    const face=bounded(proof.faces[0],1,100)
+    const ids=index.progression['trinket:'+face]
+    if(ids?.length!==1) throw Error('TRINKET')
+    const row=get(ids[0],'tableRow')
+    const cells=row.data.cells as {roll:number,trinket:string}
+    if(cells.roll!==face) throw Error('TRINKET')
+    return {kind:'item' as const,row:row.id,size:'Tiny' as const,description:cells.trinket}
+  }
+  function grantTrinket(state:Progression,id:string,proof:Evidence){
+    derive(state)
+    if(state.choices.length!==1||state.startingTrinket!==undefined) throw Error('CREATION_GRANT')
+    const item=trinket(id,proof)
+    if(item.kind!=='item') throw Error('ROLL_BINDING')
+    return {state:{...state,startingTrinket:item.row},item}
+  }
   function derive(state:Progression) {
     const {scores,choices}=state
     if(state.edition!==edition||state.source!==index.source) throw Error('EDITION')
     checkScores(scores)
     if(!Array.isArray(choices)) throw Error('CHOICES')
+    if(state.startingTrinket!==undefined){
+      const row=get(state.startingTrinket,'tableRow')
+      const face=(row.data.cells as {roll:number}).roll
+      if(edition!=='2024'||index.progression['trinket:'+face]?.[0]!==row.id) throw Error('TRINKET')
+    }
     const level=bounded(choices.length,1,20)
     const levels=new Map<string,number>()
     const features=new Set<string>()
@@ -230,7 +255,7 @@ export function character(catalog:Catalog,edition:Edition) {
     const worn={...equipment,[slot]:mode==='don'?key:null}
     return {equipment:worn,defense:defense(state,base,worn)}
   }
-  return {changeArmor,dexterityTraits,abilityCheck,defense,armor,pointBuy,derive,advance,skill,skillTest,eligible,slots}
+  return {trinket,grantTrinket,changeArmor,dexterityTraits,abilityCheck,defense,armor,pointBuy,derive,advance,skill,skillTest,eligible,slots}
 }
 
 // The caller resolves cast eligibility before committing slot expenditure.

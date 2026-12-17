@@ -461,6 +461,12 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         edge('parent',data.parent,['table'])
         const title=rows.get(String(data.parent))!.name
         const cells=data.cells as Record<string,unknown>
+        if(title==='Trinkets'){
+          assert(edition==='2024'&&typeof cells.trinket==='string'&&cells.trinket.trim())
+          const face=Number(cells.roll)
+          assert(Number.isInteger(face)&&face>=1&&face<=100&&name===String(face%100).padStart(2,'0'))
+          put(index.progression,'trinket:'+face,id)
+        }
         if(title==='Object Armor Class'){
           assert(Number.isInteger(cells.ac)&&typeof cells.substance==='string')
           for(const material of cells.substance.toLowerCase().split(', ')) put(index.progression,'object:ac:'+material,id)
