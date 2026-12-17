@@ -1,3 +1,4 @@
+import {coins} from '../../src/domain/srd/coins.ts'
 import {createHash} from 'node:crypto'
 import {existsSync, readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -218,6 +219,33 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     }
     if(edition==='2014'&&category==='section'&&name==='Lifting and Carrying'||
       edition==='2024'&&category==='glossary'&&name==='Carrying Capacity') put(index.progression,'capacity:rule',id)
+    if(category==='table'&&name===(edition==='2014'?'Standard Exchange Rates':'Coin Values')){
+      const parts=tableRows.get(id)!
+      assert.equal(parts.length,coins.length)
+      const cells=coins.map(key=>{
+        const entry=parts.find(part=>part.name.toLowerCase().endsWith('('+key+')'))
+        assert(entry)
+        return entry.data.cells as Record<string,string>
+      })
+      const ratio=(text:string)=>{
+        assert(/^(?:[1-9]\d*|1,000)(?:\/(?:[1-9]\d*|1,000))?$/.test(text))
+        const [n,d=1]=text.replaceAll(',','').split('/').map(Number)
+        return {n,d}
+      }
+      const base=ratio(cells[0].gp)
+      const rates=cells.map(cell=>{
+        const {n,d}=ratio(cell.gp)
+        const value=n*base.d/(d*base.n)
+        assert(Number.isInteger(value)&&value>=1&&value<=100000)
+        return value
+      })
+      if(edition==='2014') cells.forEach((cell,i)=>coins.forEach((key,j)=>{
+        const {n,d}=ratio(cell[key])
+        assert.equal(n*rates[j],d*rates[i])
+      }))
+      compiled(row).copper=rates
+      put(index.progression,'coins',id)
+    }
     if(category==='condition'&&name==='Exhaustion') put(index.progression,'needs:exhaustion',id)
     if(edition==='2024'&&category==='table'&&['Food Needs per Day','Water Needs per Day'].includes(name)){
       const parts=tableRows.get(id)!

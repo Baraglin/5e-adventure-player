@@ -104,3 +104,5 @@ Magic Missile assigns simultaneous darts and settles Shield before damage. The t
 Object profiles resolve material AC and printed or rolled section HP. Load limits use ounces and effective size. Weather stages use session seconds, recorded d4 delays and edition-specific exposure events. The world must supply initial conditions, order simultaneous changes and ends, and adjudicate gradual restoration. These table tests do not qualify the full spell or Bag of Tricks.
 
 Bag of Tricks draws bind an edition-specific stat block, spend the action and track companions through zero HP and calendar dawn. The turn coordinator supplies the owner's closing boundary for modern companions. Orders and natural behavior still require creature action resolution. Coverage counts the draw rows only.
+
+Coin settlement uses integer copper values compiled from the edition's printed rates. Parties supply exact tender and change from separate purses. The operation validates both balances before returning either update.
