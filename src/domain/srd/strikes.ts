@@ -2,7 +2,7 @@ import {turn} from './combat.ts'
 import {bounded,resolveSource} from './registry.ts'
 import type {Damage} from './registry.ts'
 import {attack} from './conditions.ts'
-import {sunPenalty,bloodFrenzy,strikeTraits,packAdvantage,creatureDamage} from './creatures.ts'
+import {creatureSave,sunPenalty,bloodFrenzy,strikeTraits,packAdvantage,creatureDamage} from './creatures.ts'
 import {execute} from './rules.ts'
 import type {Evidence} from './rules.ts'
 import {changeHealth,validateHealth} from './vitality.ts'
@@ -12,6 +12,7 @@ type Catalog=Parameters<typeof attack>[0]
 type Flags=Parameters<typeof creatureDamage>[5]
 type Target={
   kind:'creature'|'object',id:string,armor:number,status:Parameters<typeof attack>[2],
+  con?:{modifier:number,advantage:boolean,disadvantage:boolean,exhaustion:number},
   health:Health,statblock?:string,defenses:Partial<Record<Damage,Flags>>
 }
 type Intent={
@@ -21,7 +22,7 @@ type Intent={
   advantage:boolean,disadvantage:boolean,exhaustion:number,source:Parameters<typeof creatureDamage>[4],
   target:Target
 }
-type Proof={attack:Evidence,damage?:Evidence[],save?:Evidence}
+type Proof={poisonSave?:Evidence,poisonDamage?:Evidence,attack:Evidence,damage?:Evidence[],save?:Evidence}
 
 // Authorize the actor, action cost and target before submitting this immutable
 // intent. Resolve interruptions before applying the proposed health transition.
@@ -63,7 +64,7 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   if(!('success' in roll)) return {kind:'attack',roll} as const
   if(typeof roll.critical!=='boolean') throw Error('STRIKE_ROLL')
   if(!roll.success){
-    if(proof?.damage?.length) throw Error('UNREQUESTED')
+    if(proof?.poisonSave||proof?.poisonDamage||proof?.damage?.length) throw Error('UNREQUESTED')
     return {kind:'miss',roll} as const
   }
   const dice=damageSpec.filter(c=>c.dice)
@@ -79,6 +80,22 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
     if(typeof result==='number') amounts.push(result)
     else pending.push(result)
   }
+  // The secondary damage is determined by a Constitution save, not the attack die.
+  if(spec.venom&&target.kind==='creature'){
+    const {dc,count,sides}=spec.venom
+    if(!target.con) throw Error('POISON_CONTEXT')
+    const test={...target.con,id:id+'/poison-save',target:dc}
+    const save=target.statblock?creatureSave(catalog,target.statblock,'Con',{...test,magical:false},proof?.poisonSave):
+      execute(rules,index.edition,{...test,op:'d20',purpose:'save'},proof?.poisonSave)
+    const poison=execute(rules,index.edition,{op:'damageDice',id:id+'/poison-damage',critical:false,
+      modifier:0,pool:[{count,sides}]},proof?.poisonDamage)
+    if(typeof save!=='object') throw Error('SAVE')
+    if(!('success' in save)) pending.push(save)
+    if(typeof poison!=='number') pending.push(poison)
+    if('success' in save&&typeof poison==='number'){
+      damageSpec=[...damageSpec,{damage:'Poison',amount:save.success?Math.floor(poison/2):poison,dice:null}]
+    }
+  }else if(proof?.poisonSave||proof?.poisonDamage) throw Error('UNREQUESTED')
   if(pending.length) return {kind:'damage',roll,pending} as const
   let amount=0
   const traits=strikeTraits(catalog,attacker,intent.source,target.kind==='object')

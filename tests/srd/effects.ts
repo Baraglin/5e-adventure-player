@@ -749,7 +749,17 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       }
       const hp=state.units.b.health.hp
       assert.equal(creatureAttack(c,state,i,sight,swing).kind,'attack')
-      const proof={attack,damage}
+      const venom=spec.venom
+      const poison=venom?{poisonSave:{edition,id:attack.id.replace('/attack','/poison-save'),faces:[venom.dc-1]},
+        poisonDamage:{edition,id:attack.id.replace('/attack','/poison-damage'),faces:Array(venom.count).fill(venom.sides)}}:{}
+      const proof={attack,damage,...poison}
+      if(venom){
+        assert.equal(creatureAttack(c,state,i,sight,swing,{attack,damage}).kind,'damage')
+        const saved=creatureAttack(c,state,i,sight,swing,{...proof,
+          poisonSave:{...poison.poisonSave!,faces:[venom.dc]}})
+        assert.equal(saved.kind,'hit')
+        assert.equal(saved.frame.units.b.health.hp,hp-expected+venom.count*venom.sides/2)
+      }
       if(spec.prone&&!prone){
         state.units.b.size='Tiny'
         state.units.b.strengthSave=0
@@ -771,10 +781,10 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         const half=structuredClone(state)
         half.units.a.health.hp=400
         const weak=spec.diminished.dice!
-        const reduced=creatureAttack(c,half,i,sight,swing,{attack,damage:[
+        const reduced=creatureAttack(c,half,i,sight,swing,{attack,...poison,damage:[
           {...damage[0],faces:Array(weak.count).fill(weak.sides)},...damage.slice(1)]})
         assert.equal(reduced.kind,'hit')
-        assert.equal(reduced.frame.units.b.health.hp,hp-weak.count*weak.sides-weak.modifier-(damage.length===2?18:0))
+        assert.equal(reduced.frame.units.b.health.hp,hp-(venom?venom.count*venom.sides:0)-weak.count*weak.sides-weak.modifier-(damage.length===2?18:0))
       }
       if(spec.advantageOnHold||spec.openingRound){
         const trial=structuredClone(state)
@@ -850,7 +860,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         const objectHit=creatureAttack(c,scenery,i,sight,{...swing,target:'wall'},{attack:{...attack,faces:spec.openingRound?[15,2]:[15]},damage})
         assert.equal(objectHit.kind,'hit')
         const siege=get(String(row.data.parent)).creature!.traits.siege
-        assert.equal(objectHit.frame.objects!.wall.hp,800-expected*(siege?2:1))
+        assert.equal(objectHit.frame.objects!.wall.hp,800-(expected-(venom?venom.count*venom.sides:0))*(siege?2:1))
         assert.equal(scenery.objects.wall.hp,800)
       }
       if(!interrupted&&i===0&&row.multi){

@@ -15,7 +15,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     good:false,blessed:false,spell:false}
   const health={status:'alive' as const,hp:1000,maximum:1000,successes:0,failures:0,temporary:0}
   const defenses=Object.fromEntries(damageTypes.map(k=>[k,{resistant:false,immune:false,vulnerable:false}]))
-  const target={kind:'creature' as const,id:'target',armor:1,status,health,defenses}
+  const target={con:{modifier:0,advantage:false,disadvantage:false,exhaustion:0},kind:'creature' as const,id:'target',armor:1,status,health,defenses}
   const base={attackerHealth:health,round:2,heldByAttacker:false,sunlight:false,id:'a',actor:status,allies:[],context,advantage:false,disadvantage:false,exhaustion:0,source,target}
   const start=initiative(catalog,'start',[{members:['a'],controller:'gm',modifier:0,
     advantage:false,disadvantage:false,surprised:false,exhaustion:0}],[{id:'start/0',edition,faces:[5]}])
@@ -53,7 +53,14 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     }
     if(!row.strike) continue
     const text=corpus.lines.slice(...row.span).join(' ').replaceAll('- ','')
-    const [header,hit]=text.split(' Hit: ')
+    const [header,printed]=text.split(' Hit: ')
+    const poison=printed.includes('Constitution saving throw, taking')
+    const hit=poison?printed.split(/, and the target must make|\. The target must make/)[0]+'.':printed
+    assert.equal(!!row.strike.venom,poison)
+    const [dc,average,nDice,die]=poison?printed.split('DC ')[1].match(/\d+/g)!.map(Number):[0,0,0,0]
+    const extra=poison?{poisonSave:{id:'a/poison-save',edition,faces:[dc-1]},
+      poisonDamage:{id:'a/poison-damage',edition,faces:Array(nDice).fill(die)}}:{}
+    if(poison) assert.equal(average,Math.floor(nDice*(die+1)/2))
     const reach=parseInt(header.split('reach ')[1])||0
     const [normal,long=normal]=(header.replace(' ft./','/').split('range ')[1]??'0').split(' ')[0].split('/').map(Number)
     if(normal) ranged++
@@ -61,7 +68,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     assert.equal(row.strike.reach,reach)
     assert.deepEqual(row.strike.range,normal?{normal,long}:undefined)
     const bonus=Number(header.split(': ')[1].split(/[ ,]/)[0].replace('−','-'))
-    const form=header.split('. ')[0].split('(')[1]?.split(' ')[0]
+    const form=header.includes('Form Only)')?header.split('. ')[0].split('(')[1]?.split(' ')[0]:undefined
     const prone=header.includes('one prone creature.')
     assert.equal(!!row.strike.requiresProne,prone)
     const victim=prone?{...target,status:conditions(catalog,[row.strike.requiresProne!])}:target
@@ -112,9 +119,9 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
         const attack={edition,id:'a/attack',faces:[critical?20:15]}
         const damage=[{id:'a/damage/0',edition,faces:Array(count).fill(sides)}]
         if(hit.includes('—plus')) damage.push({id:'a/damage/1',edition,faces:Array(critical?6:3).fill(6)})
-        const hitResult=strike(catalog,{...intent,attackerHealth:actor},{attack,damage})
+        const hitResult=strike(catalog,{...intent,attackerHealth:actor},{attack,damage,...extra})
         assert.equal(hitResult.kind,'hit')
-        assert.equal(hitResult.amount,count*sides+bonus+(damage.length>1?(critical?36:18):0))
+        assert.equal(hitResult.amount,nDice*die+count*sides+bonus+(damage.length>1?(critical?36:18):0))
         assert.equal(hitResult.health!.hp,1000-hitResult.amount)
       }
     }
@@ -176,7 +183,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     }else assert.throws(()=>strike(catalog,{...intent,ranged:{threatened:false}}),/MODE/)
     for(const face of [15,20]){
       const attack=evidence(face)
-      const damage=[]
+      const damage:(typeof attack)[]=[]
       const expected=[]
       for(const part of parts){
         const body=part.split('(')[1]?.split(')')[0]
@@ -192,7 +199,22 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
         expected.push({type,raw})
       }
       if(damage.length) assert.equal(strike(catalog,intent,{attack}).kind,'damage')
-      const result=strike(catalog,intent,{attack,damage})
+      if(poison){
+        assert.throws(()=>strike(catalog,intent,{attack,damage,...extra,
+          poisonSave:{id:'wrong',edition,faces:[dc]}}),/ROLL_BINDING/)
+        if(header.includes('Bite in Beast Form')){
+          const bite=strike(catalog,{...intent,form:'Beast'},{attack,damage,...extra})
+          assert.equal(bite.kind,'hit')
+          assert.equal(bite.components[1].value,18)
+        }
+        const saved=strike(catalog,intent,{attack,damage,...extra,
+          poisonSave:{id:'a/poison-save',edition,faces:[dc]},
+          poisonDamage:{id:'a/poison-damage',edition,faces:[1,...Array(nDice-1).fill(die)]}})
+        assert.equal(saved.kind,'hit')
+        assert.equal(saved.components.at(-1)!.value,Math.floor((1+(nDice-1)*die)/2))
+        expected.push({type:'poison',raw:nDice*die})
+      }
+      const result=strike(catalog,intent,{attack,damage,...extra})
       assert.equal(result.kind,'hit')
       assert.equal(result.roll.total,face+bonus)
       assert.equal(result.roll.critical,face===20)
@@ -201,8 +223,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
-  assert.deepEqual([simple,paired],edition==='2014'?[301,40]:[144,93])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[36,35,7,7,17]:[56,49,14,19,14])
+  assert.deepEqual([simple,paired],edition==='2014'?[312,40]:[144,93])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[37,36,7,7,17]:[56,49,14,19,14])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }

@@ -833,6 +833,8 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     advantage:cmd.advantage||extra.advantage,halve:undefined,sunlight:sight.sunlit?.(caster.position),form:caster.form,context,actor:a.status,exhaustion:caster.exhaustion,
     disadvantage:cmd.disadvantage||extra.disadvantage||blurred(c,sight,actor,target,victim)||caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target),
     target:{id:target,kind:obj?'object':'creature',armor:(obj?.armor??view!.armor)+cover(cmd.coverAC),
+      con:victim?{modifier:victim.constitutionSave,advantage:victim.saveAdvantage,
+        disadvantage:victim.saveDisadvantage,exhaustion:victim.exhaustion}:undefined,
       statblock:victim?.statblock,defenses,health,status:view?.status??conditions(c,[])}}
   const resolve=(evidence:typeof proof)=>series?nextStrike(c,state.battle,series,intent,evidence):
     {result:strike(c,{...intent,attacker:caster.statblock!,id:t.id},evidence),series:undefined}

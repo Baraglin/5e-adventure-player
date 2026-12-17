@@ -339,9 +339,20 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   const range=limits[2]?{normal:Number(limits[2]),long:Number(limits[3]??limits[2])}:undefined
   if(range) assert(range.normal>0&&range.long>=range.normal)
   const restriction=/\(([A-Za-z]+(?: or [A-Za-z]+)?) Form Only\)$/.exec(row.name)
-  if(row.name.includes('(')&&!restriction) return
+  // The imp's Bite is the same attack renamed in beast form, not a form restriction.
+  const renamed=edition==='2014'&&row.name==='Sting (Bite in Beast Form)'
+  if(row.name.includes('(')&&!restriction&&!renamed) return
   const components:Strike['components']=[]
   let printed=match.at(-1)!
+  const poison=edition==='2014'?/(?:, and the|\. The) target must make (?:on )?a DC (\d+) Constitution saving throw, taking (\d+) \((\d+)d(4|6|8|10|12)\) poison damage on a failed save, or half as much damage on a successful one$/.exec(printed):null
+  let venom:Strike['venom']
+  if(poison){
+    const dc=Number(poison[1]),count=Number(poison[3]),sides=Number(poison[4]) as 4|6|8|10|12
+    assert(dc>0&&dc<=30&&count>0&&count<=256)
+    assert.equal(Math.floor(count*(sides+1)/2),Number(poison[2]))
+    printed=printed.slice(0,poison.index)
+    venom={dc,count,sides}
+  }
   const sticky='. Ability checks made to escape this grapple have Disadvantage'
   const difficult=edition==='2024'&&printed.endsWith(sticky)&&printed.includes('the Grappled condition')
   if(difficult) printed=printed.slice(0,-sticky.length)
@@ -411,7 +422,7 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   if(diminished) assert(diminished.dice&&components[0].dice&&diminished.damage===components[0].damage)
   if(clause===mimic) components[0].heldCount=2
   assert(components.length<=2)
-  return {...(sameSpace?{sameSpace:true as const}:{}),...(diminished?{diminished}:{}),grapple,prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
+  return {...(venom?{venom}:{}),...(sameSpace?{sameSpace:true as const}:{}),...(diminished?{diminished}:{}),grapple,prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
     ...(clause===opening?{openingRound:true as const}:{}),
     ...(clause===hold||clause===bite||clause===mimic?{advantageOnHold:conditionIds.get('Grappled')!}:{}),
     ...(clause===wounded?{advantageAgainstWounded:true as const}:{}),
