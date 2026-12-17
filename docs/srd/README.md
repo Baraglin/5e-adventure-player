@@ -106,3 +106,5 @@ Object profiles resolve material AC and printed or rolled section HP. Load limit
 Bag of Tricks draws bind an edition-specific stat block, spend the action and track companions through zero HP and calendar dawn. The turn coordinator supplies the owner's closing boundary for modern companions. Orders and natural behavior still require creature action resolution. Coverage counts the draw rows only.
 
 Coin settlement uses integer copper values compiled from the edition's printed rates. Parties supply exact tender and change from separate purses. The operation validates both balances before returning either update.
+
+Character armor changes consume evidence of uninterrupted dressing time or a shield action supplied by the turn owner and recompute defense. Legacy assisted doffing halves elapsed time for suits. The legacy shield table specifies one action and provides no fractional action procedure.

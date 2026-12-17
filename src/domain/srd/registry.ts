@@ -133,7 +133,7 @@ export type SourceRow = {
   id:string, name:string, location:[number,number], span:[number,number],
   category:string, data:Record<string,unknown>
 }
-export type Armor={kind:'Light'|'Medium'|'Heavy'|'Shield',ac:number,strength:number,stealth:boolean}
+export type Armor={timing:{action:'action'|'utilize'}|{don:number,doff:number},kind:'Light'|'Medium'|'Heavy'|'Shield',ac:number,strength:number,stealth:boolean}
 export type ItemRule=
   | {kind:'floor',ability:'Strength'|'Constitution'|'Intelligence',score:number}
   | {kind:'belt',scores:number[]}

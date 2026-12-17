@@ -68,6 +68,8 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     if(!tableRows.has(parent)) tableRows.set(parent,[])
     tableRows.get(parent)!.push(row)
   }
+  const dressing=edition==='2014'?tableRows.get(sorted.find(r=>r.category==='table'&&r.name==='Donning and Doffing Armor')!.id):undefined
+  if(edition==='2014') assert.equal(dressing?.length,4)
   const conditionIds=new Map(sorted.filter(r=>r.category==='condition').map(r=>[r.name.split(' ')[0],r.id]))
   const skillIds=new Map(sorted.filter(r=>r.category==='skill').map(r=>[r.name,r.id]))
   assert.equal(skillIds.size,18)
@@ -412,6 +414,30 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         const col=data.columns as Record<string,string>
         const kind=String(data.group).split(' ')[0]
         assert(kind==='Light'||kind==='Medium'||kind==='Heavy'||kind==='Shield')
+        let timing:NonNullable<typeof index.armor[string]['timing']>
+        if(edition==='2014'){
+          const ref=dressing!.find(r=>r.name===data.group)!
+          edge('timing',ref.id,['tableRow'])
+          const {don,doff}=ref.data.cells as Record<string,string>
+          if(kind==='Shield'){
+            assert.equal(don,'1 action')
+            assert.equal(doff,don)
+            timing={action:'action'}
+          }else{
+            const seconds=(value:string)=>{
+              assert(/^(1 minute|5 minutes|10 minutes)$/.test(value))
+              return parseInt(value,10)*60
+            }
+            timing={don:seconds(don),doff:seconds(doff)}
+          }
+        }else if(kind==='Shield'){
+          assert.equal(data.group,'Shield (Utilize Action to Don or Doff)')
+          timing={action:'utilize'}
+        }else{
+          const match=/Armor \((\d+) Minutes? to Don (?:or Doff|and (\d+) Minutes? to Doff)\)$/.exec(String(data.group))
+          assert(match)
+          timing={don:Number(match[1])*60,doff:Number(match[2]??match[1])*60}
+        }
         const raw=col['Armor Class (AC)']
         const ac=parseInt(raw,10)
         const suffix=kind==='Light'?' + Dex modifier':kind==='Medium'?' + Dex modifier (max 2)':''
@@ -419,7 +445,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         assert(ac>=2&&ac<=18)
         assert(['—','Str 13','Str 15'].includes(col.Strength))
         assert(['—','Disadvantage'].includes(col.Stealth))
-        index.armor[id]={kind,ac,strength:col.Strength==='—'?0:Number(col.Strength.slice(4)),
+        index.armor[id]={kind,ac,timing,strength:col.Strength==='—'?0:Number(col.Strength.slice(4)),
           stealth:col.Stealth==='Disadvantage'}
         break
       }

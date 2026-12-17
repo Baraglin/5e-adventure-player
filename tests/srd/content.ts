@@ -165,7 +165,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     const feature=fighterBindings.get(r.id)
     const effect=resolved.get(r.id)
     const primaryEffect=!feature&&!casting&&!item&&!strike&&!multi&&!legendary&&effect
-    const op=index.progression['rest:Short Rest'].includes(r.id)||index.progression['rest:Long Rest'].includes(r.id)?'finishRest':grants.has(r.id)?'subclassSpells':checks.has(r.id)?'abilityCheck':defenses.has(r.id)?'defense':
+    const op=table==='Donning and Doffing Armor'?'changeArmor':index.progression['rest:Short Rest'].includes(r.id)||index.progression['rest:Long Rest'].includes(r.id)?'finishRest':grants.has(r.id)?'subclassSpells':checks.has(r.id)?'abilityCheck':defenses.has(r.id)?'defense':
       primaryEffect&&r.category!=='condition'?primaryEffect:
       casts.tested.has(r.id)?'planCast':feature?(['Second Wind','Tactical Mind','Tactical Shift'].includes(feature)?'wind':
       feature==='Action Surge'?'surge':feature==='Studied Attacks'?'study':feature==='Indomitable'?'indomitable':'attacks'):
@@ -182,7 +182,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
         r.id===index.progression['halfling:luck'][0]?'halflingReroll':table==='Ability Score Point Costs'?'pointBuy':
         ['Level 1 Hit Points by Class','Fixed Hit Points by Class'].includes(table)?'fixedHP':tested[r.category])
     if(op) exercised[r.category]=(exercised[r.category]??0)+1
-    const complete=grants.has(r.id)||checks.has(r.id)||defenses.has(r.id)||resolved.has(r.id)||Boolean(feature&&['Indomitable','Tactical Mind','Studied Attacks'].includes(feature))||Boolean(trait)||op==='resistanceOption'||op==='conditions'&&['Blinded','Deafened','Poisoned','Restrained'].includes(name)||
+    const complete=op==='changeArmor'||grants.has(r.id)||checks.has(r.id)||defenses.has(r.id)||resolved.has(r.id)||Boolean(feature&&['Indomitable','Tactical Mind','Studied Attacks'].includes(feature))||Boolean(trait)||op==='resistanceOption'||op==='conditions'&&['Blinded','Deafened','Poisoned','Restrained'].includes(name)||
       ['Dodge','Disengage','Difficult Terrain'].includes(action??'')||Boolean(item)||tables.has(table)||
       r.category==='multiclassSlots'||op==='pointBuy'||op==='fixedHP'||op==='halflingReroll'
     if(complete) verifiedByCategory[r.category]=(verifiedByCategory[r.category]??0)+1
@@ -195,6 +195,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
       handlers.push('creatureInitiative','creatureSave','creatureSkill','senses','creatureDamage','conditionImmune','creatureProfile')
       if(r.data.rating&&!(r.data.rating as {review:boolean}).review) handlers.push('challenge')
     }
+    if(op==='armor') handlers.push('changeArmor')
     if(op==='timedDose') handlers.push('potionEffects')
     if(item?.kind==='evasion') handlers.push('dawn')
     if(item?.kind==='resistance'&&item.form==='Potion') handlers.push('consumeResistance')

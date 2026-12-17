@@ -128,6 +128,26 @@ export function verifyCharacter(catalog:Parameters<typeof character>[0]){
   assert.throws(()=>api.defense(dragon,scales,{...equipment,suit:armor[0]}),/AC_BASE/)
   assert.throws(()=>api.defense(base,barbarian,equipment),/AC_BASE/)
   assert.equal(armor.length,13)
+  for(const [i,key] of armor.entries()){
+    if(i===12){
+      const action=edition==='2014'?'action' as const:'utilize' as const
+      const guard=api.changeArmor(base,equipment,null,key,'don',{action})
+      assert.equal(guard.defense.ac,api.defense(base,null,equipment).ac+2)
+      assert.deepEqual(api.changeArmor(base,guard.equipment,null,key,'doff',{action}).equipment,equipment)
+      assert.throws(()=>api.changeArmor(base,equipment,null,key,'don',{action:edition==='2014'?'utilize':'action'}))
+      continue
+    }
+    const don=i<3?60:i<8?300:600,doff=i<8?60:300
+    for(const assisted of [false,true]){
+      const remove=assisted&&edition==='2014'?doff/2:doff
+      assert.throws(()=>api.changeArmor(base,equipment,null,key,'don',{seconds:don-1,assisted}),/ARMOR_TIME/)
+      const worn=api.changeArmor(base,equipment,null,key,'don',{seconds:don,assisted})
+      assert.equal(worn.equipment.suit,key)
+      assert.deepEqual(worn.defense,api.defense(base,null,{...equipment,suit:key}))
+      assert.throws(()=>api.changeArmor(base,worn.equipment,null,key,'doff',{seconds:remove-1,assisted}),/ARMOR_TIME/)
+      assert.deepEqual(api.changeArmor(base,worn.equipment,null,key,'doff',{seconds:remove,assisted}).equipment,equipment)
+    }
+  }
   for(const [i,key] of armor.slice(0,12).entries()){
     for(const dex of [8,18]){
       const equipment=api.armor({...scores,Dexterity:dex},key,null,trained,30,false)

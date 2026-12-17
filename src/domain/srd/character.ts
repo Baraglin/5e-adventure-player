@@ -212,7 +212,25 @@ export function character(catalog:Catalog,edition:Edition) {
     else throw Error('AC_BASE')
     return {...result,ac:result.ac+change}
   }
-  return {dexterityTraits,abilityCheck,defense,armor,pointBuy,derive,advance,skill,skillTest,eligible,slots}
+  // The caller supplies uninterrupted elapsed time or the action already spent by the turn owner.
+  function changeArmor(state:Progression,equipment:Parameters<typeof defense>[2],base:string|null,
+    key:string,mode:'don'|'doff',payment:{seconds:number,assisted:boolean}|{action:'action'|'utilize'}){
+    if(!Object.hasOwn(index.armor,key)||!['don','doff'].includes(mode)) throw Error('ARMOR')
+    const {timing,kind}=index.armor[key]
+    const slot=kind==='Shield'?'shield':'suit'
+    if(equipment[slot]!== (mode==='don'?null:key)) throw Error('ARMOR_SLOT')
+    if('action' in timing){
+      if(!('action' in payment)||payment.action!==timing.action) throw Error('ARMOR_ACTION')
+    }else{
+      if(!('seconds' in payment)||typeof payment.assisted!=='boolean') throw Error('ARMOR_TIME')
+      const half=edition==='2014'&&mode==='doff'&&payment.assisted
+      const required=timing[mode]/(half?2:1)
+      if(bounded(payment.seconds,0,2147483647)<required) throw Error('ARMOR_TIME')
+    }
+    const worn={...equipment,[slot]:mode==='don'?key:null}
+    return {equipment:worn,defense:defense(state,base,worn)}
+  }
+  return {changeArmor,dexterityTraits,abilityCheck,defense,armor,pointBuy,derive,advance,skill,skillTest,eligible,slots}
 }
 
 // The caller resolves cast eligibility before committing slot expenditure.

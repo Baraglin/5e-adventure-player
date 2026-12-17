@@ -97,7 +97,8 @@
     "weather-and-bag-table-links",
     "weather-stage-timing",
     "bag-draws-commands-and-expiration",
-    "coin-tables-and-settlement"
+    "coin-tables-and-settlement",
+    "armor-don-and-doff"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -169,7 +170,7 @@
           "class": 12,
           "classLevel": 240,
           "classSection": 31,
-          "tableRow": 179,
+          "tableRow": 183,
           "table": 2,
           "multiclassSlots": 20,
           "armor": 13,
@@ -187,7 +188,7 @@
         "verifiedByCategory": {
           "inlineDefinition": 1,
           "classSection": 31,
-          "tableRow": 179,
+          "tableRow": 183,
           "table": 2,
           "multiclassSlots": 20,
           "section": 13,
@@ -198,7 +199,7 @@
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1133,
+        "verifiedRows": 1137,
         "registered": 5641,
         "indexed": 5641,
         "byCategory": {
@@ -257,7 +258,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "edcffcef80fb13811d600bb52b653497ad88c378ede3d3412fc418fe25638ee4"
+        "sourceCoverage": "af87bb184b3dd8ffe8498bfa67824df66669e560768de1b4daa30d333be20d87"
       },
       "pages": 403,
       "differingPages": [
@@ -324,12 +325,12 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1133,
+      "verifiedCompleteEntries": 1137,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "53eef89314afc577e6a28b7dd09cf3d9190ee90cf83deb9dfb548fa7a0b9d326",
-          "indexBytes": 1486089,
+          "digest": "1ee6a021654844cf59b716b685d82fa5b6d20698832ba2dd9a0a4df452e3a29c",
+          "indexBytes": 1487309,
           "partitionBytes": 3487274
         },
         "bytes": 7899,
@@ -564,7 +565,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "8e40caf054a21ff7e2db78770fd5650b44a9b04acdb9e236315b9e91ecd6e7ff"
+        "sourceCoverage": "2de9e9896ddec61b65189355325e34026e6f2e7f4696f422407bdb18cb75c6f8"
       },
       "pages": 364,
       "differingPages": [],
@@ -637,8 +638,8 @@
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "2b78b66d547ee56dfee19ac6d8c464348b8a11b412f7d2b0043d25e03bdec06b",
-          "indexBytes": 1666761,
+          "digest": "151ce878160d8b06a7719f519c008d02e4571ebaa43e9ae087395b872bf37b9e",
+          "indexBytes": 1667164,
           "partitionBytes": 3714687
         },
         "bytes": 7922,
