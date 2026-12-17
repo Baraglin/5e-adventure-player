@@ -265,6 +265,35 @@ function displace(origin:Point,from:Point,feet:number,decision:Displacement,reco
   return [at(0),at(1),at(2)]
 }
 
+export function controlCone(c:Catalog,f:Frame,revision:number,actor:string,action:string,aim:Point,
+  clear:Sight['clear'],responses:ReadonlyMap<string,Response>){
+  const t=new Transition(c,f,revision)
+  const owner=t.get(actor)
+  const row=resolveSource(c.index,c.index.edition,action,c.load)
+  const spec=row.controlBreath
+  if(!spec||row.data.parent!==owner.statblock||row.breath&&owner.discharged) throw Error('CONTROL_BREATH')
+  t.action(actor,'action')
+  if(row.breath) owner.discharged=action
+  const contains=directional(owner.position,aim,{length:spec.length,width:null},clear)
+  const targets=f.battle.actors.filter(({id})=>id!==actor&&t.get(id).health.status!=='dead'&&contains(t.get(id).position))
+  if(targets.length!==responses.size) throw Error('RESPONSES')
+  const outcome=areaSaves(t,{ability:'Con',dc:spec.dc},false,targets,responses)
+  if(outcome.kind==='saves') return outcome
+  for(const {id,saved} of outcome.results) if(!saved) t.applyBreath(id,actor,action)
+  return {kind:'resolved',frame:t.frame} as const
+}
+
+export function wakeFromBreath(c:Catalog,f:Frame,revision:number,actor:string,target:string,canReach:boolean){
+  const t=new Transition(c,f,revision)
+  const u=t.get(target)
+  if(actor===target||canReach!==true||c.index.edition==='2024'&&distance(t.get(actor).position,u.position)>5||
+    !u.effects.some(e=>e.kind==='condition'&&e.breathStage==='sleep')) throw Error('WAKE_TARGET')
+  t.action(actor,'action')
+  u.effects=u.effects.filter(e=>e.kind!=='condition'||e.breathStage!=='sleep')
+  t.refresh(target)
+  return t.frame
+}
+
 export function repel(c:Catalog,f:Frame,revision:number,actor:string,action:string,aim:Point,
   world:{clear:Sight['clear'],push:(id:string,from:Point,maximum:number)=>{feet:number,path:Displacement}},
   responses:ReadonlyMap<string,Response>){

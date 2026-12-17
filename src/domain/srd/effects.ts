@@ -27,7 +27,7 @@ type Deadline={kind:'time',at:number}|{kind:'start'|'end',actor:string,round:num
 const energies=['Acid','Cold','Fire','Lightning','Thunder'] as const
 type Energy=typeof energies[number]
 type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:string}&(
-  | {kind:'condition',id:string,presence?:true,net?:{key:string,hp:number,armor:10},endSave?:number,hold?:{escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
+  | {kind:'condition',id:string,breathStage?:'initial'|'sleep'|'paralysis',presence?:true,net?:{key:string,hp:number,armor:10},endSave?:number,hold?:{escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
   | {kind:'invulnerability'|'vitality'|'falseLife'|'retreat'|'seeInvisible'}
   | {kind:'marked'|'mocked'|'sapped'}
   | {kind:'vex',target:string}
@@ -172,6 +172,8 @@ export function syncMaximum(c:Catalog,u:Unit){
 type DamageOrigin={types:Damage[],holyWater?:boolean}
 type FearSave={modifier:number,advantage:boolean,disadvantage:boolean,save?:Evidence}
 type Boundary={
+  // Legacy paralysis saves are optional. Key by the current effect index.
+  breathSaves?:ReadonlyMap<number,Evidence>,
   fear?:ReadonlyMap<string,FearSave&{visible:boolean}>,
   selfRestoration?:string,
   vampire?:{sunlight:boolean,runningWater:boolean},
@@ -281,6 +283,7 @@ export class Transition {
         origin.holyWater||origin.types.includes('Radiant')) u.regenerationBlocked=true
     }
     u.health=changeHealth(u.health,{kind:'hit',amount,critical})
+    if(amount>0) u.effects=u.effects.filter(e=>e.kind!=='condition'||e.breathStage!=='sleep')
     if(regen?.mode==='troll'&&!u.health.hp) u.health={...u.health,status:'stable',successes:0,failures:0}
     if(u.health.status==='dead') u.diedAt=this.frame.time
     this.refresh(target)
@@ -298,6 +301,22 @@ export class Transition {
       throw Error('WAKE_BINDING')
     u.health=changeHealth(u.health,{kind:'stabilize'})
     u.wakeAt=bounded(this.frame.time+3600*bounded(evidence.faces[0],1,4),0,Number.MAX_SAFE_INTEGER)
+  }
+  applyBreath(target:string,owner:string,source:string,second=false){
+    const c=this.catalog
+    const spec=resolveSource(c.index,c.index.edition,source,c.load).controlBreath
+    if(!spec) throw Error('BREATH_BINDING')
+    const u=this.get(target)
+    const first=!second&&spec.first
+    const id=first||spec.condition
+    if(u.statblock&&conditionImmune(c,u.statblock,id,{})) return
+    const until:Deadline=first?this.until(target,'end'):{kind:'time',at:this.frame.time+spec.seconds}
+    this.add(target,{owner,source,kind:'condition',id,until,
+      breathStage:first?'initial':spec.prone?'sleep':'paralysis'})
+    // Waking ends unconsciousness but does not stand the creature back up.
+    if(!first&&spec.prone&&(!u.statblock||!conditionImmune(c,u.statblock,spec.prone,{}))&&
+      !u.effects.some(e=>e.kind==='condition'&&e.id===spec.prone))
+      this.add(target,{owner,source,kind:'condition',id:spec.prone,until:{kind:'permanent'}})
   }
   phaseRequest(){
     const actor=this.frame.battle.actors[this.frame.battle.current].id
@@ -332,6 +351,29 @@ export class Transition {
         {...phase.defenses,resistant:phase.defenses.resistant||this.view(actor).status.resistant})
       this.hit(actor,damage,false,phase.focus)
     }else if(boundary.phase) throw Error('UNREQUESTED')
+    const breathSaves=boundary.breathSaves
+    let used=0
+    if(endTurn&&u.health.status!=='dead'){
+      const c=this.catalog
+      const prior=u.effects.slice()
+      for(const [i,e] of prior.entries()){
+        if(e.kind!=='condition'||!e.breathStage||e.breathStage==='sleep'||
+          e.until.kind==='time'&&e.until.at<=to) continue
+        const die=breathSaves?.get(i)
+        if(!die&&c.index.edition==='2014') continue
+        if(!die) throw Error('BREATH_SAVE')
+        used++
+        const spec=resolveSource(c.index,c.index.edition,e.source,c.load).controlBreath!
+        const test={id:this.id+'/breath/'+i,target:spec.dc,advantage:u.saveAdvantage,
+          disadvantage:u.saveDisadvantage,exhaustion:u.exhaustion}
+        const roll=u.statblock?creatureSave(c,u.statblock,'Con',{...test,magical:false},die):
+          execute(c.rules,c.index.edition,{...test,op:'d20',purpose:'save',modifier:u.constitutionSave},die)
+        if(typeof roll!=='object'||!('success' in roll)) throw Error('BREATH_SAVE')
+        if(roll.success||e.breathStage==='initial') u.effects=u.effects.filter(x=>x!==e)
+        if(!roll.success&&e.breathStage==='initial') this.applyBreath(actor,e.owner,e.source,true)
+      }
+    }
+    if(used!==(breathSaves?.size??0)) throw Error('UNREQUESTED')
     if(boundary.fear?.size){
       if(!endTurn||u.health.status==='dead') throw Error('FEAR_WINDOW')
       for(const [owner,input] of boundary.fear){

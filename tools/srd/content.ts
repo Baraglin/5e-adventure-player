@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto'
 import {existsSync, readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {compileCasting} from './casting.ts'
-import {compileBreath,compileStats,compileTrait,compileStrike,compileMulti} from './creatures.ts'
+import {compileControl,compileBreath,compileStats,compileTrait,compileStrike,compileMulti} from './creatures.ts'
 import {abilities} from '../../src/domain/srd/character.ts'
 import {editions,sizes,masteries} from '../../src/domain/srd/registry.ts'
 import type {SourceIndex,SourceRow,Edition,Index} from '../../src/domain/srd/registry.ts'
@@ -105,9 +105,19 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         condition,radius:Number(m[2]),dc:Number(m[3]),sightPenalty:!!m[4]}}
       continue
     }
-    if(row.data.section==='Actions'&&(edition==='2024'?row.name==='Repulsion Breath':row.name==='Breath Weapons (Recharge 5–6)')){
+    if(row.data.section==='Actions'&&(edition==='2024'?['Sleep Breath','Paralyzing Breath','Repulsion Breath'].includes(row.name):row.name==='Breath Weapons (Recharge 5–6)')){
       const text=lines.slice(...row.span).join(' ').replace(/[\u00ad\u2010\u2011]/g,'').replace(/- foot/g,'-foot').replace(/- (?=[a-z])/g,'')
       const modern=edition==='2024'
+      const control=compileControl(row,text,edition,conditionIds)
+      if(control){
+        const {condition,first,prone}=control.controlBreath
+        for(const ref of [condition,first,prone]) if(ref){
+          put(index.dependencies,row.id,ref)
+          put(index.reverse,ref,row.id)
+        }
+        groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,...control}
+        continue
+      }
       const effect=modern?
         /^Repulsion Breath\. Strength Saving Throw: DC (\d+), each creature in a (\d+)-foot Cone\. Failure: The target is pushed up to (\d+) feet straight away from the dragon and has the Prone condition\.$/.exec(text):
         / Repulsion Breath\. The dragon exhales repulsion energy in a (\d+)-foot cone\. Each creature in that area must succeed on a DC (\d+) Strength saving throw\. On a failed save, the creature is pushed (\d+) feet away from the dragon\.$/.exec(text)

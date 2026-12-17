@@ -155,6 +155,7 @@ export type SourceRow = {
   legendary?:{cost:number,wing?:{radius:number,dc:number,bonus:number,prone:string},skill?:string,attack?:string,move:boolean}
   openingPresence?:string
   presence?:{dc:number,radius:number,condition:string,sightPenalty:boolean}
+  controlBreath?:{dc:number,length:number,seconds:number,first?:string,condition:string,prone?:string}
   repulsion?:{length:number,dc:number,feet:number,prone?:string}
   breath?:Breath&{recharge:5|6,steam:boolean,slow:boolean}
   multi?:(string|readonly string[])[]

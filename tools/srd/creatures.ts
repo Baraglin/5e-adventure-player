@@ -502,6 +502,38 @@ export function compileMulti(row:SourceRow,lines:string[],parts:SourceRow[]){
 
 // Match the entire action. Additional riders or adjacent section text
 // require independent review before the record can be credited.
+export function compileControl(row:SourceRow,text:string,edition:Edition,ids:Map<string,string>){
+  const modern=edition==='2024'
+  const m=modern?
+    /^(Sleep|Paralyzing) Breath\. Constitution Saving Throw: DC (\d+), each creature in a (\d+)-foot Cone\. (.+)$/.exec(text):
+    / (Sleep|Paralyzing) Breath\. The dragon exhales (?:sleep|paralyzing) gas in a (\d+)-foot cone\. Each creature in that area must succeed on a DC (\d+) Constitution saving throw or (.+)$/.exec(text)
+  if(!m) return
+  const sleep=m[1]==='Sleep'
+  const dc=Number(m[modern?2:3]),length=Number(m[modern?3:2])
+  const minutes=sleep?Number(/for (\d+) minutes?\./.exec(m[4])?.[1]):1
+  assert([1,5,10].includes(minutes)&&length>0&&dc>0)
+  const duration=minutes===1?'1 minute':minutes+' minutes'
+  const expected=modern?sleep?
+    'Failure: The target has the Incapacitated condition until the end of its next turn, at which point it repeats the save. Second Failure: The target has the Unconscious condition for '+duration+'. This effect ends for the target if it takes damage or a creature within 5 feet of it takes an action to wake it.':
+    'First Failure: The target has the Incapacitated condition until the end of its next turn, when it repeats the save. Second Failure: The target has the Paralyzed condition, and it repeats the save at the end of each of its turns, ending the effect on itself on a success. After 1 minute, it succeeds automatically.':
+    sleep?'fall unconscious for '+duration+'. This effect ends for a creature if the creature takes damage or someone uses an action to wake it.':
+    'be paralyzed for 1 minute. A creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success.'
+  assert.equal(m[4],expected)
+  const condition=ids.get(sleep?'Unconscious':'Paralyzed')!
+  const first=modern?ids.get('Incapacitated'):undefined
+  const prone=sleep?ids.get('Prone'):undefined
+  assert(condition&&(!modern||first)&&(!sleep||prone))
+  const controlBreath={condition,first,prone,dc,length,seconds:minutes*60}
+  if(modern) return {controlBreath}
+  const element=sleep?'Fire':'Cold'
+  const prefix=row.name+'. The dragon uses one of the following breath weapons. '+element+' Breath. '
+  assert(text.replace('breath weapons:', 'breath weapons.').startsWith(prefix))
+  const name=element+' Breath (Recharge 5–6)'
+  const breath=compileBreath({...row,name,span:[0,1]},[name+'. '+text.slice(prefix.length,m.index)],edition)
+  assert(breath&&breath.damage===element)
+  return {controlBreath,breath}
+}
+
 export function compileBreath(row:SourceRow,lines:string[],edition:Edition):SourceRow['breath']{
   if(row.data.section!=='Actions'||!/^\w+ Breath \(Recharge (?:5–)?6\)$/.test(row.name)) return
   const body=lines.slice(...row.span).join(' ').replace(/[\u00ad\u2010\u2011]/g,'').replace(/- (?=[a-z])/g,'')

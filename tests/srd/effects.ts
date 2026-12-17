@@ -22,7 +22,7 @@ import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
 import {stillness,augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
 import {beginFall,descend} from '../../src/domain/srd/falling.ts'
-import {repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
+import {controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
 import {stabilize,revivify,endHold,powerWord,locomotion,detect,frightfulPresence,recoverPools,legendaryAttack,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
@@ -515,9 +515,75 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     presences++
   }
   assert.equal(presences,modern?0:21)
-  let breaths=0,repulsions=0
+  let breaths=0,repulsions=0,controls=0
   for(const id of index.category.creaturePart){
     const row=get(id)
+    if(row.controlBreath){
+      const text=lines.slice(...row.span).join(' ').split(/(?:Sleep|Paralyzing) Breath\. /).at(-1)!
+      const [x,y]=text.match(/\d+/g)!.map(Number)
+      const dc=modern?x:y,length=modern?y:x
+      const sleep=/unconscious/i.test(text)
+      const duration=sleep?Number(/for (\d+) minute/.exec(text)![1])*60:60
+      const name=sleep?'Unconscious':'Paralyzed'
+      const start=structuredClone(base)
+      start.units.a.statblock=String(row.data.parent)
+      start.units.b.position=[length,0,0]
+      start.units.b.constitutionSave=dc-10
+      const use=(face?:number)=>controlCone(c,start,0,'a',id,[1,0,0],sight.clear,
+        new Map([['b',{modifier:dc-10,cover:0,advantage:false,disadvantage:false,
+          defenses:{resistant:false,immune:false,vulnerable:false},
+          save:face?{id:'event/0/save/0',edition,faces:[face]}:undefined}]]))
+      assert.equal(use().kind,'saves')
+      const hit=use(9),safe=use(10)
+      assert.equal(hit.kind,'resolved')
+      assert.equal(safe.kind,'resolved')
+      assert.ok(!project(c,safe.frame,'b').status.incapacitated)
+      assert.equal(hit.frame.units.a.discharged,modern?undefined:id)
+      assert.equal(hit.frame.battle.action,false)
+      assert.equal(project(c,hit.frame,'b').status.has(name),!modern)
+      assert.ok(project(c,hit.frame,'b').status.incapacitated)
+      const ending=(frame:Frame,face?:number)=>{
+        const turn=advance(frame,frame.time,true)
+        const tx=new Transition(c,turn,turn.revision)
+        const recharge=modern?undefined:{edition,id:tx.id+'/recharge',faces:[6]}
+        const breathSaves=face?new Map([[0,{edition,id:tx.id+'/breath/0',faces:[face]}]]):undefined
+        tx.advance(frame.time+6,true,recharge,[],undefined,{breathSaves})
+        return tx.frame
+      }
+      if(modern){
+        assert.throws(()=>ending(hit.frame),/BREATH_SAVE/)
+        assert.ok(!project(c,ending(hit.frame,10),'b').status.incapacitated)
+      }
+      const affected=modern?ending(hit.frame,9):hit.frame
+      assert.ok(project(c,affected,'b').status.has(name))
+      const expires=affected.time+duration
+      assert.ok(project(c,advance(affected,expires-1),'b').status.has(name))
+      assert.ok(!project(c,advance(affected,expires),'b').status.has(name))
+      if(sleep){
+        const tx=new Transition(c,affected,affected.revision)
+        tx.hit('b',0,false)
+        assert.ok(tx.view('b').status.has(name))
+        tx.hit('b',1,false)
+        assert.ok(!tx.view('b').status.has(name))
+        assert.ok(tx.view('b').status.has('Prone'))
+        const ready=modern?affected:ending(affected)
+        const wake=()=>wakeFromBreath(c,ready,ready.revision,'a','b',true)
+        if(modern) assert.throws(wake,/WAKE_TARGET/)
+        ready.units.b.position=[5,0,0]
+        const awake=wake()
+        assert.equal(awake.battle.action,false)
+        assert.ok(!project(c,awake,'b').status.has(name))
+        assert.ok(project(c,awake,'b').status.has('Prone'))
+      }else{
+        assert.ok(project(c,ending(affected,9),'b').status.has(name))
+        assert.ok(!project(c,ending(affected,10),'b').status.has(name))
+        if(!modern) assert.ok(project(c,ending(affected),'b').status.has(name))
+      }
+      start.units.b.position=[length+1,0,0]
+      assert.throws(()=>use(9),/RESPONSES/)
+      verified.set(id,'controlCone')
+      controls++
+    }
     if(row.repulsion){
       const text=lines.slice(...row.span).join(' ').split('Repulsion Breath. ')[1]
       const [a,b,feet]=text.match(/\d+/g)!.map(Number)
@@ -620,7 +686,8 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     breaths++
   }
   assert.equal(repulsions,4)
-  assert.equal(breaths,modern?49:34)
+  assert.equal(controls,8)
+  assert.equal(breaths,modern?49:42)
   const defenses=Object.fromEntries(damageTypes.map(k=>[k,{resistant:false,immune:false,vulnerable:false}]))
   const source={magic:false,attack:true,weapon:true,silvered:false,adamantine:false,
     good:false,blessed:false,spell:false}
