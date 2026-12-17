@@ -109,7 +109,8 @@
     "ranged-and-thrown-attacks",
     "net-restraint-and-release",
     "modern-weapon-mastery-properties",
-    "fighter-styles-and-tactical-master"
+    "fighter-styles-and-tactical-master",
+    "champion-critical-and-additional-style"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -180,7 +181,7 @@
           "inlineDefinition": 2,
           "class": 12,
           "classLevel": 240,
-          "classSection": 36,
+          "classSection": 39,
           "tableRow": 247,
           "table": 2,
           "multiclassSlots": 20,
@@ -199,7 +200,7 @@
         },
         "verifiedByCategory": {
           "inlineDefinition": 1,
-          "classSection": 36,
+          "classSection": 39,
           "tableRow": 247,
           "table": 2,
           "multiclassSlots": 20,
@@ -211,7 +212,7 @@
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1207,
+        "verifiedRows": 1210,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -270,7 +271,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "eba2992fdc6137dc78e8afb35495b4cb994d15ac3b9374f64762e577702304e4"
+        "sourceCoverage": "0d4491bb9177468f6a5cacfc883cb4c2bb6b6886b216f1842c6d891c630458c0"
       },
       "pages": 403,
       "differingPages": [
@@ -337,12 +338,12 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1207,
+      "verifiedCompleteEntries": 1210,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "6ef30f8dd55b78ec82f0fcac4cea7cda01ef4af2d3e6e22a52b78a68227a5cf3",
-          "indexBytes": 1496257,
+          "digest": "c62992e895d2a225054a3de16d22df0fb68ee0d121e096dd633ac01df95c6de6",
+          "indexBytes": 1496466,
           "partitionBytes": 3506526
         },
         "bytes": 7899,
@@ -411,7 +412,7 @@
           "multiclassSlots": 20,
           "class": 12,
           "classLevel": 240,
-          "levelFeature": 42,
+          "levelFeature": 45,
           "spellListRow": 870,
           "table": 4,
           "feat": 4,
@@ -431,7 +432,7 @@
           "tableRow": 344,
           "section": 16,
           "multiclassSlots": 20,
-          "levelFeature": 42,
+          "levelFeature": 45,
           "table": 4,
           "inlineDefinition": 1,
           "feat": 4,
@@ -443,7 +444,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1188,
+        "verifiedRows": 1191,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -581,7 +582,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "a5eff92a6db6c1070f319eb36d4c09c5adb95c23011d3e6455b6b9ec3fc6e14f"
+        "sourceCoverage": "0ece1a06245a184e47450ab3e6ac5bc3984e467cfcb22c20948b5f8c7d4c976d"
       },
       "pages": 364,
       "differingPages": [],
@@ -650,12 +651,12 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1188,
+      "verifiedCompleteEntries": 1191,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "cc6ff403b1c2c6296e280316875116373221851da57da00fbf1898a1e75c1f61",
-          "indexBytes": 1688397,
+          "digest": "496597da4411befd62b028320c96adf20e2c16ec889c3a4ac05d30004d787a41",
+          "indexBytes": 1688606,
           "partitionBytes": 3743854
         },
         "bytes": 7922,

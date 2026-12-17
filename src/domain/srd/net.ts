@@ -32,7 +32,7 @@ export function throwNet(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Throw
     if([cmd.formless,cmd.proficient,cmd.threatened,cmd.fearVisible].some(x=>typeof x!=='boolean')) throw Error('NET_CONTEXT')
     t.frame.attacksLeft=0
     const extra=nextAttack(u,v,target)
-    const result=attack(c,a.status,b.status,{elusive:elusive(c,v),distance:Math.ceil(feet),
+    const result=attack(c,a.status,b.status,{critical:sheet.critical,elusive:elusive(c,v),distance:Math.ceil(feet),
       attackerVisibleToTarget:sight.visible(target,u.position,actor),attackerCanSeeTarget:visible,defenderDodging:dodge,
       againstGrappler:grappler(u,target,false),againstCharmer:cmd.againstCharmer,fearVisible:cmd.fearVisible,
       canSeeInvisible:a.seeInvisible},{id,target:b.armor+cmd.cover,modifier:dex+(cmd.proficient?sheet.bonus:0),

@@ -109,7 +109,7 @@ function personalAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
       !!shot&&(feet>shot.normal||cmd.kind==='weapon'&&cmd.shot!.threatened)
     if(![0,2,5].includes(cmd.cover)) throw Error('COVER')
     const extra=nextAttack(attacker,victim,target)
-    const resolve=(bonus:number)=>attack(c,a.status,b.status,{elusive:elusive(c,victim),distance:Math.ceil(feet),attackerVisibleToTarget:sight.visible(target,from,actor),
+    const resolve=(bonus:number)=>attack(c,a.status,b.status,{critical:sheet.critical,elusive:elusive(c,victim),distance:Math.ceil(feet),attackerVisibleToTarget:sight.visible(target,from,actor),
       attackerCanSeeTarget:sight.visible(actor,to,target),defenderDodging:f.battle.actors.find(x=>x.id===target)!.dodging,
       againstGrappler:grappler(attacker,target,false),againstCharmer:cmd.againstCharmer,
       fearVisible:cmd.fearVisible,canSeeInvisible:a.seeInvisible||cmd.canSeeInvisible},

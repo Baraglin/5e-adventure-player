@@ -144,7 +144,7 @@ export function character(catalog:Catalog,edition:Edition) {
     const styles=new Set<string>()
     if(state.styles){
       const picks=Object.entries(state.styles)
-      bounded(picks.length,0,3)
+      bounded(picks.length,0,4)
       for(const [feature,id] of picks){
         if(!index.progression['style:feature'].includes(feature)||!features.has(feature)) throw Error('STYLE_FEATURE')
         const style=get(id,edition==='2014'?'classSection':'feat')
@@ -154,7 +154,9 @@ export function character(catalog:Catalog,edition:Edition) {
       }
     }
     const saves=Object.fromEntries(abilities.map(a=>[a,modifier(scores[a])+(proficient.has(a)?bonus:0)]))
-    return {level,bonus,maximum,hitDice,saves,styles:[...styles],monkSpeed,discipline,features:[...features],levels:Object.fromEntries(levels),spellSlots,pact}
+    const critical=features.has(index.progression['champion:Superior Critical'][0])?18:
+      features.has(index.progression['champion:Improved Critical'][0])?19:20
+    return {level,bonus,maximum,hitDice,saves,critical,styles:[...styles],monkSpeed,discipline,features:[...features],levels:Object.fromEntries(levels),spellSlots,pact}
   }
   function skill(state:Progression,id:string,training:Training,alternate?:Ability) {
     const ability=alternate??get(id,'skill').data.ability as Ability

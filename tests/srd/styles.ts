@@ -26,6 +26,27 @@ export function verifyStyles(c:Catalog,player:Frame,sight:Sight,verified:Map<str
       defenses:{immune:false,vulnerable:false,resistant:false},
       proof:{edition,id,faces:[10]},damageProof:{edition,id:id+'/damage',faces:[2]}}
   }
+  const second=progression['champion:Additional Fighting Style'][0]
+  for(const n of [2,3,6,7,9,10,14,15,20]){
+    const f=equip('Defense')
+    const training=f.units.a.hero!.training
+    training.choices=Array(n).fill(training.choices[0])
+    f.units.b.armor=40
+    for(const face of [17,18,19,20]){
+      const crit=face>=(n>=15?18:n>=3?19:20)
+      const strike=meleeAttack(c,f,0,sight,{...command('Mace',0),proof:{edition,id:'event/0/weapon',faces:[face]},
+        damageProof:crit?{edition,id:'event/0/weapon/damage',faces:[4,5]}:undefined})
+      assert(strike.kind==='resolved')
+      assert.equal(strike.success,crit)
+      assert.equal(strike.frame.units.b.health.hp,crit?18:30)
+    }
+    const add=(name:string)=>api.derive({...training,styles:{...training.styles,[second]:style(name)}})
+    if(n>=(old?10:7)) assert.deepEqual(add('Archery').styles,['Defense','Archery'])
+    else assert.throws(()=>add('Archery'))
+    assert.throws(()=>add('Defense'))
+  }
+  for(const title of ['Improved Critical','Superior Critical','Additional Fighting Style'])
+    verified.set(progression['champion:'+title][0],'derive')
   const twin=equip('Two-Weapon Fighting')
   const first=meleeAttack(c,twin,0,sight,command('Club',0))
   assert(first.kind==='resolved')

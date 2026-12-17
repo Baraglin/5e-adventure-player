@@ -43,7 +43,7 @@ export function checkEffects(status:Status,context:{
     advantage:context.socialWithCharmedTarget}
 }
 
-type AttackContext=Relation&{distance:number,attackerVisibleToTarget:boolean,attackerCanSeeTarget:boolean,
+type AttackContext=Relation&{critical?:number,distance:number,attackerVisibleToTarget:boolean,attackerCanSeeTarget:boolean,
   defenderDodging:boolean,elusive?:boolean}
 export function attack(catalog:Catalog,actor:Status,target:Status,context:AttackContext,
   input:Omit<Test,'op'|'purpose'>,proof?:Evidence){
@@ -64,6 +64,8 @@ export function attack(catalog:Catalog,actor:Status,target:Status,context:Attack
   const result=execute(rules,index.edition,{...input,op:'d20',purpose:'attack',
     advantage:advantage&&(!context.elusive||target.incapacitated),disadvantage},proof)
   if(typeof result!=='object'||!('success' in result)) return result
+  if(context.critical!==undefined&&result.face!==undefined&&result.face>=bounded(context.critical,18,20))
+    return {...result,critical:true,success:true}
   const forced=near&&(target.has('Paralyzed')||target.has('Unconscious'))
   return {...result,critical:result.critical||result.success&&forced}
 }
