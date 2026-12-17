@@ -105,9 +105,26 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         condition,radius:Number(m[2]),dc:Number(m[3]),sightPenalty:!!m[4]}}
       continue
     }
-    if(row.data.section==='Actions'&&(edition==='2024'?['Sleep Breath','Paralyzing Breath','Repulsion Breath'].includes(row.name):row.name==='Breath Weapons (Recharge 5–6)')){
+    if(row.data.section==='Actions'&&(edition==='2024'?['Sleep Breath','Paralyzing Breath','Repulsion Breath','Slowing Breath'].includes(row.name):row.name==='Breath Weapons (Recharge 5–6)')){
       const text=lines.slice(...row.span).join(' ').replace(/[\u00ad\u2010\u2011]/g,'').replace(/- foot/g,'-foot').replace(/- (?=[a-z])/g,'')
       const modern=edition==='2024'
+      const slow=modern?
+        /^Slowing Breath\. Constitution Saving Throw: DC (\d+), each creature in a (\d+)-foot Cone\. Failure: The target can’t take Reactions; its Speed is halved; and it can take either an action or a Bonus Action on its turn, not both\. This effect lasts until the end of its next turn\.$/.exec(text):
+        / Slowing Breath\. The dragon exhales gas in a (\d+)-foot cone\. Each creature in that area must succeed on a DC (\d+) Constitution saving throw\. On a failed save, the creature can’t use reactions, its speed is halved, and it can’t make more than one attack on its turn\. In addition, the creature can use either an action or a bonus action on its turn, but not both\. These effects last for 1 minute\. The creature can repeat the saving throw at the end of each of its turns, ending the effect on itself with a successful save\.$/.exec(text)
+      if(slow){
+        const slowing={dc:Number(slow[modern?1:2]),length:Number(slow[modern?2:1])}
+        const group=groups.get(Math.floor((row.location[0]-1)/8))!
+        if(modern) group[row.id]={...row,slowing}
+        else{
+          const prefix=row.name+'. The dragon uses one of the following breath weapons. Acid Breath. '
+          assert(text.startsWith(prefix))
+          const name='Acid Breath (Recharge 5–6)'
+          const breath=compileBreath({...row,name,span:[0,1]},[name+'. '+text.slice(prefix.length,slow.index)],edition)
+          assert(breath&&breath.damage==='Acid')
+          group[row.id]={...row,breath,slowing}
+        }
+        continue
+      }
       const control=compileControl(row,text,edition,conditionIds)
       if(control){
         const {condition,first,prone}=control.controlBreath

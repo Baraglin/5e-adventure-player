@@ -119,7 +119,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const verifiedByCategory:Record<string,number>={}
   const coverage=records.map(r=>{
     const row=resolveSource(index,edition,r.id,load)
-    const {shot,ranged,melee,recipe,scroll,tariff,transport,trap,severity,copper,capacity,durability,quarters,creation,creature,trait,strike,multi,openingPresence,presence,repulsion,controlBreath,breath,legendary,casting,...sourceRow}=row
+    const {shot,ranged,melee,recipe,scroll,tariff,transport,trap,severity,copper,capacity,durability,quarters,creation,creature,trait,strike,multi,openingPresence,presence,repulsion,slowing,controlBreath,breath,legendary,casting,...sourceRow}=row
     assert.deepEqual(sourceRow,r)
     assert.equal(Boolean(casting),r.category==='spell')
     assert.equal(Boolean(creature),r.category==='statblock')
@@ -190,7 +190,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     if(resolved.has(r.id)&&resolved.get(r.id)!==op) handlers.push(resolved.get(r.id)!)
     if(casting?.cantrip) handlers.push('cantrip')
     if(index.healing[r.id]) handlers.push('heal')
-    if(controlBreath&&breath) handlers.push('controlCone')
+    if((controlBreath||slowing)&&breath) handlers.push('controlCone')
     if(repulsion&&breath) handlers.push('repel')
     if(multi) handlers.push('nextStrike')
     if(creature){

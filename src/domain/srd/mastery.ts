@@ -67,6 +67,7 @@ export function weaponAction(t:Transition,cmd:Use,profile:WeaponProfile,ranged:b
   const turn=f.weaponTurn??={}
   const light=profile.light&&(!old||!ranged&&cmd.hands===1&&(cmd.hand==='left'||cmd.hand==='right'))
   if(extra){
+    t.countAttacks(actor)
     if(cmd.start||!instance) throw Error('EXTRA')
     if(extra==='cleave'){
       const hit=turn.cleave

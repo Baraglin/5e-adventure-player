@@ -38,7 +38,7 @@ type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:str
   | {kind:'darkvision',feet:number}
   | {kind:'disease',id:string}
   | {kind:'speed'|'armor',amount:number}
-  | {kind:'fearImmunity'|'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
+  | {kind:'slowing'|'fearImmunity'|'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
 export type Ammunition=Partial<Record<import('./registry.ts').Missile,number>>
 export type Unit={
   frozenStatue?:{spell:string,at:number},
@@ -52,7 +52,7 @@ export type Unit={
   resources:Resources,ready:{spell:string,classId:string,modifier:number}[],
   constitutionSave:number,exhaustion:number,saveAdvantage:boolean,saveDisadvantage:boolean
 }
-export type Frame={weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
+export type Frame={slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
   light?:{instance:string,hand?:'left'|'right'}[],extra?:boolean},loadedShots?:string[],landings?:{weapon:string,actor:string,at:Point,hp?:number}[],bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
 export type Sight={sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
@@ -128,9 +128,11 @@ export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'='walk'){
     if(typeof limit!=='object'||!('dead' in limit)) throw Error('EXHAUSTION')
     speed=limit.dead?0:limit.speed!
   }
+  const slowed=u.effects.some(e=>e.kind==='slowing')
+  if(slowed){speed=Math.floor(speed/2);noReaction=true}
   const seeInvisible=u.effects.some(e=>e.kind==='seeInvisible')
   const darkvision=u.effects.reduce((n,e)=>e.kind==='darkvision'?Math.max(n,e.feet):n,0)
-  return {status,armor,swarm,spider:u.effects.some(e=>e.kind==='spider'),seeInvisible,etherealSight:seeInvisible,darkvision,speed:u.effects.some(e=>e.kind==='immobile')||status.zeroSpeed||status.cannotMove?0:Math.max(0,speed),
+  return {status,armor,swarm,slowed,spider:u.effects.some(e=>e.kind==='spider'),seeInvisible,etherealSight:seeInvisible,darkvision,speed:u.effects.some(e=>e.kind==='immobile')||status.zeroSpeed||status.cannotMove?0:Math.max(0,speed),
     shield,noHealing,noReaction:noReaction||status.incapacitated,
     noOpportunity:noOpportunity||noReaction||status.incapacitated}
 }
@@ -259,10 +261,13 @@ export class Transition {
     const u=this.get(actor)
     if(u.health.status!=='stable') delete u.wakeAt
     if(u.health.status!=='dead') delete u.diedAt
-    const {status,speed}=this.view(actor)
+    const {status,speed,slowed}=this.view(actor)
     if(status.incapacitated) releaseBeyondReach(this,actor,true)
     if(status.incapacitated&&this.get(actor).focus) this.focus(actor,{kind:'incapacitated'})
     this.frame.battle=turn(this.catalog,this.frame.battle,{actor,speed,incapacitated:status.incapacitated},{kind:'condition'})
+    const slot=this.frame.battle.actors.find(a=>a.id===actor)!
+    if(slowed) slot.slowed=true
+    else delete slot.slowed
   }
   focus(actor:string,event:Parameters<typeof concentrate>[3],proof?:Evidence){
     const u=this.get(actor)
@@ -302,9 +307,20 @@ export class Transition {
     u.health=changeHealth(u.health,{kind:'stabilize'})
     u.wakeAt=bounded(this.frame.time+3600*bounded(evidence.faces[0],1,4),0,Number.MAX_SAFE_INTEGER)
   }
+  countAttacks(actor:string,count=1){
+    const f=this.frame
+    if(this.catalog.index.edition!=='2014'||f.battle.actors[f.battle.current].id!==actor||!this.view(actor).slowed) return
+    if(f.slowAttackSpent||count!==1) throw Error('SLOWED_ATTACK')
+    f.slowAttackSpent=true
+  }
   applyBreath(target:string,owner:string,source:string,second=false){
     const c=this.catalog
-    const spec=resolveSource(c.index,c.index.edition,source,c.load).controlBreath
+    const {controlBreath:spec,slowing:slow}=resolveSource(c.index,c.index.edition,source,c.load)
+    if(slow){
+      this.add(target,{owner,source,kind:'slowing',until:c.index.edition==='2014'?
+        {kind:'time',at:this.frame.time+60}:this.until(target,'end')})
+      return
+    }
     if(!spec) throw Error('BREATH_BINDING')
     const u=this.get(target)
     const first=!second&&spec.first
@@ -357,20 +373,23 @@ export class Transition {
       const c=this.catalog
       const prior=u.effects.slice()
       for(const [i,e] of prior.entries()){
-        if(e.kind!=='condition'||!e.breathStage||e.breathStage==='sleep'||
-          e.until.kind==='time'&&e.until.at<=to) continue
+        if(e.until.kind==='time'&&e.until.at<=to) continue
+        if(e.kind==='slowing'?c.index.edition!=='2014':
+          e.kind!=='condition'||!e.breathStage||e.breathStage==='sleep') continue
         const die=breathSaves?.get(i)
         if(!die&&c.index.edition==='2014') continue
         if(!die) throw Error('BREATH_SAVE')
         used++
-        const spec=resolveSource(c.index,c.index.edition,e.source,c.load).controlBreath!
+        const row=resolveSource(c.index,c.index.edition,e.source,c.load)
+        const spec=(row.controlBreath??row.slowing)!
         const test={id:this.id+'/breath/'+i,target:spec.dc,advantage:u.saveAdvantage,
           disadvantage:u.saveDisadvantage,exhaustion:u.exhaustion}
         const roll=u.statblock?creatureSave(c,u.statblock,'Con',{...test,magical:false},die):
           execute(c.rules,c.index.edition,{...test,op:'d20',purpose:'save',modifier:u.constitutionSave},die)
         if(typeof roll!=='object'||!('success' in roll)) throw Error('BREATH_SAVE')
-        if(roll.success||e.breathStage==='initial') u.effects=u.effects.filter(x=>x!==e)
-        if(!roll.success&&e.breathStage==='initial') this.applyBreath(actor,e.owner,e.source,true)
+        const initial=e.kind==='condition'&&e.breathStage==='initial'
+        if(roll.success||initial) u.effects=u.effects.filter(x=>x!==e)
+        if(!roll.success&&initial) this.applyBreath(actor,e.owner,e.source,true)
       }
     }
     if(used!==(breathSaves?.size??0)) throw Error('UNREQUESTED')
@@ -410,6 +429,7 @@ export class Transition {
       if(u.effects.length===previous) throw Error('ABSENT')
     }
     if(endTurn){
+      delete f.slowAttackSpent
       delete f.weaponTurn
       delete f.series
       delete f.loadedShots
@@ -686,6 +706,7 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
   const r=caster.resources
   const owner=caster.hero?{training:caster.hero.training,land:caster.hero.land}:undefined
   t.action(actor,'action',true)
+  if(spec.mode==='attack') t.countAttacks(actor)
   const danger=spec.mode==='Dexterity'&&victim?.hero&&character(c,c.index.edition)
     .dexterityTraits(victim.hero.training,b.status,context.attackerVisibleToTarget).advantage
   const extra=spec.mode==='attack'?nextAttack(caster,victim,target):undefined
@@ -814,6 +835,7 @@ export function creatureAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd
   }
   const series=state.series
   if(!series||series.owner!==actor||series.attacker!==caster.statblock) throw Error('SERIES')
+  t.countAttacks(actor)
   return attackTarget(t,sight,cmd,proof,reaction,focus,series)
 }
 
@@ -1357,7 +1379,7 @@ export function actionSurge(c:Catalog,f:Frame,revision:number,actor:string){
   const h=hero(t.frame,actor)
   const b=t.frame.battle
   const active=b.actors[b.current]
-  if(actor!==active.id||active.surprised||b.surge||t.view(actor).status.incapacitated) throw Error('SURGE')
+  if(actor!==active.id||active.surprised||active.slowed||b.surge||t.view(actor).status.incapacitated) throw Error('SURGE')
   h.spent=fighter(c,h.training).surge(h.spent,b.round,'other')
   b.surge=true
   return t.frame
@@ -1379,6 +1401,7 @@ export function takeAttack(t:Transition,actor:string,start:boolean){
   }
   if(!f.attacksLeft||f.battle.actors[f.battle.current].id!==actor||t.view(actor).status.incapacitated)
     throw Error('ATTACK_ACTION')
+  t.countAttacks(actor)
   f.attacksLeft--
   return {sheet,training:h.training}
 }

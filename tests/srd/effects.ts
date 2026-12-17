@@ -515,9 +515,56 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     presences++
   }
   assert.equal(presences,modern?0:21)
-  let breaths=0,repulsions=0,controls=0
+  let breaths=0,repulsions=0,controls=0,slows=0
   for(const id of index.category.creaturePart){
     const row=get(id)
+    if(row.slowing){
+      const text=lines.slice(...row.span).join(' ').split('Slowing Breath. ')[1]
+      const [x,y]=text.match(/\d+/g)!.map(Number)
+      const dc=modern?x:y,length=modern?y:x
+      const start=structuredClone(base)
+      start.units.a.statblock=String(row.data.parent)
+      start.units.b.position=[length,0,0]
+      start.units.b.constitutionSave=dc-10
+      const use=(face:number)=>controlCone(c,start,0,'a',id,[1,0,0],sight.clear,
+        new Map([['b',{modifier:dc-10,cover:0,advantage:false,disadvantage:false,
+          defenses:{resistant:false,immune:false,vulnerable:false},
+          save:{id:'event/0/save/0',edition,faces:[face]}}]]))
+      const hit=use(9),safe=use(10)
+      assert.equal(hit.kind,'resolved')
+      assert.equal(safe.kind,'resolved')
+      assert.equal(project(c,safe.frame,'b').speed,30)
+      assert.equal(project(c,hit.frame,'b').speed,15)
+      assert.equal(hit.frame.units.a.discharged,modern?undefined:id)
+      const own=advance(hit.frame,0,true)
+      const tx=()=>new Transition(c,own,own.revision)
+      assert.throws(()=>tx().action('b','reaction'),/REACTION/)
+      for(const cost of ['action','bonus'] as const){
+        const test=tx()
+        test.action('b',cost)
+        assert.throws(()=>test.action('b',cost==='action'?'bonus':'action'),/SLOWED_ACTION/)
+      }
+      const attacks=tx()
+      attacks.countAttacks('b')
+      if(modern){
+        attacks.countAttacks('b')
+        const end=advance(own,6,true)
+        assert.equal(project(c,end,'b').speed,30)
+        assert.equal(project(c,end,'b').noReaction,false)
+      }else{
+        assert.throws(()=>attacks.countAttacks('b'),/SLOWED_ATTACK/)
+        assert.throws(()=>tx().countAttacks('b',2),/SLOWED_ATTACK/)
+        for(const face of [9,10]){
+          const test=tx()
+          test.advance(6,true,{edition,id:test.id+'/recharge',faces:[6]},[],undefined,
+            {breathSaves:new Map([[0,{edition,id:test.id+'/breath/0',faces:[face]}]])})
+          assert.equal(test.view('b').speed,face===9?15:30)
+        }
+        assert.equal(project(c,advance(own,60),'b').speed,30)
+      }
+      verified.set(id,'controlCone')
+      slows++
+    }
     if(row.controlBreath){
       const text=lines.slice(...row.span).join(' ').split(/(?:Sleep|Paralyzing) Breath\. /).at(-1)!
       const [x,y]=text.match(/\d+/g)!.map(Number)
@@ -686,8 +733,9 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     breaths++
   }
   assert.equal(repulsions,4)
+  assert.equal(slows,4)
   assert.equal(controls,8)
-  assert.equal(breaths,modern?49:42)
+  assert.equal(breaths,modern?49:46)
   const defenses=Object.fromEntries(damageTypes.map(k=>[k,{resistant:false,immune:false,vulnerable:false}]))
   const source={magic:false,attack:true,weapon:true,silvered:false,adamantine:false,
     good:false,blessed:false,spell:false}

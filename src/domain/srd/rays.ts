@@ -50,6 +50,7 @@ export function rays(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast|Cant
   const quantity=blast?rank:bolt?1:rank+1
   const type=blast?'Force':bolt?'Radiant':'Fire'
   if(shots.length!==quantity) throw Error('RAY_COUNT')
+  t.countAttacks(actor,quantity)
   const hits:boolean[]=[]
   for(const [i,shot] of shots.entries()){
     const {target,roll,damage,focus,reaction}=shot

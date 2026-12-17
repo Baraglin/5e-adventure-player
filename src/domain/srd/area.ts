@@ -270,7 +270,7 @@ export function controlCone(c:Catalog,f:Frame,revision:number,actor:string,actio
   const t=new Transition(c,f,revision)
   const owner=t.get(actor)
   const row=resolveSource(c.index,c.index.edition,action,c.load)
-  const spec=row.controlBreath
+  const spec=row.controlBreath??row.slowing
   if(!spec||row.data.parent!==owner.statblock||row.breath&&owner.discharged) throw Error('CONTROL_BREATH')
   t.action(actor,'action')
   if(row.breath) owner.discharged=action
