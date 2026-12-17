@@ -1059,6 +1059,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       // Exercise every ordering, including repetition of the same selected strike.
       const paths=slots.reduce<string[][]>((paths,slot)=>paths.flatMap(path=>
         (typeof slot==='string'?[slot]:slot).map(action=>[...path,action])),[[]])
+      if(row.alternateSeries) paths.push(row.alternateSeries)
       for(const sequence of paths) yield {id,row,sequence}
     }
   }
@@ -1118,6 +1119,10 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.equal(shot.kind,'hit')
         assert.equal(shot.frame.units.b.health.hp,state.units.b.health.hp-expected)
       }
+      if(i===1&&row.alternateSeries){
+        const forbidden=sequence===row.alternateSeries?String(row.multi![0]):row.alternateSeries[0]
+        assert.throws(()=>creatureAttack(c,state,i,sight,{...swing,action:forbidden}),/BINDING/)
+      }
       const hp=state.units.b.health.hp
       assert.equal(creatureAttack(c,state,i,sight,swing).kind,'attack')
       const venom=spec.venom
@@ -1140,6 +1145,26 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
           poisonSave:{...poison.poisonSave!,faces:[venom.dc]}})
         assert.equal(saved.kind,'hit')
         assert.equal(saved.frame.units.b.health.hp,hp-expected+venom.count*venom.sides/2)
+      }
+      if(get(action).name==='Tail Spike'&&!row.multi){
+        const shot=structuredClone(state)
+        shot.units.a.spikesSpent=23
+        const missed=creatureAttack(c,shot,0,sight,swing,{attack:{...attack,faces:[1]}})
+        assert.equal(missed.kind,'miss')
+        assert.equal(shot.units.a.spikesSpent,23)
+        if(modern){
+          assert.equal(missed.frame.units.a.spikesSpent,23)
+          assert.equal(spec.spikes,undefined)
+        }else{
+          assert.equal(missed.frame.units.a.spikesSpent,24)
+          const empty=next(missed.frame)
+          const short=recoverPools(c,empty,empty.revision,'a','short')
+          assert.throws(()=>creatureAttack(c,short,short.revision,sight,swing),/NO_SPIKES/)
+          const full=recoverPools(c,empty,empty.revision,'a','long')
+          assert.equal(creatureAttack(c,full,full.revision,sight,swing).kind,'attack')
+          assert.equal(full.units.a.spikesSpent,undefined)
+          verified.set(spec.spikes!.source,'recoverPools')
+        }
       }
       if(spec.charge&&!spec.charge.legacy&&!row.multi){
         const text=lines.slice(...row.span).join(' ').replaceAll('- ','')

@@ -133,10 +133,12 @@ type Series={requiredTarget?:string,owner:string,round:number,attacker:string,re
 // One attack action, one or more individually targeted rolls. Persist this
 // series with the battle. Interruptions resume against current target state.
 export function beginSeries(catalog:Catalog,battle:Battle,context:Parameters<typeof turn>[2],
-  attacker:string,action:string,id:string){
+  attacker:string,action:string,id:string,first?:string){
   const row=resolveSource(catalog.index,catalog.rules.edition,action,catalog.load)
   if(row.data.parent!==attacker||!id||id.length>90||(!row.multi&&!row.strike)) throw Error('ACTION_BINDING')
-  const series:Series={id,attacker,owner:context.actor,round:battle.round,remaining:row.multi?.slice()??[action],step:0}
+  // The first declared attack commits the whole mutually exclusive sequence.
+  const selected=first&&row.alternateSeries?.includes(first)?row.alternateSeries:row.multi
+  const series:Series={id,attacker,owner:context.actor,round:battle.round,remaining:selected?.slice()??[action],step:0}
   return {state:turn(catalog,battle,context,{kind:'attack'}),series}
 }
 

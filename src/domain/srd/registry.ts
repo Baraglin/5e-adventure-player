@@ -99,6 +99,7 @@ export type Strike={
   ignite?:true
   timed?:{phase:'start'|'end',turn:'attacker'|'target'}&(
     {kind:'condition',ids:string[]}|{kind:'immobile'|'noReaction'|'slow'})
+  spikes?:{capacity:number,source:string}
   recharge?:5
   followBite?:string
   charge?:{feet:number,legacy?:{source:string,bonus?:string,dc?:number,condition?:string,push?:number},extra?:{count:number,sides:4|6|8},replacement?:Strike['components'][number]}
@@ -163,6 +164,7 @@ export type SourceRow = {
   controlBreath?:{dc:number,length:number,seconds:number,first?:string,condition:string,prone?:string}
   repulsion?:{length:number,dc:number,feet:number,prone?:string}
   breath?:Breath&{recharge:5|6,steam:boolean,slow:boolean}
+  alternateSeries?:string[]
   multi?:(string|readonly string[])[]
   creature?:CreatureStats
   trait?:Trait

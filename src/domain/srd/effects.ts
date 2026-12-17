@@ -46,7 +46,7 @@ export type Unit={
   nutrition?:Nutrition,exhaustionLoss?:number,regenerationBlocked?:boolean,insideObject?:boolean,
   wakeAt?:number,diedAt?:number,diamonds?:Record<string,number>,deathModifier?:number,
   falling?:{feet:number,remaining:number,round?:number,slow?:boolean,expires?:number},
-  size?:typeof sizes[number],strengthSave?:number,hero?:Hero,discharged?:string,legendary?:{spent:number,round:number,turn:number},
+  size?:typeof sizes[number],strengthSave?:number,hero?:Hero,discharged?:string,spikesSpent?:number,legendary?:{spent:number,round:number,turn:number},
   statblock?:string,form?:string,health:Health,type:'undead'|'construct'|'other',position:Point,speed:number,armor:number,
   focus:Parameters<typeof concentrate>[1],effects:Effect[],
   resources:Resources,ready:{spell:string,classId:string,modifier:number}[],
@@ -836,7 +836,7 @@ export function creatureAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd
   if(cmd.start!==undefined){
     if(state.series) throw Error('SERIES')
     const opened=beginSeries(c,state.battle,{actor,speed:a.speed,incapacitated:false},
-      caster.statblock,cmd.start,t.id)
+      caster.statblock,cmd.start,t.id,action)
     state.battle=opened.state
     state.series=opened.series
   }
@@ -916,6 +916,11 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     attackerCanSeeTarget:sight.visible(actor,position,target),attackerVisibleToTarget:!!obj||sight.visible(target,caster.position,actor),
     defenderDodging:state.battle.actors.find(x=>x.id===target)?.dodging??false}
   const spec=resolveSource(c.index,c.index.edition,cmd.action,c.load).strike
+  if(spec?.spikes){
+    const used=bounded(caster.spikesSpent??0,0,spec.spikes.capacity)
+    if(used===spec.spikes.capacity) throw Error('NO_SPIKES')
+    caster.spikesSpent=used+1
+  }
   if(spec?.recharge&&caster.discharged) throw Error('RECHARGE')
   const grapple=spec?.grapple
   let held=false
@@ -1198,6 +1203,7 @@ export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest
   bounded(meditationSeconds,0,Number.MAX_SAFE_INTEGER)
   if(u.hero&&(c.index.edition==='2024'||meditationSeconds>=1800)) delete u.hero.disciplineSpent
   if(rest==='long'&&u.hero) delete u.hero.handsSpent
+  if(rest==='long') delete u.spikesSpent
   delete u.discharged
   const r=u.resources
   r.spent=changeSlots(r.capacity,r.spent,{kind:rest==='short'?'shortRest':'longRest'})

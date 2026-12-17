@@ -243,6 +243,17 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
   const compiled=(row:SourceRow)=>groups.get(Math.floor((row.location[0]-1)/8))![row.id]
   for(const row of sorted){
     if(row.category!=='creaturePart') continue
+    if(edition==='2014'&&row.name==='Tail Spike Regrowth'){
+      const text=lines.slice(...row.span).join(' ').replace(/[\u00ad\u2010\u2011]/g,'')
+      assert.equal(text,'Tail Spike Regrowth. The manticore has twenty-four tail spikes. Used spikes regrow when the manticore finishes a long rest.')
+      const parent=rows.get(String(row.data.parent))!
+      const hits=(parent.data.parts as string[]).map(k=>compiled(rows.get(k)!)).filter(p=>p.name==='Tail Spike')
+      assert(hits.length===1&&hits[0].strike)
+      hits[0].strike.spikes={capacity:24,source:row.id}
+      put(index.dependencies,hits[0].id,row.id)
+      put(index.reverse,row.id,hits[0].id)
+      continue
+    }
     if(edition==='2014'&&(row.name==='Pounce'||row.name==='Trampling Charge')){
       const text=lines.slice(...row.span).join(' ').replace(/- (?=[a-z])/g,'')
       const m=/^(?:Pounce|Trampling Charge)\. If the (\w+) moves at least (\d+) feet straight toward a creature and then hits it with a (\w+) attack on the same turn, that target must succeed on a DC (\d+) Strength saving throw or be knocked prone\. If the target is prone, the \1 can make (?:one (\w+) attack|(?:one|another) attack with its (\w+)) against it as a bonus action\.$/.exec(text)
@@ -325,8 +336,23 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     const parts=(owner.data.parts as string[]).map(k=>compiled(rows.get(k)!))
     const dragon=edition==='2014'&&lines.slice(...row.span).join(' ').replace(/- (?=[a-z])/g,'')===
       'Multiattack. The dragon can use its Frightful Presence. It then makes three attacks: one with its bite and two with its claws.'
-    let multi:SourceRow['multi'],openingPresence:string|undefined
-    if(dragon){
+    let multi:SourceRow['multi'],openingPresence:string|undefined,alternateSeries:string[]|undefined
+    const text=lines.slice(...row.span).join(' ').toLowerCase().replace(/- (?=[a-z])/g,'')
+    const split=edition==='2014'&&/^multiattack\. the \w+ makes (two|three) attacks: one with its (\w+) and (one|two) with its (hooves|claws) or (two|three) with its (longbow|tail spikes)\.$/.exec(text)
+    const efreeti=edition==='2014'&&text==='multiattack. the efreeti makes two scimitar attacks or uses its hurl flame twice.'
+    if(split||efreeti){
+      const pick=(title:string)=>{
+        const matches=parts.filter(p=>p.name.toLowerCase()===title&&p.strike)
+        assert(matches.length===1)
+        return matches[0].id
+      }
+      const count=split&&split[1]==='three'?3:2
+      if(split) assert(split[1]===split[5]&&(split[3]==='two')===(count===3))
+      multi=split?[pick(split[2]),...Array<string>(count-1).fill(pick(split[4]==='claws'?'claw':'hooves'))]:
+        Array<string>(2).fill(pick('scimitar'))
+      alternateSeries=Array<string>(count).fill(pick(split?(split[6]==='tail spikes'?'tail spike':split[6]):'hurl flame'))
+      assert(!multi.includes(alternateSeries[0]))
+    }else if(dragon){
       const fear=parts.filter(p=>p.presence)
       const bite=parts.filter(p=>p.name==='Bite'&&p.strike)
       const claw=parts.filter(p=>p.name==='Claw'&&p.strike)
@@ -337,8 +363,8 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       multi=[bite[0].id,claw[0].id,claw[0].id]
     }else multi=compileMulti(row,lines,parts)
     if(!multi) continue
-    groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,multi,...(openingPresence?{openingPresence}:{})}
-    for(const key of new Set(multi.flat())){
+    groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,multi,...(alternateSeries?{alternateSeries}:{}),...(openingPresence?{openingPresence}:{})}
+    for(const key of new Set([...multi.flat(),...alternateSeries??[]])){
       put(index.dependencies,row.id,key)
       put(index.reverse,key,row.id)
     }

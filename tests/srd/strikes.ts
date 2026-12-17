@@ -30,9 +30,19 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       const opened=beginSeries(catalog,start.state,turn,String(row.data.parent),row.id,'series')
       let series=opened.series
       const printed=text.split(' makes ')[1]
-      const qty=printed.split(', using ')[0].split(':')[0].split(' and ').reduce((n,s)=>
+      const qty=printed.split(' or uses ')[0].split(', using ')[0].split(':')[0].split(' and ').reduce((n,s)=>
         n+['zero','one','two','three','four','five','six'].indexOf(s.split(' ')[0]),0)
       assert.equal(series.remaining.length,qty,text)
+      if(row.alternateSeries){
+        const alternate=row.alternateSeries
+        assert.equal(alternate.length,qty)
+        for(const key of alternate){
+          const part=load(index.primary[key]).values[key]
+          assert.ok(printed.split(' or ')[1].includes(part.name.toLowerCase()))
+          assert.ok(index.dependencies[row.id].includes(key))
+          assert.ok(index.reverse[key].includes(row.id))
+        }
+      }
       assert.throws(()=>beginSeries(catalog,opened.state,turn,String(row.data.parent),row.id,'dup'),/ACTION/)
       assert.throws(()=>nextStrike(catalog,opened.state,series,{...base,action:row.id}),/BINDING/)
       for(let step=0;step<qty;step++){
@@ -252,7 +262,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     }
   }
   assert.deepEqual([simple,paired],edition==='2014'?[318,42]:[152,97])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[57,46,14,7,17]:[83,55,14,35,14])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[73,46,14,7,17]:[83,55,14,35,14])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }

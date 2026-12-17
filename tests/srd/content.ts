@@ -119,7 +119,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const verifiedByCategory:Record<string,number>={}
   const coverage=records.map(r=>{
     const row=resolveSource(index,edition,r.id,load)
-    const {shot,ranged,melee,recipe,scroll,tariff,transport,trap,severity,copper,capacity,durability,quarters,creation,creature,trait,chargeAttack,strike,multi,openingPresence,presence,repulsion,slowing,controlBreath,breath,legendary,casting,...sourceRow}=row
+    const {shot,ranged,melee,recipe,scroll,tariff,transport,trap,severity,copper,capacity,durability,quarters,creation,creature,trait,chargeAttack,strike,multi,alternateSeries,openingPresence,presence,repulsion,slowing,controlBreath,breath,legendary,casting,...sourceRow}=row
     assert.deepEqual(sourceRow,r)
     assert.equal(Boolean(casting),r.category==='spell')
     assert.equal(Boolean(creature),r.category==='statblock')
@@ -192,6 +192,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     if(index.healing[r.id]) handlers.push('heal')
     if((controlBreath||slowing)&&breath) handlers.push('controlCone')
     if(repulsion&&breath) handlers.push('repel')
+    if(op==='recoverPools'&&r.name==='Tail Spike Regrowth') handlers.push('creatureAttack')
     if(multi) handlers.push('nextStrike')
     if(creature){
       handlers.push('creatureInitiative','creatureSave','creatureSkill','senses','creatureDamage','conditionImmune','creatureProfile')

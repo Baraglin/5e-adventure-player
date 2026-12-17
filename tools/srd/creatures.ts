@@ -506,7 +506,7 @@ export function compileMulti(row:SourceRow,lines:string[],parts:SourceRow[]){
   }
   const ids:string[]=[]
   for(const title of sequence){
-    const hits=parts.filter(p=>p.name.toLowerCase()===title)
+    const hits=parts.filter(p=>p.name.toLowerCase()===title||title==='claws'&&p.name==='Claw')
     if(hits.length!==1||!hits[0].strike) return
     ids.push(hits[0].id)
   }
