@@ -1,3 +1,4 @@
+import {verifyMelee} from './melee.ts'
 import {verifyCrafting,verifyWorkshop} from './crafting.ts'
 import {verifyTransport} from './transport.ts'
 import {verifyTraps} from './traps.ts'
@@ -876,6 +877,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const evidence={edition,id:'event/0',faces:[7]}
   const book=structuredClone(player)
   verifyRest(c,player)
+  verifyMelee(c,player,sight)
   verifyNeeds(c,player)
   for(const key of ['food','water',...modern?['foodTable','waterTable']:['food and water']]){
     const ids=index.progression['needs:'+key]

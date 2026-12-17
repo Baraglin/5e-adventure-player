@@ -119,7 +119,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const verifiedByCategory:Record<string,number>={}
   const coverage=records.map(r=>{
     const row=resolveSource(index,edition,r.id,load)
-    const {recipe,scroll,tariff,transport,trap,severity,copper,capacity,durability,quarters,creation,creature,trait,strike,multi,breath,legendary,casting,...sourceRow}=row
+    const {melee,recipe,scroll,tariff,transport,trap,severity,copper,capacity,durability,quarters,creation,creature,trait,strike,multi,breath,legendary,casting,...sourceRow}=row
     assert.deepEqual(sourceRow,r)
     assert.equal(Boolean(casting),r.category==='spell')
     assert.equal(Boolean(creature),r.category==='statblock')
@@ -165,7 +165,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     const feature=fighterBindings.get(r.id)
     const effect=resolved.get(r.id)
     const primaryEffect=!feature&&!casting&&!item&&!strike&&!multi&&!legendary&&effect
-    const op=table==='Trinkets'?'grantTrinket':table==='Donning and Doffing Armor'?'changeArmor':index.progression['rest:Short Rest'].includes(r.id)||index.progression['rest:Long Rest'].includes(r.id)?'finishRest':grants.has(r.id)?'subclassSpells':checks.has(r.id)?'abilityCheck':defenses.has(r.id)?'defense':
+    const op=melee?'meleeAttack':table==='Trinkets'?'grantTrinket':table==='Donning and Doffing Armor'?'changeArmor':index.progression['rest:Short Rest'].includes(r.id)||index.progression['rest:Long Rest'].includes(r.id)?'finishRest':grants.has(r.id)?'subclassSpells':checks.has(r.id)?'abilityCheck':defenses.has(r.id)?'defense':
       primaryEffect&&r.category!=='condition'?primaryEffect:
       casts.tested.has(r.id)?'planCast':feature?(['Second Wind','Tactical Mind','Tactical Shift'].includes(feature)?'wind':
       feature==='Action Surge'?'surge':feature==='Studied Attacks'?'study':feature==='Indomitable'?'indomitable':'attacks'):
@@ -202,7 +202,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     if(action==='Dodge') handlers.push('dodge')
     if(action?.startsWith('Moving')) handlers.push('occupied')
     if(op==='conditions') handlers.push('attack','checkEffects')
-    const suite=op==='finishRest'?'rest':grants.has(r.id)?'grants':casts.tested.has(r.id)?'casting':feature?'fighter':strike||multi?'strikes':trait?'traits':creature?'creatures':item||op==='resistanceOption'?'items':action?'combat':
+    const suite=melee?'melee':op==='finishRest'?'rest':grants.has(r.id)?'grants':casts.tested.has(r.id)?'casting':feature?'fighter':strike||multi?'strikes':trait?'traits':creature?'creatures':item||op==='resistanceOption'?'items':action?'combat':
       op==='conditions'||op==='concentrate'?'conditions':tables.has(table)?'challenge':'character'
     return {id:r.id,category:r.category,location:r.location,inventoried:true,normalized:true,
       indexed:true,mechanicalStatus:complete?'verified':op?'partial':binding?'primitive-tested':'unclassified',

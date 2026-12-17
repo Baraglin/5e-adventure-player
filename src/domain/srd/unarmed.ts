@@ -9,37 +9,56 @@ import type {Evidence} from './rules.ts'
 
 type Intent={actor:string,target:string,start:boolean,advantage:boolean,disadvantage:boolean,
   proof?:Evidence,againstCharmer:boolean}&(
-  {kind:'damage',reaction?:DodgeChoice|Parameters<typeof parry>[2],fearVisible:boolean,canSeeInvisible:boolean,cover:0|2|5,
-    defenses:Parameters<typeof creatureDamage>[5],focus?:Evidence}|
+  (({kind:'damage'}|{kind:'weapon',weapon:string,hands:1|2,ability:'Strength'|'Dexterity',
+    proficient:boolean,mounted:boolean,damageProof?:Evidence})&{reaction?:DodgeChoice|Parameters<typeof parry>[2],fearVisible:boolean,canSeeInvisible:boolean,cover:0|2|5,
+    defenses:Parameters<typeof creatureDamage>[5],focus?:Evidence})|
   (({save:'Str'|'Dex',modifier:number}|{opposed:CheckInput,skill:'Athletics'|'Acrobatics',athletics:number})&(
     {kind:'grapple',hand:string,free:boolean}|{kind:'prone'}|
     {kind:'push',destination:Frame['units'][string]['position'],legal:boolean})))
 // Standard Strength-based action only. Equipment, special reach, occupied
 // destinations and the target's save selection are adjudicated by the caller.
-export function unarmed(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent){
+export function unarmed(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Exclude<Intent,{kind:'weapon'}>){
+  return closeAttack(c,f,revision,sight,cmd)
+}
+
+// Ordinary nonmagical attacks. The equipment owner supplies wielding and proficiency.
+export function meleeAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Extract<Intent,{kind:'weapon'}>){
+  if(cmd.kind!=='weapon') throw Error('WEAPON')
+  return closeAttack(c,f,revision,sight,cmd)
+}
+
+function closeAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent){
   const t=new Transition(c,f,revision)
   const {actor,target,proof}=cmd
   const attacker=t.get(actor),victim=t.get(target)
   const a=t.view(actor),b=t.view(target)
   const from=attacker.position,to=victim.position
   const feet=distance(from,to)
-  const ids=c.index.progression['attack:unarmed']
-  if(ids?.length!==1||actor===target||victim.health.status==='dead'||feet>5||!sight.clear(from,to)||
+  const weapon=cmd.kind==='weapon'?resolveSource(c.index,c.rules.edition,cmd.weapon,c.load).melee:undefined
+  if(cmd.kind==='weapon'&&(!weapon||![1,2].includes(cmd.hands)||typeof cmd.proficient!=='boolean'||
+    typeof cmd.mounted!=='boolean'||!(cmd.ability==='Strength'||cmd.ability==='Dexterity'&&weapon.finesse)||
+    cmd.hands===1&&(weapon.lance?!cmd.mounted:weapon.twoHands))) throw Error('WEAPON')
+  const ids=cmd.kind==='weapon'?[cmd.weapon]:c.index.progression['attack:unarmed']
+  if(ids?.length!==1||actor===target||victim.health.status==='dead'||feet>(weapon?.reach?10:5)||!sight.clear(from,to)||
     a.status.has('Charmed')&&cmd.againstCharmer) throw Error('TARGET')
   let source=ids[0]
   const {sheet,training}=takeAttack(t,actor,cmd.start)
   const strength=Math.floor((training.scores.Strength-10)/2)
-  const modifier=strength+sheet.bonus
-  const id=t.id+'/unarmed'
+  const ability=cmd.kind==='weapon'&&cmd.ability==='Dexterity'?Math.floor((training.scores.Dexterity-10)/2):strength
+  const modifier=ability+(cmd.kind==='weapon'&&!cmd.proficient?0:sheet.bonus)
+  const id=t.id+(weapon?'/weapon':'/unarmed')
   const {edition}=c.index
-  if(cmd.kind==='damage'){
+  if(cmd.kind==='damage'||cmd.kind==='weapon'){
+    if(weapon?.heavy&&edition==='2014'&&(!attacker.size||!sizes.includes(attacker.size))) throw Error('SIZE')
+    const awkward=!!weapon&&(edition==='2014'?weapon.lance&&feet<=5||weapon.heavy&&attacker.size==='Small':
+      weapon.heavy&&training.scores.Strength<13)
     if(![0,2,5].includes(cmd.cover)) throw Error('COVER')
     const extra=nextAttack(attacker,victim)
     const resolve=(bonus:number)=>attack(c,a.status,b.status,{elusive:elusive(c,victim),distance:Math.ceil(feet),attackerVisibleToTarget:sight.visible(target,from,actor),
       attackerCanSeeTarget:sight.visible(actor,to,target),defenderDodging:f.battle.actors.find(x=>x.id===target)!.dodging,
       againstGrappler:grappler(attacker,target,false),againstCharmer:cmd.againstCharmer,
       fearVisible:cmd.fearVisible,canSeeInvisible:a.seeInvisible||cmd.canSeeInvisible},
-      {id,target:b.armor+cmd.cover+bonus,modifier,advantage:cmd.advantage||extra.advantage,disadvantage:cmd.disadvantage||extra.disadvantage||blurred(c,sight,actor,target,victim),
+      {id,target:b.armor+cmd.cover+bonus,modifier,advantage:cmd.advantage||extra.advantage,disadvantage:awkward||cmd.disadvantage||extra.disadvantage||blurred(c,sight,actor,target,victim),
         exhaustion:attacker.exhaustion},proof)
     let result=resolve(0)
     if(cmd.reaction){
@@ -53,13 +72,21 @@ export function unarmed(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
     if(!('success' in result)) return {kind:'roll',request:result} as const
     if(result.success){
       const flags={...cmd.defenses,resistant:b.status.resistant||cmd.defenses.resistant}
-      const amount=Math.max(0,1+strength)
+      const type=weapon?.damage??'Bludgeoning'
+      let amount=Math.max(0,1+strength)
+      if(cmd.kind==='weapon'&&weapon){
+        const sides=cmd.hands===2&&weapon.versatile?weapon.versatile:weapon.sides
+        const rolled=execute(c.rules,edition,{op:'damageDice',id:id+'/damage',modifier:ability,
+          critical:!!result.critical,pool:[{count:weapon.count,sides}]},cmd.damageProof)
+        if(typeof rolled!=='number') return {kind:'damage',request:rolled} as const
+        amount=rolled
+      }
       const raw=cmd.reaction&&'uncanny' in cmd.reaction?Math.floor(amount/2):amount
-      const damage=victim.statblock?creatureDamage(c,victim.statblock,'Bludgeoning',raw,
-        {magic:false,attack:true,weapon:false,spell:false,silvered:false,adamantine:false,good:false,blessed:false},flags):
+      const damage=victim.statblock?creatureDamage(c,victim.statblock,type,raw,
+        {magic:false,attack:true,weapon:!!weapon,spell:false,silvered:false,adamantine:false,good:false,blessed:false},flags):
         execute(c.rules,edition,{...flags,op:'defenses',damage:raw}) as number
-      t.hit(target,damage,!!result.critical,cmd.focus,undefined,{types:['Bludgeoning']})
-    }else if(cmd.focus) throw Error('UNREQUESTED')
+      t.hit(target,damage,!!result.critical,cmd.focus,undefined,{types:[type]})
+    }else if(cmd.focus||cmd.kind==='weapon'&&cmd.damageProof) throw Error('UNREQUESTED')
     return {kind:'resolved',frame:t.frame,success:result.success} as const
   }
   if(!attacker.size||!victim.size||

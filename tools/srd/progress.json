@@ -104,7 +104,8 @@
     "transport-cargo-vessels-and-repairs",
     "food-service-and-spellcasting-rates",
     "scroll-scribing-and-potion-brewing",
-    "fixed-price-workshop-shifts"
+    "fixed-price-workshop-shifts",
+    "ordinary-melee-weapon-attacks"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -180,6 +181,7 @@
           "table": 2,
           "multiclassSlots": 20,
           "armor": 13,
+          "weapon": 28,
           "skill": 18,
           "section": 24,
           "spellListRow": 778,
@@ -264,7 +266,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "7f7c990c9b6dd4825f06707e5c59b21fd1f4e4df52e146c9b081b37e67a76ce3"
+        "sourceCoverage": "8ef8e0eed2c9888ce0e4b8055a9c8b42330635aa18160d8825263244e12516ca"
       },
       "pages": 403,
       "differingPages": [
@@ -335,9 +337,9 @@
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "ad359f539598388fa41db4d18395840b642dd0fe8a916d8344e254ff8b60b2bd",
+          "digest": "37cec5ff232bdfe23dc42dff9aadc57b1fc54760ca99a44285447cb03015c553",
           "indexBytes": 1495502,
-          "partitionBytes": 3500217
+          "partitionBytes": 3503809
         },
         "bytes": 7899,
         "normalized": 4370,
@@ -408,6 +410,7 @@
           "levelFeature": 36,
           "spellListRow": 870,
           "table": 4,
+          "weapon": 28,
           "armor": 13,
           "spell": 336,
           "statblock": 336,
@@ -571,7 +574,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "7d24af9cdd892a8252877053a458a481f31db0c08783667aaa22b646ffd959a5"
+        "sourceCoverage": "7249ac41af58e196d9148593543d9dd7166f2f27a6f3eafa1167e3a8d148f55b"
       },
       "pages": 364,
       "differingPages": [],
@@ -644,9 +647,9 @@
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "8d706b8d34cdf6be4eff404617c315e38038c17c0ef4cdfd0fc53c4ba99428b8",
+          "digest": "02e29a72f62759b93402334b786ae6ca0311735c6ab6bb00cf2a56333abbfb12",
           "indexBytes": 1684988,
-          "partitionBytes": 3734796
+          "partitionBytes": 3738402
         },
         "bytes": 7922,
         "normalized": 4396,

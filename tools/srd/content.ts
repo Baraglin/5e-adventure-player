@@ -260,6 +260,19 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         compiled(row).recipe={...money(cost),tools}
       }
     }
+    if(category==='weapon'&&String(data.group).includes('Melee')){
+      const col=data.columns as Record<string,string>
+      const hit=/^([12])d(4|6|8|10|12) (bludgeoning|piercing|slashing)$/.exec(col.Damage.toLowerCase())
+      assert(hit)
+      const props=col.Properties.toLowerCase().replace(/[-\u00ad‐]/g,'')
+      const versatile=/versatile \(1d(8|10)\)/.exec(props)
+      assert(!props.includes('versatile')||versatile)
+      const damage=hit[3]==='piercing'?'Piercing':hit[3]==='slashing'?'Slashing':'Bludgeoning'
+      compiled(row).melee={count:Number(hit[1]),sides:Number(hit[2]) as 4|6|8|10|12,damage,
+        heavy:props.includes('heavy'),finesse:props.includes('finesse'),reach:props.includes('reach'),
+        twoHands:props.includes('twohanded'),lance:name==='Lance',
+        ...(versatile?{versatile:Number(versatile[1]) as 8|10}:{})}
+    }
     const action=combat[row.location.join(':')]
     if(action){
       assert.equal(name.split(' [')[0],action)

@@ -117,7 +117,10 @@ export type Casting={
   level:number
   classes:string[]
 }
+export type MeleeWeapon={count:number,sides:4|6|8|10|12,damage:'Bludgeoning'|'Slashing'|'Piercing',
+  versatile?:8|10,heavy:boolean,finesse:boolean,reach:boolean,twoHands:boolean,lance:boolean}
 export type SourceRow = {
+  melee?:MeleeWeapon
   recipe?:{currency:'gp'|'sp'|'cp',amount:number,tools:string[]}
   scroll?:{days:number,gp:number}
   tariff?:import('./coins.ts').Tariff

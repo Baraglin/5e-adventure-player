@@ -120,3 +120,5 @@ Food, lodging and service rows use printed billing units and settle against sepa
 Modern inscription uses a dedicated project budget, trusted workdays, a validated daily repertoire and matching component sets. Completion debits the budget and consumed components and records spell statistics. Brewing spends Herbalism Kit materials. Scroll activation and scheduling conflicts across projects remain separate checks.
 
 Modern workshop projects use fixed equipment prices, half-cost materials in whole copper and eight-hour shifts. Final labor is expressed in worker-minutes divided by simultaneous workers. Trusted rulings bind unlisted tools and additional assistants to the item and tool. Variable prices, ammunition subtypes and magical items do not use this work path.
+
+Ordinary melee weapon attacks share attack spending, conditions, reactions and damage with unarmed attacks. Inputs include validated hands, mounted status and proficiency from equipment. The two editions retain different Heavy and lance rules. Base attacks are partial weapon evidence while mastery, rider and inventory interactions remain open.
