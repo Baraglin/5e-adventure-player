@@ -52,7 +52,7 @@ export type Unit={
   resources:Resources,ready:{spell:string,classId:string,modifier:number}[],
   constitutionSave:number,exhaustion:number,saveAdvantage:boolean,saveDisadvantage:boolean
 }
-export type Frame={slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
+export type Frame={run?:{actor:string,from:Point},slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
   light?:{instance:string,hand?:'left'|'right'}[],extra?:boolean},loadedShots?:string[],landings?:{weapon:string,actor:string,at:Point,hp?:number}[],bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
 export type Sight={sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
@@ -185,6 +185,7 @@ export class Transition {
   readonly frame:Frame
   readonly catalog:Catalog
   readonly id:string
+  readonly run?:Frame['run']
   constructor(c:Catalog,previous:Frame,revision:number){
     if(previous.revision!==revision) throw Error('STALE')
     bounded(revision,0,Number.MAX_SAFE_INTEGER-1)
@@ -222,6 +223,8 @@ export class Transition {
     }
     this.catalog=c
     this.frame=structuredClone(previous)
+    this.run=this.frame.run
+    delete this.frame.run
     this.frame.revision++
     this.id='event/'+revision
   }
@@ -442,9 +445,10 @@ export class Transition {
     if(endTurn) delete active.legendary
     if(endTurn&&active.discharged){
       const spec=resolveSource(this.catalog.index,this.catalog.index.edition,active.discharged,this.catalog.load)
-      if(!spec.breath||spec.data.parent!==active.statblock||!recharge||recharge.edition!==this.catalog.index.edition||
+      const threshold=spec.breath?.recharge??spec.strike?.recharge
+      if(!threshold||spec.data.parent!==active.statblock||!recharge||recharge.edition!==this.catalog.index.edition||
         recharge.id!==this.id+'/recharge'||recharge.faces.length!==1) throw Error('RECHARGE')
-      if(bounded(recharge.faces[0],1,6)>=spec.breath.recharge) delete active.discharged
+      if(bounded(recharge.faces[0],1,6)>=threshold) delete active.discharged
     }else if(recharge) throw Error('UNREQUESTED')
     for(const [key,u] of Object.entries(f.units)){
       if(u.hero) u.hero.doses=u.hero.doses.filter(d=>doseActive(this.catalog,d,to))
@@ -813,7 +817,7 @@ export function cover(value:number){
 type StrikeIntent=Parameters<typeof nextStrike>[3]
 type StrikeCommand=Pick<StrikeIntent,'twoHanded'|'ranged'|'action'|'allies'|'advantage'|'disadvantage'|'source'>&
   Pick<Contest,'againstGrappler'|'againstCharmer'|'fearVisible'|'canSeeInvisible'|'coverAC'>&{
-    actor:string,start?:string,target:string,defenses:StrikeIntent['target']['defenses']
+    actor:string,start?:string,followBite?:boolean,target:string,defenses:StrikeIntent['target']['defenses']
   }
 
 // Open once with the Action record. Remaining steps are selected only from
@@ -897,6 +901,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     attackerCanSeeTarget:sight.visible(actor,position,target),attackerVisibleToTarget:!!obj||sight.visible(target,caster.position,actor),
     defenderDodging:state.battle.actors.find(x=>x.id===target)?.dodging??false}
   const spec=resolveSource(c.index,c.index.edition,cmd.action,c.load).strike
+  if(spec?.recharge&&caster.discharged) throw Error('RECHARGE')
   const grapple=spec?.grapple
   let held=false
   if(grapple){
@@ -912,7 +917,17 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     if(e.kind==='energy'&&defenses[e.damage]) defenses[e.damage]={...defenses[e.damage]!,resistant:true}
   }
   const extra=nextAttack(caster,victim,target)
-  const intent:StrikeIntent={...cmd,attackerHealth:caster.health,round:state.battle.round,
+  let charging=false
+  if(spec?.charge&&t.run?.actor===actor){
+    const {from}=t.run
+    const traveled=distance(from,caster.position)
+    const forward=Math.abs(distance(from,position)-traveled-distance(caster.position,position))<1e-8
+    if(spec.prone?.kind==='size'&&victim&&(!victim.size||!sizes.includes(victim.size))) throw Error('SIZE')
+    charging=forward&&traveled>=spec.charge.feet&&(spec.prone?.kind!=='size'||
+      !!victim&&sizes.indexOf(victim.size!)<=sizes.indexOf(spec.prone.max))
+  }
+  if(cmd.followBite&&(!spec?.followBite||!charging)) throw Error('FOLLOW_BITE')
+  const intent:StrikeIntent={...cmd,charging,attackerHealth:caster.health,round:state.battle.round,
     heldByAttacker:!!victim?.effects.some(e=>e.kind==='condition'&&e.hold&&e.owner===actor&&e.id===spec?.advantageOnHold),
     advantage:cmd.advantage||extra.advantage,halve:undefined,sunlight:sight.sunlit?.(caster.position),form:caster.form,context,actor:a.status,exhaustion:caster.exhaustion,
     disadvantage:cmd.disadvantage||extra.disadvantage||blurred(c,sight,actor,target,victim)||caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target),
@@ -959,7 +974,12 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     if(falls&&victim.statblock&&conditionImmune(c,victim.statblock,rider.condition,{})) falls=false
   }
   if(!requested&&proof?.save) throw Error('UNREQUESTED')
+  if(spec?.recharge) caster.discharged=cmd.action
   if(step.series){
+    if(result.kind==='hit'&&cmd.followBite&&spec?.followBite){
+      step.series.remaining.push(spec.followBite)
+      step.series.requiredTarget=target
+    }
     if(step.series.remaining.length) state.series=step.series
     else delete state.series
   }
@@ -1245,6 +1265,12 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
     }
     t.frame.battle=turn(c,f.battle,context,{kind:'move',feet:event.feet,drag,space,stopInside:occupant?.stop,
       difficult:event.difficult||phasing||!!web||!!frozen,crawl:status.has('Prone')})
+    if(c.index.edition==='2024'&&u.statblock){
+      const prior=t.run?.actor===actor?t.run.from:undefined
+      const straight=prior&&Math.abs(distance(prior,event.destination)-distance(prior,u.position)-
+        distance(u.position,event.destination))<1e-8
+      t.frame.run={actor,from:prior&&straight?prior:u.position}
+    }
     u.position=[...event.destination]
     releaseBeyondReach(t,actor)
     if(event.drag) releaseBeyondReach(t,event.drag)

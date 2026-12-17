@@ -341,7 +341,8 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   const restriction=/\(([A-Za-z]+(?: or [A-Za-z]+)?) Form Only\)$/.exec(row.name)
   // The imp's Bite is the same attack renamed in beast form, not a form restriction.
   const renamed=edition==='2014'&&row.name==='Sting (Bite in Beast Form)'
-  if(row.name.includes('(')&&!restriction&&!renamed) return
+  const gore=edition==='2024'&&row.name==='Gore (Recharge 5–6)'
+  if(row.name.includes('(')&&!restriction&&!renamed&&!gore) return
   const components:Strike['components']=[]
   let printed=match.at(-1)!
   let timed:Strike['timed']
@@ -386,6 +387,16 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   }
   const legacy=edition==='2014'&&printed.includes('escape DC')?
     /^(.*? damage)(?:, and the target is|\. If the target is (?:a )?(?:(Medium|Large) or smaller(?: creature)?|creature), it is) grappled \(escape DC (\d+)\)(.+)$/.exec(printed):null
+  const follow=', and the allosaurus can make one Bite attack against it'
+  if(edition==='2024'&&printed.endsWith(follow)) printed=printed.slice(0,-follow.length)
+  let charge:Strike['charge']
+  const rush=edition==='2024'?/\. If (?:the )?target is (?:a )?(Medium|Large|Huge) or smaller(?: creature)? and the [a-z]+ moved (\d+)\+ feet straight toward it immediately before the hit, the target (?:takes an extra (\d+) \((\d+)d(4|6|8)\) (Piercing|Bludgeoning) damage and )?has the Prone condition$/.exec(printed):null
+  if(rush){
+    const extra=rush[3]?{count:Number(rush[4]),sides:Number(rush[5]) as 4|6|8}:undefined
+    if(extra) assert(Math.floor(extra.count*(extra.sides+1)/2)===Number(rush[3]))
+    charge={feet:Number(rush[2]),extra}
+    printed=printed.slice(0,rush.index)+'. If the target is a '+rush[1]+' or smaller creature, it has the Prone condition'
+  }
   const [hit,rider,...other]=(legacy?legacy[1]:printed).split('. ')
   if(other.length) return
   let prone:Strike['prone'],grapple:Strike['grapple']
@@ -427,8 +438,9 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   if(sameSpace&&(!split||range)||!reach&&!range&&!sameSpace) return
   const grip=edition==='2014'&&reach?
     /^(.+? damage), or (.+? damage) if used with two hands(?: to make a melee attack)?(?:, plus (.+))?$/.exec(hit):null
-  const alternate=split??grip
-  const parts=alternate?[alternate[2],alternate[1],...(alternate[3]?[alternate[3]]:[])]:hit.split(' plus ')
+  const ram=edition==='2024'?/^(.+? damage), or (.+? damage) if the [a-z]+ moved (\d+)\+ feet straight toward the target immediately before the hit$/.exec(hit):null
+  const alternate=split??grip??ram
+  const parts=alternate?[alternate[2],alternate[1],...(!ram&&alternate[3]?[alternate[3]]:[])]:hit.split(' plus ')
   for(const part of parts){
     const m=/^(\d+) (?:\((\d+)d(\d+)(?: ([+−-]) (\d+))?\) )?([A-Za-z]+) damage$/.exec(part)
     if(!m) return
@@ -445,12 +457,14 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
     }
   }
   const variant=alternate?components.shift():undefined
-  if(variant) assert(variant.dice&&components[0].dice&&variant.damage===components[0].damage)
+  if(variant) assert(variant.dice&&(ram||components[0].dice)&&variant.damage===components[0].damage)
+  if(ram) charge={feet:Number(ram[3]),replacement:variant}
+  if(charge?.extra) assert(components[0].dice&&components[0].damage===rush?.[6])
   const diminished=split?variant:undefined
   if(clause===mimic) components[0].heldCount=2
   assert(components.length<=2)
   if(ignite) assert(components.some(c=>c.damage==='Fire'))
-  return {...(timed?{timed}:{}),...(spellAttack?{spellAttack:true as const}:{}),...(ignite?{ignite:true as const}:{}),
+  return {...(gore?{recharge:5 as const}:{}),...(charge?{charge}:{}),...(timed?{timed}:{}),...(spellAttack?{spellAttack:true as const}:{}),...(ignite?{ignite:true as const}:{}),
     ...(grip?{twoHanded:variant}:{}),...(venom?{venom}:{}),...(sameSpace?{sameSpace:true as const}:{}),...(diminished?{diminished}:{}),grapple,prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
     ...(clause===opening?{openingRound:true as const}:{}),
     ...(clause===hold||clause===bite||clause===mimic?{advantageOnHold:conditionIds.get('Grappled')!}:{}),

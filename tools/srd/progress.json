@@ -132,7 +132,9 @@
     "steam-and-recharge-six-breaths",
     "repulsion-breath",
     "sleep-and-paralyzing-cones",
-    "slowing-breath-action-limits"
+    "slowing-breath-action-limits",
+    "straight-run-strikes",
+    "gore-recharge-and-claws-follow-up"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -386,12 +388,12 @@
           "blocked": 5
         },
         "strikeChecks": {
-          "simple": 150,
+          "simple": 152,
           "paired": 97,
-          "multi": 80,
+          "multi": 83,
           "ranged": 55,
           "dual": 14,
-          "knockdowns": 19,
+          "knockdowns": 35,
           "grips": 14
         },
         "traitChecks": {
@@ -443,7 +445,7 @@
           "gear": 1,
           "spell": 336,
           "statblock": 336,
-          "creaturePart": 702,
+          "creaturePart": 723,
           "condition": 14,
           "glossary": 14,
           "magicItem": 29,
@@ -459,14 +461,14 @@
           "inlineDefinition": 1,
           "feat": 4,
           "spell": 41,
-          "creaturePart": 702,
+          "creaturePart": 723,
           "condition": 5,
           "glossary": 10,
           "magicItem": 29,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1281,
+        "verifiedRows": 1302,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -604,7 +606,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "d791462f96e7057696bf01c0ed5b3d0d556cb7e4d3bd7072093091cc7b21e146"
+        "sourceCoverage": "9461cdcf2e56d9ac5982b416d5bc16e95ba59c65452dc3257e9360a592dc89b7"
       },
       "pages": 364,
       "differingPages": [],
@@ -673,13 +675,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1281,
+      "verifiedCompleteEntries": 1302,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "3a574a29749e9e9d7e6d0d02ee59e0f327e9168c5a44f26dda8c7287a47c0103",
-          "indexBytes": 1695275,
-          "partitionBytes": 3760189
+          "digest": "df2d391fabf322944548d5c43dcfe561ef923973960fda6fa45160e7a8c75255",
+          "indexBytes": 1696471,
+          "partitionBytes": 3765274
         },
         "bytes": 7922,
         "normalized": 4396,

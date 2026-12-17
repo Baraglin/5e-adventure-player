@@ -18,7 +18,7 @@ type Target={
 type Intent={
   // The caller authorizes the free second hand before selecting this grip.
   twoHanded?:boolean
-  attackerHealth?:Health,round?:number,heldByAttacker?:boolean,
+  charging?:boolean,attackerHealth?:Health,round?:number,heldByAttacker?:boolean,
   halve?:{roundUp:number[]},id:string,attacker:string,sunlight?:boolean,form?:string,ranged?:{threatened:boolean},action:string,actor:Parameters<typeof attack>[1],
   allies:Parameters<typeof packAdvantage>[2],context:Parameters<typeof attack>[3],
   advantage:boolean,disadvantage:boolean,exhaustion:number,source:Parameters<typeof creatureDamage>[4],
@@ -48,6 +48,8 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   if(intent.twoHanded!==undefined&&typeof intent.twoHanded!=='boolean') throw Error('GRIP')
   if(intent.twoHanded&&(!spec.twoHanded||ranged)) throw Error('GRIP')
   let damageSpec=intent.twoHanded?[spec.twoHanded!,...spec.components.slice(1)]:spec.components
+  const charge=intent.charging?spec.charge:undefined
+  if(charge?.replacement) damageSpec=[charge.replacement]
   if(spec.diminished){
     const hp=intent.attackerHealth
     if(!hp) throw Error('SWARM_HEALTH')
@@ -80,7 +82,7 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
     const evidence=proof?.damage?.[i]
     if(proof?.damage&&!evidence) throw Error('DAMAGE_EVIDENCE')
     const result=execute(rules,index.edition,{op:'damageDice',id:id+'/damage/'+i,
-      critical:roll.critical,modifier,pool:[{count:held?component.heldCount??count:count,sides}]},evidence)
+      critical:roll.critical,modifier,pool:[{count:held?component.heldCount??count:count,sides},...(i===0&&charge?.extra?[charge.extra]:[])]},evidence)
     if(typeof result==='number') amounts.push(result)
     else pending.push(result)
   }
@@ -120,11 +122,11 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   })
   // Object destruction and creature death policy belong to the target domain.
   const health=target.kind==='creature'?changeHealth(target.health,{kind:'hit',amount,critical:roll.critical}):undefined
-  return {kind:'hit',roll,components,amount,health,prone:spec.prone} as const
+  return {kind:'hit',roll,components,amount,health,prone:spec.charge&&!charge?undefined:spec.prone} as const
 }
 
 type Battle=Parameters<typeof turn>[1]
-type Series={owner:string,round:number,attacker:string,remaining:(string|readonly string[])[],id:string,step:number}
+type Series={requiredTarget?:string,owner:string,round:number,attacker:string,remaining:(string|readonly string[])[],id:string,step:number}
 
 // One attack action, one or more individually targeted rolls. Persist this
 // series with the battle. Interruptions resume against current target state.
@@ -140,6 +142,7 @@ export function nextStrike(catalog:Catalog,battle:Battle,series:Series,
   intent:Omit<Intent,'attacker'|'id'>,proof?:Proof){
   if(battle.source!==catalog.index.source||battle.round!==series.round||battle.action||
     battle.actors[battle.current].id!==series.owner||!series.remaining.length) throw Error('SERIES')
+  if(series.requiredTarget&&series.requiredTarget!==intent.target.id) throw Error('FOLLOW_TARGET')
   const position=series.remaining.findIndex(slot=>typeof slot==='string'?
     slot===intent.action:slot.includes(intent.action))
   if(position<0) throw Error('ACTION_BINDING')

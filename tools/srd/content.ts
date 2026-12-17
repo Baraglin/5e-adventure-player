@@ -165,6 +165,14 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     }
     const strike=compileStrike(row,lines,edition,conditionIds)
     if(strike){
+      if(strike.charge&&lines.slice(...row.span).join(' ').replace(/- (?=[a-z])/g,'').endsWith('and the allosaurus can make one Bite attack against it.')){
+        const parent=rows.get(String(row.data.parent))!
+        const bites=(parent.data.parts as string[]).map(k=>rows.get(k)!).filter(p=>p.name==='Bite')
+        assert(parent.name==='Allosaurus'&&bites.length===1&&compileStrike(bites[0],lines,edition,conditionIds))
+        strike.followBite=bites[0].id
+        put(index.dependencies,row.id,strike.followBite)
+        put(index.reverse,strike.followBite,row.id)
+      }
       for(const ref of new Set([...(strike.timed?.kind==='condition'?strike.timed.ids:[]),strike.advantageOnHold,strike.grapple?.condition,strike.grapple?.restrained])){
         if(!ref) continue
         put(index.dependencies,row.id,ref)

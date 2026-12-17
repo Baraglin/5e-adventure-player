@@ -1058,7 +1058,60 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.equal(saved.kind,'hit')
         assert.equal(saved.frame.units.b.health.hp,hp-expected+venom.count*venom.sides/2)
       }
-      if(spec.prone&&!prone){
+      if(spec.charge&&!row.multi){
+        const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
+        const feet=parseInt(text.split(' moved ')[1])
+        const extra=/extra (\d+) \((\d+)d(\d+)\)/.exec(text)
+        const replacement=/, or \d+ \((\d+)d(\d+)(?: \+ (\d+))?\)/.exec(text)
+        const added=extra?Array(Number(extra[2])).fill(Number(extra[3])):[]
+        const special=replacement?Array(Number(replacement[1])).fill(Number(replacement[2])):[...(damage[0]?.faces??[]),...added]
+        const amount=replacement?special.length*Number(replacement[2])+Number(replacement[3]??0):
+          expected+added.reduce((a,b)=>a+b,0)
+        const run=(length:number,eligible:boolean,side=false,large=false)=>{
+          const f=structuredClone(state)
+          f.units.a.position=[-length-1,0,0]
+          f.units.b.size=large?'Gargantuan':'Medium'
+          const step=(frame:Frame,x:number,n:number)=>locomotion(c,frame,frame.revision,'a',
+            {kind:'segment',feet:n,destination:[x,0,0],difficult:false})
+          const mid=step(f,-length+4,5)
+          const end=step(mid,-1,length-5)
+          if(side) end.units.b.position=[-1,1,0]
+          const followBite=eligible&&text.includes('one Bite attack')
+          const result=creatureAttack(c,end,2,sight,{...swing,followBite},{attack:{...attack,id:'event/2/0/attack'},
+            damage:(eligible?[{faces:special},...damage.slice(1)]:damage).map((d,j)=>({edition,id:'event/2/0/damage/'+j,faces:d.faces}))})
+          assert.equal(result.kind,'hit')
+          assert.equal(result.frame.units.b.health.hp,hp-(eligible?amount:expected))
+          assert.equal(project(c,result.frame,'b').status.has('Prone'),eligible&&!!spec.prone)
+          assert.equal(result.frame.run,undefined)
+          if(followBite){
+            const bite=spec.followBite!
+            assert.equal(get(bite).name,'Bite')
+            assert.deepEqual(result.frame.series?.remaining,[bite])
+            assert.throws(()=>creatureAttack(c,result.frame,3,sight,{...move,action:bite,target:'a'}),/FOLLOW_TARGET/)
+            const finish=creatureAttack(c,result.frame,3,sight,{...move,action:bite},{
+              attack:{edition,id:'event/2/1/attack',faces:[1,15]},
+              damage:[{edition,id:'event/2/1/damage/0',faces:[10,10]}]})
+            assert.equal(finish.kind,'hit')
+            assert.equal(finish.frame.units.b.health.hp,hp-amount-24)
+            assert.equal(finish.frame.series,undefined)
+          }
+          if(text.includes('Recharge')){
+            assert.equal(result.frame.units.a.discharged,id)
+            const other=advance(result.frame,0,true)
+            for(const face of [4,5,6]){
+              const tx=new Transition(c,other,4)
+              tx.advance(6,true,{edition,id:'event/4/recharge',faces:[face]})
+              if(face===4) assert.throws(()=>creatureAttack(c,tx.frame,5,sight,swing),/RECHARGE/)
+              else assert.equal(creatureAttack(c,tx.frame,5,sight,swing).kind,'attack')
+            }
+          }
+        }
+        run(feet,true)
+        run(feet-1,false)
+        run(feet,false,true)
+        if(spec.prone) run(feet,false,false,true)
+      }
+      if(spec.prone&&!spec.charge&&!prone){
         state.units.b.size='Tiny'
         state.units.b.strengthSave=0
         if(spec.prone.kind==='save'){
@@ -1116,7 +1169,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.equal(active(again),owner==='a'&&phase==='end')
         assert.equal(active(advance(again,0,true)),false)
       }
-      if(spec.prone) assert.ok(project(c,landed.frame,'b').status.has('Prone'))
+      if(spec.prone&&!spec.charge) assert.ok(project(c,landed.frame,'b').status.has('Prone'))
       if(spec.grapple&&!row.multi){
         const {dc,reach}={dc:spec.grapple.dc,reach:spec.reach}
         const held=landed.frame
