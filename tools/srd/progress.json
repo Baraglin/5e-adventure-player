@@ -100,7 +100,8 @@
     "coin-tables-and-settlement",
     "armor-don-and-doff",
     "2024-trinket-grants",
-    "2014-trap-ranges-and-half-save-damage"
+    "2014-trap-ranges-and-half-save-damage",
+    "transport-cargo-vessels-and-repairs"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -172,7 +173,7 @@
           "class": 12,
           "classLevel": 240,
           "classSection": 31,
-          "tableRow": 190,
+          "tableRow": 213,
           "table": 2,
           "multiclassSlots": 20,
           "armor": 13,
@@ -190,7 +191,7 @@
         "verifiedByCategory": {
           "inlineDefinition": 1,
           "classSection": 31,
-          "tableRow": 190,
+          "tableRow": 213,
           "table": 2,
           "multiclassSlots": 20,
           "section": 13,
@@ -201,7 +202,7 @@
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1144,
+        "verifiedRows": 1167,
         "registered": 5641,
         "indexed": 5641,
         "byCategory": {
@@ -260,7 +261,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "9576d26985569a2d83fb2f0640e0075e343ba8168d7853363648de08e599d632"
+        "sourceCoverage": "e5f50864d0f28de98d32ab729de7062d00a1054373157caf68e4efc63e91f423"
       },
       "pages": 403,
       "differingPages": [
@@ -327,13 +328,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1144,
+      "verifiedCompleteEntries": 1167,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "5269bcbc6cc50432e3114115cf1006d0aab96fb2dc9653bbe55e606b6e289048",
-          "indexBytes": 1488213,
-          "partitionBytes": 3487598
+          "digest": "0ec2e0336e68be9b57c0d5776fda1ea931099998450e48e81bfc1f300db13420",
+          "indexBytes": 1488496,
+          "partitionBytes": 3490475
         },
         "bytes": 7899,
         "normalized": 4370,
@@ -394,7 +395,7 @@
           "damageChecks": 4368
         },
         "exercised": {
-          "tableRow": 284,
+          "tableRow": 307,
           "skill": 18,
           "section": 11,
           "inlineDefinition": 2,
@@ -415,7 +416,7 @@
           "legendaryBudget": 30
         },
         "verifiedByCategory": {
-          "tableRow": 284,
+          "tableRow": 307,
           "section": 3,
           "multiclassSlots": 20,
           "levelFeature": 36,
@@ -429,7 +430,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1105,
+        "verifiedRows": 1128,
         "registered": 6460,
         "indexed": 6460,
         "byCategory": {
@@ -567,7 +568,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "4d47d6ee7efb5652e7d01d906d0a4bd47ecc520ba1e120407f84eb1fb0f05d52"
+        "sourceCoverage": "8417158b651dbcf411f9230121a85650c1c2931b52ca2eb649fa6d5a9c90381b"
       },
       "pages": 364,
       "differingPages": [],
@@ -636,13 +637,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1105,
+      "verifiedCompleteEntries": 1128,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "ccbf51307fb455c047adb88fd1a44acd34ad4fff0e6380f4ef36c60ae120cba4",
-          "indexBytes": 1671356,
-          "partitionBytes": 3714687
+          "digest": "c735cdc6ef3d6dfbabf9b480eae807b8084226e9d3e1da27b58940833b4634f9",
+          "indexBytes": 1671635,
+          "partitionBytes": 3717933
         },
         "bytes": 7922,
         "normalized": 4396,

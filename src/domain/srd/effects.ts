@@ -699,7 +699,7 @@ export function objectHealth(obj:Scenery){
   bounded(obj.threshold,0,2147483647)
   return {status:'alive' as const,hp:obj.hp,maximum:obj.hp,successes:0,failures:0,temporary:0}
 }
-export function hurtObject(obj:Scenery,amount:number){
+export function hurtObject(obj:Pick<Scenery,'hp'|'threshold'>,amount:number){
   if(amount>=obj.threshold) obj.hp=Math.max(0,obj.hp-amount)
 }
 export function cover(value:number){

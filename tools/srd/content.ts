@@ -87,7 +87,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     put(index.names,name.normalize('NFC').toLowerCase(),id)
     const group=Math.floor((page-1)/8)
     if(!groups.has(group)) groups.set(group,{})
-    groups.get(group)![id]=category==='spell'?{...row,casting:compileCasting(row,edition,lines)}:category==='statblock'?{...row,creature:compileStats(row,edition,skillIds,conditionIds)}:category==='table'||category==='tableRow'?{...row}:row
+    groups.get(group)![id]=category==='spell'?{...row,casting:compileCasting(row,edition,lines)}:category==='statblock'?{...row,creature:compileStats(row,edition,skillIds,conditionIds)}:category==='table'||category==='tableRow'||category==='armor'?{...row}:row
     coverage[start]++
     coverage[end]--
   }
@@ -144,6 +144,25 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     }
   }
   put(index.progression,'fighter:class',fighter.id)
+  function quantity(value:unknown){
+    if(value==='—') return 0
+    const raw=String(value)
+    assert(/^\d+(,\d{3})*$/.test(raw))
+    const n=Number(raw.replaceAll(',',''))
+    assert(Number.isSafeInteger(n)&&n<=100000)
+    return n
+  }
+  function pounds(value:unknown){
+    if(value==='—') return 0
+    const match=/^([\d,]+) lb\.$/.exec(String(value))
+    assert(match)
+    return quantity(match[1])
+  }
+  function money(value:unknown){
+    const m=/^([\d,]+) (gp|sp|cp)$/i.exec(String(value))
+    assert(m)
+    return {currency:m[2].toLowerCase() as 'gp'|'sp'|'cp',amount:quantity(m[1])}
+  }
   const compiled=(row:SourceRow)=>groups.get(Math.floor((row.location[0]-1)/8))![row.id]
   for(const row of sorted){
     if(row.category!=='creaturePart') continue
@@ -438,6 +457,10 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
           assert(match)
           timing={don:Number(match[1])*60,doff:Number(match[2]??match[1])*60}
         }
+        if(kind!=='Shield'){
+          const cost=money(col.Cost)
+          compiled(row).transport={...cost,amount:cost.amount*4,kind:'barding',weight:2*pounds(col.Weight)}
+        }
         const raw=col['Armor Class (AC)']
         const ac=parseInt(raw,10)
         const suffix=kind==='Light'?' + Dex modifier':kind==='Medium'?' + Dex modifier (max 2)':''
@@ -461,6 +484,28 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         edge('parent',data.parent,['table'])
         const title=rows.get(String(data.parent))!.name
         const cells=data.cells as Record<string,unknown>
+        if(title==='Mounts and Other Animals'){
+          const speed=edition==='2014'?quantity(String(cells.speed).replace(/ ft\.$/,'')):undefined
+          compiled(row).transport={kind:'mount',capacity:pounds(cells.capacity),...money(cells.price),
+            ...(speed===undefined?{}:{speed})}
+        }
+        if(title==='Tack, Harness, and Drawn Vehicles'&&name!=='Barding'){
+          const kind=['Carriage','Cart','Chariot','Sled','Wagon'].includes(name)?'vehicle':
+            name.startsWith('Stabling')?'service':'gear'
+          compiled(row).transport={kind,weight:pounds(cells.weight),...money(cells.price)}
+          if(name.endsWith(' Saddle')) put(index.progression,'saddle:'+name.split(' ')[0],id)
+        }
+        if(title==='Waterborne Vehicles'||title==='Airborne and Waterborne Vehicles'){
+          const m=/^(\d+)(½?) mph$/.exec(String(cells.speed))
+          assert(m)
+          const quarterMph=4*Number(m[1])+(m[2]?2:0)
+          const hull=edition==='2024'?{crew:quantity(cells.crew),passengers:quantity(cells.passengers),
+            halfTons:cells.cargo==='1/2'?1:quantity(cells.cargo)*2,armor:quantity(cells.ac),
+            hp:quantity(cells.hp),threshold:quantity(cells.threshold)}:undefined
+          compiled(row).transport={kind:'ship',quarterMph,...money(cells.price),...(hull?{hull}:{})}
+          if(name==='Rowboat'||name==='Keelboat') put(index.progression,'river',id)
+          if(name==='Rowboat'||name==='Airship') put(index.progression,name.toLowerCase(),id)
+        }
         if(title==='Trap Save DCs and Attack Bonuses'){
           assert(edition==='2014'&&['Setback','Dangerous','Deadly'].includes(name))
           const save=/^(\d+)–(\d+)$/.exec(String(cells.save))

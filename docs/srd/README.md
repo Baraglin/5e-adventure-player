@@ -112,3 +112,5 @@ Character armor changes consume evidence of uninterrupted dressing time or a shi
 At 2024 character creation the optional d100 trinket grant records its source row through advancement. The trusted creation workflow supplies roll evidence before level advancement. World stocking uses the same lookup without granting a character item. Descriptions remain inert.
 
 Legacy trap tables provide indexed guidance for authored levels and danger bands. The scenario selects exact DCs or attack bonuses. Mundane Dexterity or Constitution saves for half damage use the shared area resolver. Attack tests return hit evidence for further resolution. This does not qualify every trap or rider.
+
+Transport purchases settle printed prices. Teams use unique animal instances, printed capacity and vehicle tare in ounces. Vessel speed uses quarter miles per hour. The scenario supplies current, propulsion, crew and berth conditions. Modern hull repairs settle labor and materials together. Eligibility for upstream towing, animal behavior and exceptional vessel configurations still need scenario decisions.
