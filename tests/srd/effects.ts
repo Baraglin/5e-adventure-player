@@ -522,7 +522,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     const text=lines.slice(...row.span).join(' ')
     const numbers=text.split('). ').slice(1).join(' ').match(/\d+/g)!.map(Number)
     const dc=Number(text.split('DC ')[1].match(/^\d+/)![0])
-    const [count,sides]=numbers.slice(-2)
+    const [count,sides]=text.match(/(\d+)d(\d+)/)!.slice(1).map(Number)
     const length=numbers[modern?1:0]
     const line=/\bline\b/i.test(text)
     const width=line?numbers[modern?2:1]:null
@@ -536,8 +536,8 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     start.units.b.health.hp=800
     const response={modifier:dc-10,cover:0 as const,advantage:false,disadvantage:false,
       defenses:{resistant:false,immune:false,vulnerable:false}}
-    const use=(face?:number,roll=false)=>exhale(c,start,0,'a',id,[1,0,0],sight.clear,
-      new Map([['b',{...response,save:face?{edition,id:'event/0/save/0',faces:[face]}:undefined}]]),
+    const use=(face?:number,roll=false,submerged=false)=>exhale(c,start,0,'a',id,[1,0,0],sight.clear,
+      new Map([['b',{...response,submerged,save:face?{edition,id:'event/0/save/0',faces:[face]}:undefined}]]),
       roll?{edition,id:'event/0/damage',faces:Array(count).fill(sides)}:undefined)
     assert.equal(use().kind,'saves')
     assert.equal(use(9).kind,'damage')
@@ -546,17 +546,30 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       assert.equal(done.kind,'resolved')
       assert.equal(done.frame.units.b.health.hp,800-Math.floor(count*sides/(n===9?1:2)))
       assert.equal(done.frame.battle.action,false)
+      if(row.breath.damage==='Fire'){
+        const wet=use(n,true,true)
+        assert.equal(wet.kind,'resolved')
+        const amount=800-done.frame.units.b.health.hp
+        assert.equal(wet.frame.units.b.health.hp,800-(text.includes('underwater')?amount:Math.floor(amount/2)))
+      }
+      const slowed=n===9&&text.includes('Speed decreases')
+      assert.equal(project(c,done.frame,'b').speed,slowed?20:30)
       for(const rest of ['short','long'] as const){
         assert.equal(recoverPools(c,done.frame,1,'a',rest).units.a.discharged,undefined)
         assert.equal(done.frame.units.a.discharged,id)
       }
       const other=advance(done.frame,0,true)
-      for(const face of [4,5]){
+      const threshold=text.includes('(Recharge 6)')?6:5
+      for(const face of [4,5,6]){
         const tx=new Transition(c,other,2)
         tx.advance(6,true,{edition,id:'event/2/recharge',faces:[face]})
-        assert.equal(tx.get('a').discharged,face===4?id:undefined)
+        assert.equal(tx.get('a').discharged,face<threshold?id:undefined)
+        if(slowed){
+          assert.equal(project(c,tx.frame,'b').speed,20)
+          assert.equal(project(c,advance(tx.frame,6,true),'b').speed,30)
+        }
         const retry=()=>exhale(c,tx.frame,3,'a',id,[-1,0,0],sight.clear,new Map())
-        if(face===4) assert.throws(retry,/BREATH/)
+        if(face<threshold) assert.throws(retry,/BREATH/)
         else assert.equal(retry().kind,'resolved')
       }
     }
@@ -565,7 +578,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     verified.set(id,'exhale')
     breaths++
   }
-  assert.equal(breaths,modern?42:25)
+  assert.equal(breaths,modern?49:30)
   const defenses=Object.fromEntries(damageTypes.map(k=>[k,{resistant:false,immune:false,vulnerable:false}]))
   const source={magic:false,attack:true,weapon:true,silvered:false,adamantine:false,
     good:false,blessed:false,spell:false}

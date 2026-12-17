@@ -503,20 +503,29 @@ export function compileMulti(row:SourceRow,lines:string[],parts:SourceRow[]){
 // Match the entire action. Additional riders or adjacent section text
 // require independent review before the record can be credited.
 export function compileBreath(row:SourceRow,lines:string[],edition:Edition):SourceRow['breath']{
-  if(row.data.section!=='Actions'||!/^\w+ Breath \(Recharge 5–6\)$/.test(row.name)) return
+  if(row.data.section!=='Actions'||!/^\w+ Breath \(Recharge (?:5–)?6\)$/.test(row.name)) return
   const body=lines.slice(...row.span).join(' ').replace(/[\u00ad\u2010\u2011]/g,'').replace(/- (?=[a-z])/g,'')
   if(!body.startsWith(row.name+'. ')) return
-  const text=body.slice(row.name.length+2)
   const modern=edition==='2024'
+  let text=body.slice(row.name.length+2)
+  const exception=modern?' Failure or Success: Being underwater doesn’t grant Resistance to this Fire damage.':
+    ' Being underwater doesn’t grant resistance against this damage.'
+  const steam=text.endsWith(exception)
+  if(steam) text=text.slice(0,-exception.length)
+  const rider=', and the target’s Speed decreases by 10 feet until the end of the mephit’s next turn. Success: Half damage only.'
+  const slow=steam&&modern&&text.endsWith(rider)
+  if(slow) text=text.slice(0,-rider.length)+'. Success: Half damage.'
+  if(!modern) text=text.replace('15foot cone','15-foot cone')
   const m=modern?
-    /^(Dexterity|Constitution) Saving Throw: DC (\d+), each creature in a (\d+)-foot(?: Cone|-long, (\d+)-foot-?wide Line)\. Failure: (\d+) \((\d+)d(\d+)\) (\w+) damage\. Success: Half damage\.$/.exec(text):
-    /^The [a-z ]+ exhales [a-z ]+ (\d+)(?:-foot cone|-foot line that is (\d+) feet wide| feet long and (\d+) feet wide)\. Each creature in that (?:area|line) must make a DC (\d+) (Dexterity|Constitution) saving throw, taking (\d+) \((\d+)d(\d+)\) (\w+) damage on a failed save, or half as much damage on a successful one\.$/.exec(text)
+    /^(Dexterity|Constitution) Saving Throw: DC (\d+), each creature in an? (\d+)-foot(?: Cone|-long, (\d+)-foot-?wide Line)\. Failure: (\d+) \((\d+)d(\d+)\) (\w+) damage\. Success: Half damage\.$/.exec(text):
+    /^The [a-z ]+ exhales [a-z ]+ (\d+)(?:-foot cone(?: of cold air| of scalding steam| of fire)?|-foot line that is (\d+) feet wide| feet long and (\d+) feet wide)\. Each creature in that (?:area|line) must (?:make|succeed on) a DC (\d+) (Dexterity|Constitution) saving throw, taking (\d+) \((\d+)d(\d+)\) (\w+) damage on a failed save, or half as much damage on a successful one\.$/.exec(text)
   if(!m) return
   const [ability,dc,length,width]=modern?m.slice(1,5):[m[5],m[4],m[1],m[2]??m[3]]
   const [average,count,sides]=m.slice(-4,-1).map(Number)
   const damage=damageTypes.find(t=>t.toLowerCase()===m.at(-1)!.toLowerCase())
   assert(damage&&[4,6,8,10,12].includes(sides)&&count>0&&count<=256)
   assert.equal(average,Math.floor(count*(sides+1)/2))
-  return {ability:ability==='Dexterity'?'Dex':'Con',dc:Number(dc),length:Number(length),
+  return {steam,slow,recharge:row.name.endsWith('(Recharge 6)')?6:5,
+    ability:ability==='Dexterity'?'Dex':'Con',dc:Number(dc),length:Number(length),
     width:width?Number(width):null,count,sides:sides as 4|6|8|10|12,damage}
 }

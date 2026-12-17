@@ -9,7 +9,8 @@ import {conditionImmune,creatureDamage,creatureSave} from './creatures.ts'
 
 type Point=Frame['units'][string]['position']
 type Response={
-  inorganic?:boolean,
+  // The world supplies submersion separately from independent resistances.
+  submerged?:boolean,inorganic?:boolean,
   discipline?:{replacement?:Evidence},visible?:boolean,modifier:number,cover:0|2|5,advantage:boolean,disadvantage:boolean,
   defenses:Parameters<typeof creatureDamage>[5],save?:Evidence,focus?:Evidence
 }
@@ -26,7 +27,12 @@ export function exhale(c:Catalog,f:Frame,revision:number,actor:string,action:str
   t.action(actor,'action')
   owner.discharged=action
   const contains=directional(owner.position,aim,spec,clear)
-  return impact(t,spec,false,(id,p)=>id!==actor&&contains(p),responses,damage)
+  const failed:string[]=[]
+  const result=impact(t,spec,false,(id,p)=>id!==actor&&contains(p),responses,damage,[],failed)
+  if(result.kind==='resolved'&&spec.slow){
+    for(const id of failed) t.add(id,{kind:'speed',amount:-10,owner:actor,source:action,until:t.until(actor,'end')})
+  }
+  return result
 }
 
 // Resolve the burst at the original position. The world authorizes the flight
@@ -126,7 +132,7 @@ export function areaSpell(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeo
   return result
 }
 
-function impact(t:Transition,spec:Omit<Breath,'length'|'width'>&{wingBonus?:number},spell:boolean,inside:(id:string,p:Point)=>boolean,
+function impact(t:Transition,spec:Omit<Breath,'length'|'width'>&{wingBonus?:number,steam?:boolean},spell:boolean,inside:(id:string,p:Point)=>boolean,
   responses:ReadonlyMap<string,Response>,damage?:Evidence,objects:Parameters<typeof hurtObject>[0][]=[],failed?:string[]){
   const {frame:f,catalog:c}=t
   const targets=f.battle.actors.filter(({id})=>{
@@ -177,7 +183,7 @@ function impact(t:Transition,spec:Omit<Breath,'length'|'width'>&{wingBonus?:numb
     if(!saved) failed?.push(id)
     const amount=wing?total:saved&&evasion?0:saved||evasion?Math.floor(total/2):total
     const defenses={...response.defenses,immune:response.defenses.immune||spec.damage==='Poison'&&pure(c,t.get(id)),
-      resistant:response.defenses.resistant||protectedFrom(t.get(id),spec.damage)||t.view(id).status.resistant}
+      resistant:response.defenses.resistant||!!response.submerged&&spec.damage==='Fire'&&!spec.steam||protectedFrom(t.get(id),spec.damage)||t.view(id).status.resistant}
     const block=t.get(id).statblock
     const value=block?creatureDamage(c,block,spec.damage,amount,{attack:false,magic:spell,weapon:false,
       spell,silvered:false,adamantine:false,good:false,blessed:false},defenses):

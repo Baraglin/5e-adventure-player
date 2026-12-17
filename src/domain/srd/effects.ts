@@ -382,7 +382,7 @@ export class Transition {
       const spec=resolveSource(this.catalog.index,this.catalog.index.edition,active.discharged,this.catalog.load)
       if(!spec.breath||spec.data.parent!==active.statblock||!recharge||recharge.edition!==this.catalog.index.edition||
         recharge.id!==this.id+'/recharge'||recharge.faces.length!==1) throw Error('RECHARGE')
-      if(bounded(recharge.faces[0],1,6)>=5) delete active.discharged
+      if(bounded(recharge.faces[0],1,6)>=spec.breath.recharge) delete active.discharged
     }else if(recharge) throw Error('UNREQUESTED')
     for(const [key,u] of Object.entries(f.units)){
       if(u.hero) u.hero.doses=u.hero.doses.filter(d=>doseActive(this.catalog,d,to))
