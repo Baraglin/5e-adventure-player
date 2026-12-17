@@ -165,7 +165,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     const feature=fighterBindings.get(r.id)
     const effect=resolved.get(r.id)
     const primaryEffect=!feature&&!casting&&!item&&!strike&&!multi&&!legendary&&effect
-    const op=ranged?'rangedAttack':melee?'meleeAttack':table==='Trinkets'?'grantTrinket':table==='Donning and Doffing Armor'?'changeArmor':index.progression['rest:Short Rest'].includes(r.id)||index.progression['rest:Long Rest'].includes(r.id)?'finishRest':grants.has(r.id)?'subclassSpells':checks.has(r.id)?'abilityCheck':defenses.has(r.id)?'defense':
+    const op=r.id===index.progression.net[0]?'throwNet':ranged?'rangedAttack':melee?'meleeAttack':table==='Trinkets'?'grantTrinket':table==='Donning and Doffing Armor'?'changeArmor':index.progression['rest:Short Rest'].includes(r.id)||index.progression['rest:Long Rest'].includes(r.id)?'finishRest':grants.has(r.id)?'subclassSpells':checks.has(r.id)?'abilityCheck':defenses.has(r.id)?'defense':
       primaryEffect&&r.category!=='condition'?primaryEffect:
       casts.tested.has(r.id)?'planCast':feature?(['Second Wind','Tactical Mind','Tactical Shift'].includes(feature)?'wind':
       feature==='Action Surge'?'surge':feature==='Studied Attacks'?'study':feature==='Indomitable'?'indomitable':'attacks'):
@@ -196,6 +196,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
       if(r.data.rating&&!(r.data.rating as {review:boolean}).review) handlers.push('challenge')
     }
     if(melee&&shot) handlers.push('rangedAttack')
+    if(op==='throwNet') handlers.push('freeNet')
     if(op==='armor') handlers.push('changeArmor')
     if(op==='timedDose') handlers.push('potionEffects')
     if(item?.kind==='evasion') handlers.push('dawn')
@@ -203,7 +204,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     if(action==='Dodge') handlers.push('dodge')
     if(action?.startsWith('Moving')) handlers.push('occupied')
     if(op==='conditions') handlers.push('attack','checkEffects')
-    const suite=ranged?'ranged':melee?'melee':op==='finishRest'?'rest':grants.has(r.id)?'grants':casts.tested.has(r.id)?'casting':feature?'fighter':strike||multi?'strikes':trait?'traits':creature?'creatures':item||op==='resistanceOption'?'items':action?'combat':
+    const suite=op==='throwNet'?'net':ranged?'ranged':melee?'melee':op==='finishRest'?'rest':grants.has(r.id)?'grants':casts.tested.has(r.id)?'casting':feature?'fighter':strike||multi?'strikes':trait?'traits':creature?'creatures':item||op==='resistanceOption'?'items':action?'combat':
       op==='conditions'||op==='concentrate'?'conditions':tables.has(table)?'challenge':'character'
     return {id:r.id,category:r.category,location:r.location,inventoried:true,normalized:true,
       indexed:true,mechanicalStatus:complete?'verified':op?'partial':binding?'primitive-tested':'unclassified',

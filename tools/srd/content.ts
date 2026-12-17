@@ -260,6 +260,13 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         compiled(row).recipe={...money(cost),tools}
       }
     }
+    if(name==='Net'&&category===(edition==='2014'?'weapon':'gear')){
+      const text=sorted.find(r=>edition==='2014'?r.category==='inlineDefinition'&&r.name==='Net':
+        r.category==='section'&&r.name==='Net (1 GP)')
+      edge('net rule',text?.id,['inlineDefinition','section'])
+      edge('condition',conditionIds.get('Restrained'),['condition'])
+      put(index.progression,'net',id)
+    }
     if(category==='weapon'&&name!=='Net'){
       const ranged=String(data.group).includes('Ranged')
       const col=data.columns as Record<string,string>

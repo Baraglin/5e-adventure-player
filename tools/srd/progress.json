@@ -106,7 +106,8 @@
     "scroll-scribing-and-potion-brewing",
     "fixed-price-workshop-shifts",
     "ordinary-melee-weapon-attacks",
-    "ranged-and-thrown-attacks"
+    "ranged-and-thrown-attacks",
+    "net-restraint-and-release"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -182,7 +183,7 @@
           "table": 2,
           "multiclassSlots": 20,
           "armor": 13,
-          "weapon": 36,
+          "weapon": 37,
           "skill": 18,
           "section": 24,
           "spellListRow": 778,
@@ -267,7 +268,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "ec98392d7f79854d987f379d96b7b9a4e0ae5b7fa7a5adde2cb9a076b608e773"
+        "sourceCoverage": "c44a4e333c9d33278ec90c63a6c68c327d28a86150619e4d981da66909dc70f4"
       },
       "pages": 403,
       "differingPages": [
@@ -338,8 +339,8 @@
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "c74c277508239d406474c6501c255dfceb0de7de694849c195ea35384ad50ebf",
-          "indexBytes": 1495502,
+          "digest": "1a48517178aaf55b1cfb1508375a625bcdd379c7484d4579e24692114fd97b73",
+          "indexBytes": 1495674,
           "partitionBytes": 3506030
         },
         "bytes": 7899,
@@ -413,6 +414,7 @@
           "table": 4,
           "weapon": 38,
           "armor": 13,
+          "gear": 1,
           "spell": 336,
           "statblock": 336,
           "creaturePart": 618,
@@ -575,7 +577,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "e8a35c28c168163c740511da35ecba5392b50537f8b7629bad28f109f87b41a6"
+        "sourceCoverage": "565bcea9bbf6a4c32e10b1fca72b0001810ba70d566ff74d76fa22cbd11553aa"
       },
       "pages": 364,
       "differingPages": [],
@@ -648,8 +650,8 @@
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "71dde226e6b8c1b38a9666740ebb11091d38aa3cd79f3ec6ed229cdec4772a47",
-          "indexBytes": 1684988,
+          "digest": "3214a6fc4628e9e005631fd980acf304dc09a4d4b806b7ade3b1612a17a0794a",
+          "indexBytes": 1685160,
           "partitionBytes": 3741085
         },
         "bytes": 7922,

@@ -124,3 +124,5 @@ Modern workshop projects use fixed equipment prices, half-cost materials in whol
 Ordinary melee weapon attacks share attack spending, conditions, reactions and damage with unarmed attacks. Inputs include validated hands, mounted status and proficiency from equipment. The two editions retain different Heavy and lance rules. Base attacks are partial weapon evidence while mastery, rider and inventory interactions remain open.
 
 Ordinary ranged and thrown attacks track range disadvantage, hand use, weapon-instance loading, ammunition and thrown inventory. The trusted world supplies nearby threats, landing points and post-combat search time. Search recovers half of each expended ammunition type, rounded down. Legacy net handling and weapon mastery remain outside these attack paths.
+
+Nets consume thrown inventory. Legacy nets use one ranged attack and modern nets replace one attack with a Dexterity save. The scenario locates misses. Escape releases a recoverable net with its remaining durability. Confirmed hits on the net use edition-specific damage rules. Simultaneous automatic success and failure require adjudication.

@@ -1,3 +1,4 @@
+import {verifyNet} from './net.ts'
 import {verifyRanged} from './ranged.ts'
 import {verifyMelee} from './melee.ts'
 import {verifyCrafting,verifyWorkshop} from './crafting.ts'
@@ -879,6 +880,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const book=structuredClone(player)
   verifyRest(c,player)
   verifyMelee(c,player,sight)
+  verifyNet(c,player,sight,next)
   verifyRanged(c,player,sight)
   verifyNeeds(c,player)
   for(const key of ['food','water',...modern?['foodTable','waterTable']:['food and water']]){

@@ -27,7 +27,7 @@ type Deadline={kind:'time',at:number}|{kind:'start'|'end',actor:string,round:num
 const energies=['Acid','Cold','Fire','Lightning','Thunder'] as const
 type Energy=typeof energies[number]
 type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:string}&(
-  | {kind:'condition',id:string,endSave?:number,hold?:{key:string,dc:number|null,reach:number,hand?:string}}
+  | {kind:'condition',id:string,net?:{key:string,hp:number,armor:10},endSave?:number,hold?:{key:string,dc:number|null,reach:number,hand?:string}}
   | {kind:'falseLife'|'retreat'|'seeInvisible'}
   | {kind:'marked'|'mocked'}
   | {kind:'spider'}
@@ -50,7 +50,7 @@ export type Unit={
   resources:Resources,ready:{spell:string,classId:string,modifier:number}[],
   constitutionSave:number,exhaustion:number,saveAdvantage:boolean,saveDisadvantage:boolean
 }
-export type Frame={loadedShots?:string[],landings?:{weapon:string,actor:string,at:Point}[],bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
+export type Frame={loadedShots?:string[],landings?:{weapon:string,actor:string,at:Point,hp?:number}[],bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
 export type Sight={sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
 
@@ -206,6 +206,12 @@ export class Transition {
     this.frame=structuredClone(previous)
     this.frame.revision++
     this.id='event/'+revision
+  }
+  drop(actor:string,weapon:string,at:Point,hp?:number){
+    const drops=this.frame.landings??=[]
+    if(drops.length>=256) throw Error('DROP_LIMIT')
+    distance(this.get(actor).position,at)
+    drops.push({actor,weapon,at:[...at],...(hp===undefined?{}:{hp:bounded(hp,1,2147483647)})})
   }
   get(key:string){return unit(this.frame,key)}
   view(key:string){return project(this.catalog,this.frame,key)}

@@ -50,11 +50,8 @@ function expend(t:Transition,cmd:WeaponIntent,profile:Shot){
     used[key]=bounded(used[key]??0,0,2147483646)+1
   }else{
     if(!shot.landing||!u.throwables) throw Error('THROW')
-    distance(u.position,shot.landing)
     u.throwables[cmd.weapon]=bounded(u.throwables[cmd.weapon],1,2147483647)-1
-    const drops=t.frame.landings??=[]
-    if(drops.length>=256) throw Error('DROP_LIMIT')
-    drops.push({actor:cmd.actor,weapon:cmd.weapon,at:[...shot.landing]})
+    t.drop(cmd.actor,cmd.weapon,shot.landing)
   }
 }
 
