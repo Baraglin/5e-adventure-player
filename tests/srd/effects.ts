@@ -729,6 +729,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     state.units.b.position=[0,0,0]
     for(const [i,action] of sequence.entries()){
       const spec=get(action).strike!
+      if(spec.diminished) state.units.a.health.hp=401
       if(spec.requiresProne) state.units.b.effects.push({kind:'condition',owner:'a',source:action,
         id:spec.requiresProne,until:{kind:'permanent'}})
       const start=i===0?id:undefined
@@ -740,7 +741,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         faces:Array(x.dice!.count).fill(x.dice!.sides)}))
       const expected=maxima.get(action)!
       assert.ok(Number.isInteger(expected))
-      const swing={...move,action,start,ranged:spec.reach?undefined:{threatened:false}}
+      const swing={...move,action,start,ranged:spec.reach||!spec.range?undefined:{threatened:false}}
       if(spec.range&&spec.reach){
         const shot=creatureAttack(c,state,i,sight,{...swing,ranged:{threatened:false}},{attack,damage})
         assert.equal(shot.kind,'hit')
@@ -765,6 +766,15 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
           assert.equal(tall.kind,'hit')
           assert.equal(project(c,tall.frame,'b').status.has('Prone'),false)
         }
+      }
+      if(spec.diminished){
+        const half=structuredClone(state)
+        half.units.a.health.hp=400
+        const weak=spec.diminished.dice!
+        const reduced=creatureAttack(c,half,i,sight,swing,{attack,damage:[
+          {...damage[0],faces:Array(weak.count).fill(weak.sides)},...damage.slice(1)]})
+        assert.equal(reduced.kind,'hit')
+        assert.equal(reduced.frame.units.b.health.hp,hp-weak.count*weak.sides-weak.modifier-(damage.length===2?18:0))
       }
       if(spec.advantageOnHold||spec.openingRound){
         const trial=structuredClone(state)

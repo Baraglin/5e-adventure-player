@@ -15,7 +15,7 @@ type Target={
   health:Health,statblock?:string,defenses:Partial<Record<Damage,Flags>>
 }
 type Intent={
-  round?:number,heldByAttacker?:boolean,
+  attackerHealth?:Health,round?:number,heldByAttacker?:boolean,
   halve?:{roundUp:number[]},id:string,attacker:string,sunlight?:boolean,form?:string,ranged?:{threatened:boolean},action:string,actor:Parameters<typeof attack>[1],
   allies:Parameters<typeof packAdvantage>[2],context:Parameters<typeof attack>[3],
   advantage:boolean,disadvantage:boolean,exhaustion:number,source:Parameters<typeof creatureDamage>[4],
@@ -37,11 +37,19 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   if(spec.requiresProne&&!target.status.has('Prone')) throw Error('TARGET_PRONE')
   if(spec.forms&&(!intent.form||!spec.forms.includes(intent.form))) throw Error('FORM')
   const ranged=intent.ranged
-  if(ranged?(!spec.range||typeof ranged.threatened!=='boolean'):!spec.reach) throw Error('ATTACK_MODE')
+  if(ranged?(!spec.range||typeof ranged.threatened!=='boolean'):!spec.reach&&!spec.sameSpace) throw Error('ATTACK_MODE')
   const penalty=ranged&&(ranged.threatened||context.distance>spec.range!.normal)
   if(!['object','creature'].includes(target.kind)||target.kind==='object'&&(spec.creatureOnly||target.statblock)||
-    context.distance>(ranged?spec.range!.long:spec.reach)||!intent.source.attack) throw Error('TARGET')
+    spec.sameSpace&&context.distance!==0||context.distance>(ranged?spec.range!.long:spec.reach)||!intent.source.attack) throw Error('TARGET')
   validateHealth(target.health)
+  let damageSpec=spec.components
+  if(spec.diminished){
+    const hp=intent.attackerHealth
+    if(!hp) throw Error('SWARM_HEALTH')
+    validateHealth(hp)
+    if(hp.status==='dead'||!hp.hp) throw Error('SWARM_HEALTH')
+    if(hp.hp<=Math.floor(hp.maximum/2)) damageSpec=[spec.diminished,...spec.components.slice(1)]
+  }
   if(target.health.status==='dead'||proof&&!proof.attack) throw Error('STRIKE_CONTEXT')
   const held=!!spec.advantageOnHold&&!!intent.heldByAttacker&&target.status.has('Grappled')
   const roll=attack(catalog,actor,target.status,context,{id:id+'/attack',target:target.armor,modifier:spec.modifier,
@@ -58,7 +66,7 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
     if(proof?.damage?.length) throw Error('UNREQUESTED')
     return {kind:'miss',roll} as const
   }
-  const dice=spec.components.filter(c=>c.dice)
+  const dice=damageSpec.filter(c=>c.dice)
   if(proof?.damage&&proof.damage.length!==dice.length) throw Error('DAMAGE_EVIDENCE')
   const amounts:number[]=[]
   const pending:unknown[]=[]
@@ -74,10 +82,10 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   if(pending.length) return {kind:'damage',roll,pending} as const
   let amount=0
   const traits=strikeTraits(catalog,attacker,intent.source,target.kind==='object')
-  const rawAmounts=spec.components.map(({dice,amount:fixed})=>
+  const rawAmounts=damageSpec.map(({dice,amount:fixed})=>
     bounded((dice?amounts.shift()!:fixed)*traits.multiplier,0,2147483647))
   const adjusted=intent.halve?halveAttack(rawAmounts,intent.halve.roundUp):rawAmounts
-  const components=spec.components.map(({damage},i)=>{
+  const components=damageSpec.map(({damage},i)=>{
     const raw=adjusted[i]
     const flags=target.defenses[damage]
     if(!flags) throw Error('DEFENSE_CONTEXT')

@@ -828,7 +828,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     if(e.kind==='energy'&&defenses[e.damage]) defenses[e.damage]={...defenses[e.damage]!,resistant:true}
   }
   const extra=nextAttack(caster,victim,target)
-  const intent:StrikeIntent={...cmd,round:state.battle.round,
+  const intent:StrikeIntent={...cmd,attackerHealth:caster.health,round:state.battle.round,
     heldByAttacker:!!victim?.effects.some(e=>e.kind==='condition'&&e.hold&&e.owner===actor&&e.id===spec?.advantageOnHold),
     advantage:cmd.advantage||extra.advantage,halve:undefined,sunlight:sight.sunlit?.(caster.position),form:caster.form,context,actor:a.status,exhaustion:caster.exhaustion,
     disadvantage:cmd.disadvantage||extra.disadvantage||blurred(c,sight,actor,target,victim)||caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target),

@@ -16,7 +16,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
   const health={status:'alive' as const,hp:1000,maximum:1000,successes:0,failures:0,temporary:0}
   const defenses=Object.fromEntries(damageTypes.map(k=>[k,{resistant:false,immune:false,vulnerable:false}]))
   const target={kind:'creature' as const,id:'target',armor:1,status,health,defenses}
-  const base={round:2,heldByAttacker:false,sunlight:false,id:'a',actor:status,allies:[],context,advantage:false,disadvantage:false,exhaustion:0,source,target}
+  const base={attackerHealth:health,round:2,heldByAttacker:false,sunlight:false,id:'a',actor:status,allies:[],context,advantage:false,disadvantage:false,exhaustion:0,source,target}
   const start=initiative(catalog,'start',[{members:['a'],controller:'gm',modifier:0,
     advantage:false,disadvantage:false,surprised:false,exhaustion:0}],[{id:'start/0',edition,faces:[5]}])
   assert.equal(start.kind,'ready')
@@ -65,7 +65,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     const prone=header.includes('one prone creature.')
     assert.equal(!!row.strike.requiresProne,prone)
     const victim=prone?{...target,status:conditions(catalog,[row.strike.requiresProne!])}:target
-    const intent={...base,target:victim,form,ranged:reach?undefined:{threatened:false},attacker:String(row.data.parent),action,context:{...context,distance:reach||normal}}
+    const intent={...base,target:victim,form,ranged:reach||!normal?undefined:{threatened:false},attacker:String(row.data.parent),action,context:{...context,distance:header.includes('in the swarm’s space')?0:reach||normal}}
     assert.equal(!!row.strike.advantageAgainstWounded,header.includes('doesn’t have all its Hit Points'))
     assert.equal(!!row.strike.openingRound,header.includes('first round of each combat'))
     assert.equal(!!row.strike.advantageOnHold,header.includes('Grappled by the '))
@@ -99,7 +99,27 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.throws(()=>strike(catalog,{...intent,form:'Other'}),/FORM/)
       if(header.includes(' or Hybrid Form Only')) assert.equal(strike(catalog,{...intent,form:'Hybrid'}).kind,'attack')
     }
-    const [main,rider]=hit.slice(0,-1).replace('damage, and the target is grappled','damage. The target is grappled').split('. ')
+    const swarm=hit.includes('if the swarm')
+    assert.equal(!!row.strike.diminished,swarm)
+    if(swarm){
+      if(header.includes('swarm’s space')) assert.throws(()=>strike(catalog,{...intent,context:{...context,distance:1}}),/TARGET/)
+      const reduced=hit.split(/, or |—or /)[1].split(' if the swarm')[0]
+      const [n,sides,bonus=0]=reduced.split('(')[1].match(/\d+/g)!.map(Number)
+      const actor={...health,hp:500,maximum:1001,temporary:200}
+      assert.throws(()=>strike(catalog,{...intent,attackerHealth:undefined}),/SWARM_HEALTH/)
+      for(const critical of [false,true]){
+        const count=n*(critical?2:1)
+        const attack={edition,id:'a/attack',faces:[critical?20:15]}
+        const damage=[{id:'a/damage/0',edition,faces:Array(count).fill(sides)}]
+        if(hit.includes('—plus')) damage.push({id:'a/damage/1',edition,faces:Array(critical?6:3).fill(6)})
+        const hitResult=strike(catalog,{...intent,attackerHealth:actor},{attack,damage})
+        assert.equal(hitResult.kind,'hit')
+        assert.equal(hitResult.amount,count*sides+bonus+(damage.length>1?(critical?36:18):0))
+        assert.equal(hitResult.health!.hp,1000-hitResult.amount)
+      }
+    }
+    const primary=swarm?hit.split(/, or |—or /)[0]+(hit.includes('—plus')?' plus '+hit.split('—plus ')[1]:hit.slice(hit.indexOf('.'))):hit
+    const [main,rider]=primary.slice(0,-1).replace('damage, and the target is grappled','damage. The target is grappled').split('. ')
     const parts=main.replace(/—or .*?—plus /,' plus ').split(' plus ')
     if(edition==='2014'&&hit.includes('escape DC')){
       grips++
@@ -181,8 +201,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
-  assert.deepEqual([simple,paired],edition==='2014'?[296,40]:[139,92])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[36,35,7,7,17]:[56,49,14,18,14])
-  assert.equal(wounded,edition==='2014'?0:3)
+  assert.deepEqual([simple,paired],edition==='2014'?[301,40]:[144,93])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[36,35,7,7,17]:[56,49,14,19,14])
+  assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }

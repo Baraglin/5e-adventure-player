@@ -92,6 +92,8 @@ export type CreatureStats={
 }
 export const sizes=['Tiny','Small','Medium','Large','Huge','Gargantuan'] as const
 export type Strike={
+  sameSpace?:true
+  diminished?:Strike['components'][number]
   openingRound?:true
   advantageOnHold?:string
   advantageAgainstWounded?:true
