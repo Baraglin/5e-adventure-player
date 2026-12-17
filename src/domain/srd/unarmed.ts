@@ -1,3 +1,4 @@
+import {weaponAction,rider,type Technique} from './mastery.ts'
 import type {DodgeChoice,CheckInput} from './effects.ts'
 import {nextAttack,uncanny,elusive,parry,blurred,contest,Transition,distance,grappler,releaseBeyondReach,takeAttack} from './effects.ts'
 import type {Frame,Catalog,Sight} from './effects.ts'
@@ -9,7 +10,7 @@ import type {Evidence} from './rules.ts'
 
 type Intent={actor:string,target:string,start:boolean,advantage:boolean,disadvantage:boolean,
   proof?:Evidence,againstCharmer:boolean}&(
-  (({kind:'damage'}|{kind:'weapon',weapon:string,hands:1|2,ability:'Strength'|'Dexterity',
+  (({kind:'damage'}|Technique&{kind:'weapon',weapon:string,hands:1|2,ability:'Strength'|'Dexterity',
     proficient:boolean,mounted:boolean,damageProof?:Evidence,shot?:{instance:string,freeHand:boolean,threatened:boolean,landing?:Frame['units'][string]['position']}})&{reaction?:DodgeChoice|Parameters<typeof parry>[2],fearVisible:boolean,canSeeInvisible:boolean,cover:0|2|5,
     defenses:Parameters<typeof creatureDamage>[5],focus?:Evidence})|
   (({save:'Str'|'Dex',modifier:number}|{opposed:CheckInput,skill:'Athletics'|'Acrobatics',athletics:number})&(
@@ -86,7 +87,9 @@ function personalAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
   if(ids?.length!==1||actor===target||victim.health.status==='dead'||feet>(shot?.long??(weapon?.reach?10:5))||!sight.clear(from,to)||
     a.status.has('Charmed')&&cmd.againstCharmer) throw Error('TARGET')
   let source=ids[0]
-  const {sheet,training}=takeAttack(t,actor,cmd.start)
+  if(cmd.kind==='weapon'&&cmd.shot&&cmd.instance&&cmd.instance!==cmd.shot.instance) throw Error('INSTANCE')
+  const {sheet,training}=cmd.kind==='weapon'&&weapon?weaponAction(t,cmd,weapon,!!shot):takeAttack(t,actor,cmd.start)
+  const reduced=cmd.kind==='weapon'&&!!cmd.extra
   if(shot&&cmd.kind==='weapon') expend(t,cmd,shot)
   const strength=Math.floor((training.scores.Strength-10)/2)
   const ability=cmd.kind==='weapon'&&cmd.ability==='Dexterity'?Math.floor((training.scores.Dexterity-10)/2):strength
@@ -99,7 +102,7 @@ function personalAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
       weapon.heavy&&training.scores[shot?.ranged?'Dexterity':'Strength']<13)||
       !!shot&&(feet>shot.normal||cmd.kind==='weapon'&&cmd.shot!.threatened)
     if(![0,2,5].includes(cmd.cover)) throw Error('COVER')
-    const extra=nextAttack(attacker,victim)
+    const extra=nextAttack(attacker,victim,target)
     const resolve=(bonus:number)=>attack(c,a.status,b.status,{elusive:elusive(c,victim),distance:Math.ceil(feet),attackerVisibleToTarget:sight.visible(target,from,actor),
       attackerCanSeeTarget:sight.visible(actor,to,target),defenderDodging:f.battle.actors.find(x=>x.id===target)!.dodging,
       againstGrappler:grappler(attacker,target,false),againstCharmer:cmd.againstCharmer,
@@ -116,17 +119,21 @@ function personalAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
     }
     if(typeof result!=='object') throw Error('ATTACK')
     if(!('success' in result)) return {kind:'roll',request:result} as const
-    if(result.success){
+    const graze=cmd.kind==='weapon'&&cmd.mastery==='Graze'&&!result.success
+    if(cmd.kind==='weapon'&&!result.success&&(cmd.damageProof||cmd.topple)) throw Error('UNREQUESTED')
+    if(result.success||graze){
       const flags={...cmd.defenses,resistant:b.status.resistant||cmd.defenses.resistant}
       const type=weapon?.damage??'Bludgeoning'
       let amount=Math.max(0,1+strength)
-      if(cmd.kind==='weapon'&&weapon){
+      const bonus=reduced?Math.min(0,ability):ability
+      if(graze) amount=Math.max(0,ability)
+      else if(cmd.kind==='weapon'&&weapon){
         const sides=!shot&&cmd.hands===2&&weapon.versatile?weapon.versatile:weapon.sides
         if(sides===null){
           if(!shot?.fixed||cmd.damageProof) throw Error('FIXED_DAMAGE')
-          amount=Math.max(0,1+ability)
+          amount=Math.max(0,1+bonus)
         }else{
-          const rolled=execute(c.rules,edition,{op:'damageDice',id:id+'/damage',modifier:ability,
+          const rolled=execute(c.rules,edition,{op:'damageDice',id:id+'/damage',modifier:bonus,
             critical:!!result.critical,pool:[{count:weapon.count,sides}]},cmd.damageProof)
           if(typeof rolled!=='number') return {kind:'damage',request:rolled} as const
           amount=rolled
@@ -137,6 +144,10 @@ function personalAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
         {magic:false,attack:true,weapon:!!weapon,spell:false,silvered:false,adamantine:false,good:false,blessed:false},flags):
         execute(c.rules,edition,{...flags,op:'defenses',damage:raw}) as number
       t.hit(target,damage,!!result.critical,cmd.focus,undefined,{types:[type]})
+      if(cmd.kind==='weapon'&&weapon&&result.success){
+        const request=rider(t,cmd,weapon,damage,8+ability+sheet.bonus)
+        if(request) return {kind:'save',request} as const
+      }
     }else if(cmd.focus||cmd.kind==='weapon'&&cmd.damageProof) throw Error('UNREQUESTED')
     return {kind:'resolved',frame:t.frame,success:result.success} as const
   }

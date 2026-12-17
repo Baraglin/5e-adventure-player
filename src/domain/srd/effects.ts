@@ -29,7 +29,8 @@ type Energy=typeof energies[number]
 type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:string}&(
   | {kind:'condition',id:string,net?:{key:string,hp:number,armor:10},endSave?:number,hold?:{key:string,dc:number|null,reach:number,hand?:string}}
   | {kind:'falseLife'|'retreat'|'seeInvisible'}
-  | {kind:'marked'|'mocked'}
+  | {kind:'marked'|'mocked'|'sapped'}
+  | {kind:'vex',target:string}
   | {kind:'spider'}
   | {kind:'blur'}
   | {kind:'energy',damage:Energy}
@@ -50,7 +51,8 @@ export type Unit={
   resources:Resources,ready:{spell:string,classId:string,modifier:number}[],
   constitutionSave:number,exhaustion:number,saveAdvantage:boolean,saveDisadvantage:boolean
 }
-export type Frame={loadedShots?:string[],landings?:{weapon:string,actor:string,at:Point,hp?:number}[],bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
+export type Frame={weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
+  light?:string[],extra?:boolean},loadedShots?:string[],landings?:{weapon:string,actor:string,at:Point,hp?:number}[],bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
 export type Sight={sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
 
@@ -61,12 +63,14 @@ export function unit(frame:Frame,key:string){
 
 // Mutate only the staged frame. Retries start from the original revision,
 // so the next-roll effects are spent exactly once, including on a miss.
-export function nextAttack(attacker:Unit,victim?:Unit){
-  const disadvantage=attacker.effects.some(e=>e.kind==='mocked')
+export function nextAttack(attacker:Unit,victim:Unit|undefined,target:string){
+  const vex=attacker.effects.some(e=>e.kind==='vex'&&e.target===target)
+  if(vex) attacker.effects=attacker.effects.filter(e=>e.kind!=='vex'||e.target!==target)
+  const disadvantage=attacker.effects.some(e=>e.kind==='mocked'||e.kind==='sapped')
   const advantage=!!victim?.effects.some(e=>e.kind==='marked')
-  if(disadvantage) attacker.effects=attacker.effects.filter(e=>e.kind!=='mocked')
+  if(disadvantage) attacker.effects=attacker.effects.filter(e=>e.kind!=='mocked'&&e.kind!=='sapped')
   if(advantage&&victim) victim.effects=victim.effects.filter(e=>e.kind!=='marked')
-  return {advantage,disadvantage}
+  return {advantage:advantage||vex,disadvantage}
 }
 
 export function elusive(c:Catalog,u?:Unit){
@@ -341,6 +345,7 @@ export class Transition {
       if(u.effects.length===previous) throw Error('ABSENT')
     }
     if(endTurn){
+      delete f.weaponTurn
       delete f.series
       delete f.loadedShots
       delete f.attacksLeft
@@ -614,7 +619,7 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
   t.action(actor,'action',true)
   const danger=spec.mode==='Dexterity'&&victim?.hero&&character(c,c.index.edition)
     .dexterityTraits(victim.hero.training,b.status,context.attackerVisibleToTarget).advantage
-  const extra=spec.mode==='attack'?nextAttack(caster,victim):undefined
+  const extra=spec.mode==='attack'?nextAttack(caster,victim,target):undefined
   let halved=false
   const resolve=(armor:number,evidence:typeof proof)=>cantrip(c,{spell,classId,slot:null,ritual:false,access:'ready'},
     {...r,owner,available:{...r.available,action:true},canSpeak:r.canSpeak&&!a.status.cannotSpeak},
@@ -815,7 +820,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
   for(const e of victim?.effects??[]){
     if(e.kind==='energy'&&defenses[e.damage]) defenses[e.damage]={...defenses[e.damage]!,resistant:true}
   }
-  const extra=nextAttack(caster,victim)
+  const extra=nextAttack(caster,victim,target)
   const intent:StrikeIntent={...cmd,advantage:cmd.advantage||extra.advantage,halve:undefined,sunlight:sight.sunlit?.(caster.position),form:caster.form,context,actor:a.status,exhaustion:caster.exhaustion,
     disadvantage:cmd.disadvantage||extra.disadvantage||blurred(c,sight,actor,target,victim)||caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target),
     target:{id:target,kind:obj?'object':'creature',armor:(obj?.armor??view!.armor)+cover(cmd.coverAC),
@@ -889,6 +894,7 @@ type Bottle={item:string,quantity:number}&(
   {kind:'healing',potency:Parameters<typeof drink>[1]['potency']}|
   {kind:'timed',giant?:Parameters<typeof timedDose>[1]['giant']})
 type Hero={
+  masteries?:Record<string,string[]>,
   disciplineSpent?:number,handsSpent?:number,sorcerySpent?:number,restoredSorcery?:boolean,
   spentDice?:number[],lastLongRest?:number,restCredit?:number,
   land?:string,arcaneDay?:number,training:Training,maximum:Training['scores'],spent:Parameters<ReturnType<typeof fighter>['wind']>[0],

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import {compileCasting} from './casting.ts'
 import {compileBreath,compileStats,compileTrait,compileStrike,compileMulti} from './creatures.ts'
 import {abilities} from '../../src/domain/srd/character.ts'
-import {editions,sizes} from '../../src/domain/srd/registry.ts'
+import {editions,sizes,masteries} from '../../src/domain/srd/registry.ts'
 import type {SourceIndex,SourceRow,Edition,Index} from '../../src/domain/srd/registry.ts'
 
 export type Corpus={
@@ -199,6 +199,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     }
   }
   // Match printed tool lists once. Preserve all alternatives and explicit class exceptions.
+  const properties=new Map(sorted.filter(r=>r.category==='section'&&r.location[0]===90).map(r=>[r.name,r.id]))
   const craftTools=new Map<string,string[]>()
   if(edition==='2024'){
     const goods=sorted.filter(r=>['weapon','armor','gear'].includes(r.category))
@@ -289,11 +290,20 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         compiled(row).shot={normal:Number(range[1]),long:Number(range[2]),loading:props.includes('loading'),
           ranged,fixed,...(ammo?{ammunition}:{})}
       }
-      compiled(row)[ranged?'ranged':'melee']={count:Number(hit[1]),sides:fixed?null:Number(hit[2]) as 4|6|8|10|12,damage,
+      const property=masteries.find(m=>m===col.Mastery)
+      const ref=property&&properties.get(property)
+      if(edition==='2024'){
+        assert(property&&ref)
+        edge('mastery',ref,['section'])
+        if(property==='Topple') edge('condition',conditionIds.get('Prone'),['condition'])
+      }
+      compiled(row)[ranged?'ranged':'melee']={light:props.includes('light'),
+        ...(property&&ref?{mastery:{name:property,id:ref}}:{}),count:Number(hit[1]),sides:fixed?null:Number(hit[2]) as 4|6|8|10|12,damage,
         heavy:props.includes('heavy'),finesse:props.includes('finesse'),reach:props.includes('reach'),
         twoHands:props.includes('twohanded'),lance:name==='Lance',
         ...(versatile?{versatile:Number(versatile[1]) as 8|10}:{})}
     }
+    if(category==='levelFeature'&&name==='Weapon Mastery') put(index.progression,'mastery:feature',id)
     const action=combat[row.location.join(':')]
     if(action){
       assert.equal(name.split(' [')[0],action)

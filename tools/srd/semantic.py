@@ -839,6 +839,14 @@ class Source:
         for t in [r for r in self.records if r['category']=='table']:
             name=t['name']
             a,b=t['span']
+            if name=='Ranger Features' and not self.old:
+                feature=next(r for r in self.records if r['category']=='levelFeature' and
+                             r['name']=='Weapon Mastery' and r['span'][0]<a<b<r['span'][1])
+                feature['data']['proseSpans']=[[feature['span'][0],a],[b,feature['span'][1]]]
+            if name=='Weapons' and not self.old:
+                for r in self.records:
+                    if r['category']=='section' and r['name'] in ('Mastery Properties','Vex') and r['span'][1]==b:
+                        r['span'][1]=a
             if name=='Airborne and Waterborne Vehicles':
                 # The bottom of the next price column follows the ship rows in reading order.
                 b=W.index('Item',a,b)

@@ -62,7 +62,7 @@ export function rays(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast|Cant
     const feet=Math.ceil(distance(caster.position,point))
     if(hp.status==='dead'||feet>120||!sight.clear(caster.position,point)) throw Error('TARGET')
     const a=t.view(actor),b=u?t.view(target):undefined
-    const extra=nextAttack(caster,u)
+    const extra=nextAttack(caster,u,target)
     const visible=!!obj||sight.visible(target,caster.position,actor)
     const resolve=()=>attack(c,a.status,b?.status??conditions(c,[]),{
       distance:feet,attackerVisibleToTarget:visible,attackerCanSeeTarget:sight.visible(actor,point,target),

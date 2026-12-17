@@ -119,7 +119,9 @@ export type Casting={
 }
 export type Missile='Arrow'|'Bolt'|'Sling Bullet'|'Firearm Bullet'|'Needle'
 export type Shot={normal:number,long:number,loading:boolean,ammunition?:Missile,ranged:boolean,fixed:boolean}
-export type WeaponProfile={count:number,sides:null|4|6|8|10|12,damage:'Bludgeoning'|'Slashing'|'Piercing',
+export const masteries=['Cleave','Graze','Nick','Push','Sap','Slow','Topple','Vex'] as const
+export type Mastery=typeof masteries[number]
+export type WeaponProfile={light:boolean,mastery?:{name:Mastery,id:string},count:number,sides:null|4|6|8|10|12,damage:'Bludgeoning'|'Slashing'|'Piercing',
   versatile?:8|10,heavy:boolean,finesse:boolean,reach:boolean,twoHands:boolean,lance:boolean}
 export type SourceRow = {
   shot?:Shot

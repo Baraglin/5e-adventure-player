@@ -1,3 +1,4 @@
+import {studyWeapons} from './mastery.ts'
 import {character} from './character.ts'
 import {syncMaximum,recoverPools,project,unit} from './effects.ts'
 import type {Frame,Catalog} from './effects.ts'
@@ -13,6 +14,7 @@ type Ledger={
 type Segment={kind:'sleep'|'light'|'exertion'|'initiative'|'cantrip'|'spell'|'damage',seconds:number}
 type Spending={die:number,proof?:Evidence}
 type Options={
+  mastery?:Parameters<typeof studyWeapons>[2][],
   meditationSeconds?:number,sorcery?:number,spend?:Spending[],restore?:number[],foodAndDrink?:boolean,
   recovery?:Parameters<typeof recoverPools>[5]
 }
@@ -79,6 +81,11 @@ export function finishRest(c:Catalog,f:Frame,revision:number,actor:string,log:Le
   const u=unit(frame,actor),h=u.hero!
   const api=character(c,c.index.edition)
   const sheet=api.derive(h.training)
+  if(options.mastery){
+    if(log.kind!=='long'||options.mastery.length>5||new Set(options.mastery.map(m=>m.feature)).size!==options.mastery.length)
+      throw Error('REST_MASTERY')
+    for(const study of options.mastery) h.masteries=studyWeapons(c,h,study,true)
+  }
   const spent=h.spentDice??[]
   const stock={...sheet.hitDice}
   for(const sides of spent) if(!Object.hasOwn(stock,sides)||--stock[sides]<0) throw Error('DICE_LEDGER')
