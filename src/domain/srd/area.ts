@@ -66,7 +66,7 @@ export function wingAttack(c:Catalog,f:Frame,revision:number,actor:string,option
   return result
 }
 
-function directional(origin:Point,aim:Point,spec:Breath,clear:Sight['clear']){
+function directional(origin:Point,aim:Point,spec:Pick<Breath,'width'|'length'>,clear:Sight['clear']){
   const length=distance(origin,aim)
   if(!length||!Number.isFinite(length)) throw Error('AIM')
   const axis=aim.map((v,i)=>(v-origin[i])/length)
@@ -132,18 +132,9 @@ export function areaSpell(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeo
   return result
 }
 
-function impact(t:Transition,spec:Omit<Breath,'length'|'width'>&{wingBonus?:number,steam?:boolean},spell:boolean,inside:(id:string,p:Point)=>boolean,
-  responses:ReadonlyMap<string,Response>,damage?:Evidence,objects:Parameters<typeof hurtObject>[0][]=[],failed?:string[]){
-  const {frame:f,catalog:c}=t
-  const targets=f.battle.actors.filter(({id})=>{
-    const u=t.get(id)
-    return u.health.status!=='dead'&&inside(id,u.position)
-  })
-  if(targets.length!==responses.size) throw Error('RESPONSES')
-  if(!targets.length&&!objects.length){
-    if(damage) throw Error('UNREQUESTED')
-    return {kind:'resolved',frame:t.frame} as const
-  }
+function areaSaves(t:Transition,spec:{ability:'Str'|'Dex'|'Con',dc:number},spell:boolean,
+  targets:Frame['battle']['actors'],responses:ReadonlyMap<string,Response>){
+  const c=t.catalog
   const pending=[]
   const results=[]
   for(const [i,{id}] of targets.entries()){
@@ -153,7 +144,7 @@ function impact(t:Transition,spec:Omit<Breath,'length'|'width'>&{wingBonus?:numb
     const status=t.view(id).status
     const dex=spec.ability==='Dex'
     const traits=dex&&u.hero?character(c,c.index.edition).dexterityTraits(u.hero.training,status,response.visible):undefined
-    const auto=dex&&status.automatic
+    const auto=(dex||spec.ability==='Str')&&status.automatic
     if(auto&&response.save) throw Error('UNREQUESTED')
     const cover=dex?response.cover:0
     const test={id:t.id+'/save/'+i,target:spec.dc-cover,exhaustion:u.exhaustion,
@@ -169,6 +160,24 @@ function impact(t:Transition,spec:Omit<Breath,'length'|'width'>&{wingBonus?:numb
     else results.push({id,response,evasion:traits?.evasion,saved:result.success})
   }
   if(pending.length) return {kind:'saves',pending} as const
+  return {kind:'saved',results} as const
+}
+
+function impact(t:Transition,spec:Omit<Breath,'length'|'width'>&{wingBonus?:number,steam?:boolean},spell:boolean,inside:(id:string,p:Point)=>boolean,
+  responses:ReadonlyMap<string,Response>,damage?:Evidence,objects:Parameters<typeof hurtObject>[0][]=[],failed?:string[]){
+  const {frame:f,catalog:c}=t
+  const targets=f.battle.actors.filter(({id})=>{
+    const u=t.get(id)
+    return u.health.status!=='dead'&&inside(id,u.position)
+  })
+  if(targets.length!==responses.size) throw Error('RESPONSES')
+  if(!targets.length&&!objects.length){
+    if(damage) throw Error('UNREQUESTED')
+    return {kind:'resolved',frame:t.frame} as const
+  }
+  const outcome=areaSaves(t,spec,spell,targets,responses)
+  if(outcome.kind==='saves') return outcome
+  const {results}=outcome
   const wing=spec.wingBonus!==undefined
   if(wing&&results.every(r=>r.saved)){
     if(damage) throw Error('UNREQUESTED')
@@ -242,6 +251,49 @@ export function thaw(c:Catalog,f:Frame,revision:number,target:string,source:stri
 
 type Wave={normal:Point,right:Point,offset:[number,number],includeOrigin:boolean}
 type Exposure={secured:boolean,entirelyInside:boolean}
+function displace(origin:Point,from:Point,feet:number,decision:Displacement,record:(reference:string)=>void):Point{
+  const length=distance(origin,from)
+  if(decision.kind==='ruling'){
+    if(typeof decision.reference!=='string'||!decision.reference.trim()||decision.reference.length>128||
+      distance(from,decision.destination)>feet+1e-9||Math.abs(distance(origin,decision.destination)-
+        length-distance(from,decision.destination))>1e-8) throw Error('PUSH_RULING')
+    record(decision.reference)
+    return [...decision.destination]
+  }
+  if(!length||decision.kind!=='clear') throw Error('PUSH_DIRECTION')
+  const at=(i:number)=>from[i]+feet*(from[i]-origin[i])/length
+  return [at(0),at(1),at(2)]
+}
+
+export function repel(c:Catalog,f:Frame,revision:number,actor:string,action:string,aim:Point,
+  world:{clear:Sight['clear'],push:(id:string,from:Point,maximum:number)=>{feet:number,path:Displacement}},
+  responses:ReadonlyMap<string,Response>){
+  const t=new Transition(c,f,revision)
+  const owner=t.get(actor)
+  const row=resolveSource(c.index,c.index.edition,action,c.load)
+  const spec=row.repulsion
+  if(!spec||row.data.parent!==owner.statblock||row.breath&&owner.discharged) throw Error('REPULSION')
+  t.action(actor,'action')
+  if(row.breath) owner.discharged=action
+  const contains=directional(owner.position,aim,{length:spec.length,width:null},world.clear)
+  const targets=f.battle.actors.filter(({id})=>id!==actor&&t.get(id).health.status!=='dead'&&contains(t.get(id).position))
+  if(targets.length!==responses.size) throw Error('RESPONSES')
+  const outcome=areaSaves(t,{ability:'Str',dc:spec.dc},false,targets,responses)
+  if(outcome.kind==='saves') return outcome
+  const rulings:{id:string,reference:string}[]=[]
+  for(const {id,saved} of outcome.results){
+    if(saved) continue
+    const u=t.get(id)
+    const {feet,path}=world.push(id,u.position,spec.feet)
+    bounded(feet,row.breath?spec.feet:0,spec.feet)
+    if(feet) u.position=displace(owner.position,u.position,feet,path,reference=>rulings.push({id,reference}))
+    if(spec.prone&&!t.view(id).status.has('Prone')&&(!u.statblock||!conditionImmune(c,u.statblock,spec.prone,{})))
+      t.add(id,{kind:'condition',owner:actor,source:action,id:spec.prone,until:{kind:'permanent'}})
+  }
+  for(const {id,saved} of outcome.results) if(!saved) releaseBeyondReach(t,id)
+  return {kind:'resolved',frame:t.frame,rulings} as const
+}
+
 type Displacement={kind:'clear'}|{kind:'ruling',reference:string,destination:Point}
 const dot=(a:Point,b:Point)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
 function cube(origin:Point,shape:Wave){
@@ -271,18 +323,7 @@ export function thunderwave(c:Catalog,f:Frame,revision:number,cmd:Parameters<typ
   if(result.kind!=='resolved') return result
   const rulings:{kind:'creature'|'object',id:string,reference:string}[]=[]
   function move(kind:'creature'|'object',id:string,from:Point):Point{
-    const decision=world.push(kind,id,from)
-    const length=distance(origin,from)
-    if(decision.kind==='ruling'){
-      if(typeof decision.reference!=='string'||!decision.reference.trim()||decision.reference.length>128||
-        distance(from,decision.destination)>10+1e-9||Math.abs(distance(origin,decision.destination)-
-          length-distance(from,decision.destination))>1e-8) throw Error('PUSH_RULING')
-      rulings.push({kind,id,reference:decision.reference})
-      return [...decision.destination]
-    }
-    if(!length||decision.kind!=='clear') throw Error('PUSH_DIRECTION')
-    const at=(i:number)=>from[i]+10*(from[i]-origin[i])/length
-    return [at(0),at(1),at(2)]
+    return displace(origin,from,10,world.push(kind,id,from),reference=>rulings.push({kind,id,reference}))
   }
   for(const key of failed){
     const u=t.get(key)

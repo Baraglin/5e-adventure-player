@@ -105,6 +105,32 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         condition,radius:Number(m[2]),dc:Number(m[3]),sightPenalty:!!m[4]}}
       continue
     }
+    if(row.data.section==='Actions'&&(edition==='2024'?row.name==='Repulsion Breath':row.name==='Breath Weapons (Recharge 5–6)')){
+      const text=lines.slice(...row.span).join(' ').replace(/[\u00ad\u2010\u2011]/g,'').replace(/- foot/g,'-foot').replace(/- (?=[a-z])/g,'')
+      const modern=edition==='2024'
+      const effect=modern?
+        /^Repulsion Breath\. Strength Saving Throw: DC (\d+), each creature in a (\d+)-foot Cone\. Failure: The target is pushed up to (\d+) feet straight away from the dragon and has the Prone condition\.$/.exec(text):
+        / Repulsion Breath\. The dragon exhales repulsion energy in a (\d+)-foot cone\. Each creature in that area must succeed on a DC (\d+) Strength saving throw\. On a failed save, the creature is pushed (\d+) feet away from the dragon\.$/.exec(text)
+      if(effect){
+        const repulsion={length:Number(effect[modern?2:1]),dc:Number(effect[modern?1:2]),feet:Number(effect[3])}
+        const group=groups.get(Math.floor((row.location[0]-1)/8))!
+        if(modern){
+          const prone=conditionIds.get('Prone')!
+          assert(prone)
+          put(index.dependencies,row.id,prone)
+          put(index.reverse,prone,row.id)
+          group[row.id]={...row,repulsion:{...repulsion,prone}}
+        }else{
+          const prefix=row.name+'. The dragon uses one of the following breath weapons. Lightning Breath. '
+          assert(text.startsWith(prefix))
+          const name='Lightning Breath (Recharge 5–6)'
+          const breath=compileBreath({...row,name,span:[0,1]},[name+'. '+text.slice(prefix.length,effect.index)],edition)
+          assert(breath&&breath.damage==='Lightning')
+          group[row.id]={...row,breath,repulsion}
+        }
+        continue
+      }
+    }
     const breath=compileBreath(row,lines,edition)
     if(breath){
       groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,breath}

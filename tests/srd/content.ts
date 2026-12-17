@@ -119,7 +119,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const verifiedByCategory:Record<string,number>={}
   const coverage=records.map(r=>{
     const row=resolveSource(index,edition,r.id,load)
-    const {shot,ranged,melee,recipe,scroll,tariff,transport,trap,severity,copper,capacity,durability,quarters,creation,creature,trait,strike,multi,openingPresence,presence,breath,legendary,casting,...sourceRow}=row
+    const {shot,ranged,melee,recipe,scroll,tariff,transport,trap,severity,copper,capacity,durability,quarters,creation,creature,trait,strike,multi,openingPresence,presence,repulsion,breath,legendary,casting,...sourceRow}=row
     assert.deepEqual(sourceRow,r)
     assert.equal(Boolean(casting),r.category==='spell')
     assert.equal(Boolean(creature),r.category==='statblock')
@@ -190,6 +190,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     if(resolved.has(r.id)&&resolved.get(r.id)!==op) handlers.push(resolved.get(r.id)!)
     if(casting?.cantrip) handlers.push('cantrip')
     if(index.healing[r.id]) handlers.push('heal')
+    if(repulsion&&breath) handlers.push('repel')
     if(multi) handlers.push('nextStrike')
     if(creature){
       handlers.push('creatureInitiative','creatureSave','creatureSkill','senses','creatureDamage','conditionImmune','creatureProfile')
@@ -209,7 +210,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     return {id:r.id,category:r.category,location:r.location,inventoried:true,normalized:true,
       indexed:true,mechanicalStatus:complete?'verified':op?'partial':binding?'primitive-tested':'unclassified',
       handlers,
-      dependencies:index.dependencies[r.id]??[],tests:['content-roundtrip',...(op?handlers.map(h=>(resolved.get(r.id)===h?'effects':h==='rangedAttack'?'ranged':suite)+'/'+h):[]),...(binding?.tests??[])],
+      dependencies:index.dependencies[r.id]??[],tests:['content-roundtrip',...(op?handlers.map(h=>(resolved.get(r.id)===h||h==='repel'?'effects':h==='rangedAttack'?'ranged':suite)+'/'+h):[]),...(binding?.tests??[])],
       conformance:complete,verified:complete,finding:complete?null:'review-meaning-and-exceptions'}
   })
   for(const [key,n] of Object.entries(baseline)) assert.equal(counts[key],n,key)

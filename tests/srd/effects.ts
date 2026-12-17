@@ -22,7 +22,7 @@ import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
 import {stillness,augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
 import {beginFall,descend} from '../../src/domain/srd/falling.ts'
-import {wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
+import {repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
 import {stabilize,revivify,endHold,powerWord,locomotion,detect,frightfulPresence,recoverPools,legendaryAttack,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
@@ -515,9 +515,50 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     presences++
   }
   assert.equal(presences,modern?0:21)
-  let breaths=0
+  let breaths=0,repulsions=0
   for(const id of index.category.creaturePart){
     const row=get(id)
+    if(row.repulsion){
+      const text=lines.slice(...row.span).join(' ').split('Repulsion Breath. ')[1]
+      const [a,b,feet]=text.match(/\d+/g)!.map(Number)
+      const dc=modern?a:b,length=modern?b:a
+      const start=structuredClone(base)
+      start.units.a.statblock=String(row.data.parent)
+      start.units.b.position=[length,0,0]
+      const use=(face?:number,amount=feet,block=false)=>repel(c,start,0,'a',id,[1,0,0],{
+        clear:sight.clear,push:()=>({feet:amount,path:block?
+          {kind:'ruling',reference:'wall',destination:[length+1,0,0]}:{kind:'clear'}})},
+        new Map([['b',{modifier:dc-10,cover:0,advantage:false,disadvantage:false,
+          defenses:{resistant:false,immune:false,vulnerable:false},
+          save:face?{id:'event/0/save/0',edition,faces:[face]}:undefined}]]))
+      assert.equal(use().kind,'saves')
+      assert.throws(()=>use(9,feet+1))
+      const pushed=use(9),saved=use(10),blocked=use(9,feet,true)
+      assert.equal(pushed.kind,'resolved')
+      assert.equal(saved.kind,'resolved')
+      assert.equal(blocked.kind,'resolved')
+      assert.equal(blocked.rulings[0].reference,'wall')
+      assert.equal(blocked.frame.units.b.position[0],length+1)
+      assert.equal(pushed.frame.units.b.position[0],length+feet)
+      assert.equal(saved.frame.units.b.position[0],length)
+      assert.equal(project(c,pushed.frame,'b').status.has('Prone'),modern)
+      assert.equal(project(c,saved.frame,'b').status.has('Prone'),false)
+      assert.equal(pushed.frame.battle.action,false)
+      assert.equal(pushed.frame.units.a.discharged,modern?undefined:id)
+      if(modern){
+        const stationary=use(9,0)
+        assert.equal(stationary.kind,'resolved')
+        assert.equal(stationary.frame.units.b.position[0],length)
+        assert.ok(project(c,stationary.frame,'b').status.has('Prone'))
+      }else{
+        assert.throws(()=>use(9,0))
+        assert.throws(()=>exhale(c,pushed.frame,1,'a',id,[1,0,0],sight.clear,new Map()),/BREATH/)
+      }
+      start.units.b.position=[length+1,0,0]
+      assert.throws(()=>use(9),/RESPONSES/)
+      verified.set(id,'repel')
+      repulsions++
+    }
     if(!row.breath) continue
     const text=lines.slice(...row.span).join(' ')
     const numbers=text.split('). ').slice(1).join(' ').match(/\d+/g)!.map(Number)
@@ -578,7 +619,8 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     verified.set(id,'exhale')
     breaths++
   }
-  assert.equal(breaths,modern?49:30)
+  assert.equal(repulsions,4)
+  assert.equal(breaths,modern?49:34)
   const defenses=Object.fromEntries(damageTypes.map(k=>[k,{resistant:false,immune:false,vulnerable:false}]))
   const source={magic:false,attack:true,weapon:true,silvered:false,adamantine:false,
     good:false,blessed:false,spell:false}
