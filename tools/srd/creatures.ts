@@ -326,8 +326,11 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
     /^[^.]+\. (Melee or Ranged|Melee|Ranged) Weapon Attack: ([+−-]\d+) to hit, (.+?), one (target|creature|prone creature)\. Hit: (.+)\.$/:
     /^[^.]+\. (Melee or Ranged|Melee|Ranged) Attack Roll: ([+−-]\d+)(?: to hit)?, (.+?\.) Hit: (.+)\.$/
   const wounded=' (with Advantage if the target doesn’t have all its Hit Points)'
-  const conditional=edition==='2024'&&normalized.includes(wounded+', reach ')
-  const match=header.exec(conditional?normalized.replace(wounded,''):normalized)
+  const opening=' (with Advantage during the first round of each combat)'
+  const hold=' (with Advantage if the target is Grappled by the bugbear)'
+  const bite=' (with Advantage if the target is Grappled by the ankheg)'
+  const clause=edition==='2024'?[opening,hold,bite,wounded].find(s=>normalized.includes(s+', reach ')):undefined
+  const match=header.exec(clause?normalized.replace(clause,''):normalized)
   if(!match) return
   const limits=/^(?:reach (\d+) ft\.(?: or )?)?(?:range (\d+)(?:\/(\d+))? ft\.)?$/.exec(match[3])
   if(!limits||!!limits[1]!==match[1].includes('Melee')||!!limits[2]!==match[1].includes('Ranged')) return
@@ -391,7 +394,9 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   }
   assert(components.length<=2)
   return {grapple,prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
-    ...(conditional?{advantageAgainstWounded:true as const}:{}),
+    ...(clause===opening?{openingRound:true as const}:{}),
+    ...(clause===hold||clause===bite?{advantageOnHold:conditionIds.get('Grappled')!}:{}),
+    ...(clause===wounded?{advantageAgainstWounded:true as const}:{}),
     ...(edition==='2014'&&match[4]==='prone creature'?{requiresProne:conditionIds.get('Prone')!}:{}),
     creatureOnly:edition==='2014'&&match[4]!=='target',components}
 }

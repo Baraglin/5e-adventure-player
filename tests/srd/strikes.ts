@@ -16,7 +16,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
   const health={status:'alive' as const,hp:1000,maximum:1000,successes:0,failures:0,temporary:0}
   const defenses=Object.fromEntries(damageTypes.map(k=>[k,{resistant:false,immune:false,vulnerable:false}]))
   const target={kind:'creature' as const,id:'target',armor:1,status,health,defenses}
-  const base={sunlight:false,id:'a',actor:status,allies:[],context,advantage:false,disadvantage:false,exhaustion:0,source,target}
+  const base={round:2,heldByAttacker:false,sunlight:false,id:'a',actor:status,allies:[],context,advantage:false,disadvantage:false,exhaustion:0,source,target}
   const start=initiative(catalog,'start',[{members:['a'],controller:'gm',modifier:0,
     advantage:false,disadvantage:false,surprised:false,exhaustion:0}],[{id:'start/0',edition,faces:[5]}])
   assert.equal(start.kind,'ready')
@@ -67,6 +67,18 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     const victim=prone?{...target,status:conditions(catalog,[row.strike.requiresProne!])}:target
     const intent={...base,target:victim,form,ranged:reach?undefined:{threatened:false},attacker:String(row.data.parent),action,context:{...context,distance:reach||normal}}
     assert.equal(!!row.strike.advantageAgainstWounded,header.includes('doesn’t have all its Hit Points'))
+    assert.equal(!!row.strike.openingRound,header.includes('first round of each combat'))
+    assert.equal(!!row.strike.advantageOnHold,header.includes('Grappled by the '))
+    if(row.strike.openingRound||row.strike.advantageOnHold){
+      const hold=row.strike.advantageOnHold
+      const eligible=hold?{...intent,heldByAttacker:true,target:{...target,status:conditions(catalog,[hold])}}:
+        {...intent,round:1}
+      const attack={edition,id:'a/attack',faces:[1,15]}
+      assert.equal(strike(catalog,eligible,{attack}).kind,'damage')
+      assert.throws(()=>strike(catalog,intent,{attack}))
+      if(hold) assert.throws(()=>strike(catalog,{...eligible,heldByAttacker:false},{attack}))
+      else assert.throws(()=>strike(catalog,{...intent,round:0}))
+    }
     if(row.strike.advantageAgainstWounded){
       wounded++
       const injured={...intent,target:{...target,health:{...health,hp:999,temporary:10}}}
@@ -162,8 +174,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
-  assert.deepEqual([simple,paired],edition==='2014'?[296,40]:[137,91])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[36,35,7,7,17]:[56,48,13,18,12])
+  assert.deepEqual([simple,paired],edition==='2014'?[296,40]:[139,91])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[36,35,7,7,17]:[56,49,14,18,13])
   assert.equal(wounded,edition==='2014'?0:3)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }

@@ -117,7 +117,8 @@
     "thunderwave-cube-and-displacement",
     "prone-only-attacks-and-printed-range-variants",
     "legacy-creature-grapples-and-drag-costs",
-    "wounded-target-bite-advantage"
+    "wounded-target-bite-advantage",
+    "opening-slam-and-bugbear-ankheg-holds"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -371,13 +372,13 @@
           "blocked": 5
         },
         "strikeChecks": {
-          "simple": 137,
+          "simple": 139,
           "paired": 91,
           "multi": 56,
-          "ranged": 48,
-          "dual": 13,
+          "ranged": 49,
+          "dual": 14,
           "knockdowns": 18,
-          "grips": 12
+          "grips": 13
         },
         "traitChecks": {
           "spider": 15,
@@ -428,7 +429,7 @@
           "gear": 1,
           "spell": 336,
           "statblock": 336,
-          "creaturePart": 626,
+          "creaturePart": 630,
           "condition": 14,
           "glossary": 14,
           "magicItem": 29,
@@ -444,14 +445,14 @@
           "inlineDefinition": 1,
           "feat": 4,
           "spell": 41,
-          "creaturePart": 626,
+          "creaturePart": 630,
           "condition": 5,
           "glossary": 10,
           "magicItem": 29,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1205,
+        "verifiedRows": 1209,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -589,7 +590,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "dea5117215e076f16064cefb337be83694d5964166a46acd35ebce14dbc18649"
+        "sourceCoverage": "5019ec55fe5a395102e68d4b5c270a281fe12218936a4909bb5043cdee9f7b59"
       },
       "pages": 364,
       "differingPages": [],
@@ -658,13 +659,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1205,
+      "verifiedCompleteEntries": 1209,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "d5068ade093c4cfd8a43212234bbd19ea03ae7ce9e83b60ce1c9bd21f72d2dd5",
-          "indexBytes": 1688969,
-          "partitionBytes": 3745187
+          "digest": "3cc0812e4026a224e4ccf826713bc0c32dd997c7ad9e71112e7a6dcf33ad33f7",
+          "indexBytes": 1689131,
+          "partitionBytes": 3746119
         },
         "bytes": 7922,
         "normalized": 4396,

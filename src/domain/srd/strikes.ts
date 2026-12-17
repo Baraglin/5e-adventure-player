@@ -15,6 +15,7 @@ type Target={
   health:Health,statblock?:string,defenses:Partial<Record<Damage,Flags>>
 }
 type Intent={
+  round?:number,heldByAttacker?:boolean,
   halve?:{roundUp:number[]},id:string,attacker:string,sunlight?:boolean,form?:string,ranged?:{threatened:boolean},action:string,actor:Parameters<typeof attack>[1],
   allies:Parameters<typeof packAdvantage>[2],context:Parameters<typeof attack>[3],
   advantage:boolean,disadvantage:boolean,exhaustion:number,source:Parameters<typeof creatureDamage>[4],
@@ -31,6 +32,8 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   const spec=row.strike
   if(!id||id.length>96||!target.id||!spec||row.data.parent!==attacker||index.source!==rules.source)
     throw Error('STRIKE_BINDING')
+  if(spec.openingRound) bounded(intent.round!,1,2147483647)
+  if(spec.advantageOnHold&&typeof intent.heldByAttacker!=='boolean') throw Error('HOLD_CONTEXT')
   if(spec.requiresProne&&!target.status.has('Prone')) throw Error('TARGET_PRONE')
   if(spec.forms&&(!intent.form||!spec.forms.includes(intent.form))) throw Error('FORM')
   const ranged=intent.ranged
@@ -41,7 +44,9 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   validateHealth(target.health)
   if(target.health.status==='dead'||proof&&!proof.attack) throw Error('STRIKE_CONTEXT')
   const roll=attack(catalog,actor,target.status,context,{id:id+'/attack',target:target.armor,modifier:spec.modifier,
-    advantage:intent.advantage||!!spec.advantageAgainstWounded&&target.health.hp<target.health.maximum||
+    advantage:intent.advantage||!!spec.openingRound&&intent.round===1||
+      !!spec.advantageOnHold&&!!intent.heldByAttacker&&target.status.has('Grappled')||
+      !!spec.advantageAgainstWounded&&target.health.hp<target.health.maximum||
       target.kind==='creature'&&
       bloodFrenzy(catalog,attacker,!!ranged,target.health.hp,target.health.maximum)||packAdvantage(catalog,attacker,allies),
     disadvantage:intent.disadvantage||!!penalty||sunPenalty(catalog,attacker,intent.sunlight,'attack'),exhaustion:intent.exhaustion},proof?.attack)
@@ -105,7 +110,7 @@ export function nextStrike(catalog:Catalog,battle:Battle,series:Series,
     battle.actors[battle.current].id!==series.owner||!series.remaining.length) throw Error('SERIES')
   const position=series.remaining.indexOf(intent.action)
   if(position<0) throw Error('ACTION_BINDING')
-  const result=strike(catalog,{...intent,attacker:series.attacker,id:series.id+'/'+series.step},proof)
+  const result=strike(catalog,{...intent,round:battle.round,attacker:series.attacker,id:series.id+'/'+series.step},proof)
   if(result.kind==='attack'||result.kind==='damage') return {result,series}
   const remaining=series.remaining.slice()
   remaining.splice(position,1)

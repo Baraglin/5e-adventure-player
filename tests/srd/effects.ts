@@ -735,7 +735,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const prone=project(c,state,'b').status.has('Prone')||project(c,state,'b').status.has('Restrained')
       const frenzy=get(String(row.data.parent)).creature!.traits.frenzy
       const woundedTarget=state.units.b.health.hp<800
-      const attack={edition,id:'event/0/'+i+'/attack',faces:prone||spec.advantageAgainstWounded&&woundedTarget||frenzy&&woundedTarget&&(modern||spec.reach)?[15,2]:[15]}
+      const attack={edition,id:'event/0/'+i+'/attack',faces:prone||spec.openingRound||spec.advantageAgainstWounded&&woundedTarget||frenzy&&woundedTarget&&(modern||spec.reach)?[15,2]:[15]}
       const damage=spec.components.filter(x=>x.dice).map((x,j)=>({edition,id:'event/0/'+i+'/damage/'+j,
         faces:Array(x.dice!.count).fill(x.dice!.sides)}))
       const expected=maxima.get(action)!
@@ -765,6 +765,17 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
           assert.equal(tall.kind,'hit')
           assert.equal(project(c,tall.frame,'b').status.has('Prone'),false)
         }
+      }
+      if(spec.advantageOnHold||spec.openingRound){
+        const trial=structuredClone(state)
+        if(spec.advantageOnHold){
+          trial.units.b.effects.push({kind:'condition',owner:'a',source:action,id:spec.advantageOnHold,
+            hold:{key:'held',dc:12,reach:10},until:{kind:'permanent'}})
+        }else trial.battle.round=2
+        const alternate=creatureAttack(c,trial,i,sight,swing,{damage,
+          attack:{...attack,faces:spec.openingRound?[15]:[1,15]}})
+        assert.equal(alternate.kind,'hit')
+        assert.equal(alternate.frame.units.b.health.hp,hp-expected)
       }
       const landed=creatureAttack(c,state,i,sight,swing,{...proof,
         save:spec.prone?.kind==='save'?{edition,id:'event/'+i+'/strength',faces:[spec.prone.dc-1]}:undefined})
@@ -824,7 +835,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       assert.equal(state.units.b.health.hp,hp)
       if(!spec.creatureOnly){
         const scenery={...state,objects:{wall:{flammable:false,burning:false,carriedOrWorn:false,hp:800,threshold:0,armor:1,position:[0,0,0] as const}}}
-        const objectHit=creatureAttack(c,scenery,i,sight,{...swing,target:'wall'},{attack:{...attack,faces:[15]},damage})
+        const objectHit=creatureAttack(c,scenery,i,sight,{...swing,target:'wall'},{attack:{...attack,faces:spec.openingRound?[15,2]:[15]},damage})
         assert.equal(objectHit.kind,'hit')
         const siege=get(String(row.data.parent)).creature!.traits.siege
         assert.equal(objectHit.frame.objects!.wall.hp,800-expected*(siege?2:1))
