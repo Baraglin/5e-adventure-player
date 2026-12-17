@@ -38,7 +38,9 @@ type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:str
   | {kind:'disease',id:string}
   | {kind:'speed'|'armor',amount:number}
   | {kind:'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
+export type Ammunition=Partial<Record<import('./registry.ts').Missile,number>>
 export type Unit={
+  ammunition?:Ammunition,expended?:Ammunition,throwables?:Record<string,number>,
   nutrition?:Nutrition,exhaustionLoss?:number,regenerationBlocked?:boolean,insideObject?:boolean,
   wakeAt?:number,diedAt?:number,diamonds?:Record<string,number>,deathModifier?:number,
   falling?:{feet:number,remaining:number,round?:number,slow?:boolean,expires?:number},
@@ -48,7 +50,7 @@ export type Unit={
   resources:Resources,ready:{spell:string,classId:string,modifier:number}[],
   constitutionSave:number,exhaustion:number,saveAdvantage:boolean,saveDisadvantage:boolean
 }
-export type Frame={bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
+export type Frame={loadedShots?:string[],landings?:{weapon:string,actor:string,at:Point}[],bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
 export type Sight={sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
 
@@ -334,6 +336,7 @@ export class Transition {
     }
     if(endTurn){
       delete f.series
+      delete f.loadedShots
       delete f.attacksLeft
       const view=this.view(actor)
       f.battle=turn(this.catalog,old,{actor,speed:view.speed,incapacitated:view.status.incapacitated},{kind:'end'})
@@ -1235,6 +1238,7 @@ export function takeAttack(t:Transition,actor:string,start:boolean){
   const sheet=character(c,c.index.edition).derive(h.training)
   if(start){
     t.action(actor,'action')
+    delete f.loadedShots
     const extra=c.index.progression['attack:extra'].some(id=>sheet.features.includes(id))
     const count=sheet.levels[c.index.progression['fighter:class'][0]]?fighter(c,h.training).attacks:1
     f.attacksLeft=Math.max(extra?2:1,count)

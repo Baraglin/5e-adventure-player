@@ -117,10 +117,14 @@ export type Casting={
   level:number
   classes:string[]
 }
-export type MeleeWeapon={count:number,sides:4|6|8|10|12,damage:'Bludgeoning'|'Slashing'|'Piercing',
+export type Missile='Arrow'|'Bolt'|'Sling Bullet'|'Firearm Bullet'|'Needle'
+export type Shot={normal:number,long:number,loading:boolean,ammunition?:Missile,ranged:boolean,fixed:boolean}
+export type WeaponProfile={count:number,sides:null|4|6|8|10|12,damage:'Bludgeoning'|'Slashing'|'Piercing',
   versatile?:8|10,heavy:boolean,finesse:boolean,reach:boolean,twoHands:boolean,lance:boolean}
 export type SourceRow = {
-  melee?:MeleeWeapon
+  shot?:Shot
+  ranged?:WeaponProfile
+  melee?:WeaponProfile
   recipe?:{currency:'gp'|'sp'|'cp',amount:number,tools:string[]}
   scroll?:{days:number,gp:number}
   tariff?:import('./coins.ts').Tariff

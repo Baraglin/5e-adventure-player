@@ -260,15 +260,29 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         compiled(row).recipe={...money(cost),tools}
       }
     }
-    if(category==='weapon'&&String(data.group).includes('Melee')){
+    if(category==='weapon'&&name!=='Net'){
+      const ranged=String(data.group).includes('Ranged')
       const col=data.columns as Record<string,string>
-      const hit=/^([12])d(4|6|8|10|12) (bludgeoning|piercing|slashing)$/.exec(col.Damage.toLowerCase())
+      const hit=/^([12])(?:d(4|6|8|10|12))? (bludgeoning|piercing|slashing)$/.exec(col.Damage.toLowerCase())
       assert(hit)
       const props=col.Properties.toLowerCase().replace(/[-\u00ad‐]/g,'')
       const versatile=/versatile \(1d(8|10)\)/.exec(props)
       assert(!props.includes('versatile')||versatile)
       const damage=hit[3]==='piercing'?'Piercing':hit[3]==='slashing'?'Slashing':'Bludgeoning'
-      compiled(row).melee={count:Number(hit[1]),sides:Number(hit[2]) as 4|6|8|10|12,damage,
+      const fixed=col.Damage.toLowerCase()==='1 piercing'
+      assert.equal(fixed,name==='Blowgun')
+      assert.equal(!hit[2],fixed)
+      const range=/range (\d+)\/(\d+)(?:; (\w+))?\)/.exec(props)
+      if(ranged||props.includes('thrown')){
+        assert(range)
+        const ammo=props.includes('ammunition')
+        const ammunition=name==='Sling'?'Sling Bullet':name==='Pistol'||name==='Musket'?'Firearm Bullet':
+          name==='Blowgun'?'Needle':name.toLowerCase().includes('crossbow')?'Bolt':'Arrow'
+        if(edition==='2024'&&ammo) assert.equal(range[3],ammunition.split(' ').at(-1)!.toLowerCase())
+        compiled(row).shot={normal:Number(range[1]),long:Number(range[2]),loading:props.includes('loading'),
+          ranged,fixed,...(ammo?{ammunition}:{})}
+      }
+      compiled(row)[ranged?'ranged':'melee']={count:Number(hit[1]),sides:fixed?null:Number(hit[2]) as 4|6|8|10|12,damage,
         heavy:props.includes('heavy'),finesse:props.includes('finesse'),reach:props.includes('reach'),
         twoHands:props.includes('twohanded'),lance:name==='Lance',
         ...(versatile?{versatile:Number(versatile[1]) as 8|10}:{})}
