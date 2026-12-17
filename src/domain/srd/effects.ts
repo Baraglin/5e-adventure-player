@@ -894,6 +894,17 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
           t.add(target,{owner:actor,source:cmd.action,until:{kind:'permanent'},kind:'condition',id,hold})
         }
       }
+      const timed=spec?.timed
+      if(timed&&victim&&victim.health.status!=='dead'){
+        const effect={owner:actor,source:cmd.action,until:t.until(timed.turn==='target'?target:actor,timed.phase)}
+        if(timed.kind==='condition'){
+          for(const id of timed.ids){
+            if(!victim.statblock||!conditionImmune(c,victim.statblock,id,{}))
+              t.add(target,{...effect,kind:'condition',id})
+          }
+        }else if(timed.kind==='slow') t.add(target,{...effect,kind:'speed',amount:-10})
+        else t.add(target,{...effect,kind:timed.kind})
+      }
       if(falls&&rider&&!view!.status.has('Prone')) t.add(target,{source:cmd.action,owner:actor,
         kind:'condition',id:rider.condition,until:{kind:'permanent'}})
     }

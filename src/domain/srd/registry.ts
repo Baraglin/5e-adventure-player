@@ -97,6 +97,8 @@ export type Strike={
   twoHanded?:Strike['components'][number]
   spellAttack?:true
   ignite?:true
+  timed?:{phase:'start'|'end',turn:'attacker'|'target'}&(
+    {kind:'condition',ids:string[]}|{kind:'immobile'|'noReaction'|'slow'})
   diminished?:Strike['components'][number]
   openingRound?:true
   advantageOnHold?:string

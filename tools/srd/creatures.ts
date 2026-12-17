@@ -344,6 +344,24 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   if(row.name.includes('(')&&!restriction&&!renamed) return
   const components:Strike['components']=[]
   let printed=match.at(-1)!
+  let timed:Strike['timed']
+  const duration=edition==='2024'?/(?:, and |\. If the target is a creature, )(the target has the (Poisoned|Incapacitated|Paralyzed|Blinded and Deafened) conditions?|the target can’t take Reactions|the target’s Speed is reduced to 0|(?:the target’s|its) Speed decreases by 10 feet) until the (start|end) of (its|the [a-z]+’s) next turn$/.exec(printed):null
+  if(duration){
+    const phase=duration[3]==='start'?'start':'end'
+    const turn=duration[4]==='its'?'target':'attacker'
+    if(duration[2]){
+      const ids=duration[2].split(' and ').map(name=>{
+        const id=conditionIds.get(name)
+        assert(id)
+        return id
+      })
+      timed={kind:'condition',ids,phase,turn}
+    }else{
+      const kind=duration[1].includes('Reactions')?'noReaction':duration[1].includes('reduced to 0')?'immobile':'slow'
+      timed={kind,phase,turn}
+    }
+    printed=printed.slice(0,duration.index)
+  }
   const spellAttack=edition==='2014'&&normalized.includes(' Spell Attack: ')
   const ignition='. If the target is a flammable object that isn’t being worn or carried, it '+
     (edition==='2014'?'also catches fire':'starts burning')
@@ -432,7 +450,7 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   if(clause===mimic) components[0].heldCount=2
   assert(components.length<=2)
   if(ignite) assert(components.some(c=>c.damage==='Fire'))
-  return {...(spellAttack?{spellAttack:true as const}:{}),...(ignite?{ignite:true as const}:{}),
+  return {...(timed?{timed}:{}),...(spellAttack?{spellAttack:true as const}:{}),...(ignite?{ignite:true as const}:{}),
     ...(grip?{twoHanded:variant}:{}),...(venom?{venom}:{}),...(sameSpace?{sameSpace:true as const}:{}),...(diminished?{diminished}:{}),grapple,prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
     ...(clause===opening?{openingRound:true as const}:{}),
     ...(clause===hold||clause===bite||clause===mimic?{advantageOnHold:conditionIds.get('Grappled')!}:{}),

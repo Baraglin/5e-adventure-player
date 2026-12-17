@@ -745,12 +745,16 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         id:spec.requiresProne,until:{kind:'permanent'}})
       const start=i===0?id:undefined
       const prone=project(c,state,'b').status.has('Prone')||project(c,state,'b').status.has('Restrained')
+      const status=project(c,state,'b').status
+      const critical=status.has('Paralyzed')
       const frenzy=get(String(row.data.parent)).creature!.traits.frenzy
       const woundedTarget=state.units.b.health.hp<800
-      const attack={edition,id:'event/0/'+i+'/attack',faces:prone||spec.openingRound||spec.advantageAgainstWounded&&woundedTarget||frenzy&&woundedTarget&&(modern||spec.reach)?[15,2]:[15]}
-      const damage=spec.components.filter(x=>x.dice).map((x,j)=>({edition,id:'event/0/'+i+'/damage/'+j,
+      const attack={edition,id:'event/0/'+i+'/attack',faces:prone||critical||status.has('Blinded')||spec.openingRound||spec.advantageAgainstWounded&&woundedTarget||frenzy&&woundedTarget&&(modern||spec.reach)?[15,2]:[15]}
+      const ordinary=spec.components.filter(x=>x.dice).map((x,j)=>({edition,id:'event/0/'+i+'/damage/'+j,
         faces:Array(x.dice!.count).fill(x.dice!.sides)}))
-      const expected=maxima.get(action)!
+      const damage=critical?ordinary.map(d=>({...d,faces:d.faces.concat(d.faces)})):ordinary
+      const baseDamage=maxima.get(action)!
+      const expected=baseDamage+(critical?ordinary.flatMap(d=>d.faces).reduce((a,b)=>a+b,0):0)
       assert.ok(Number.isInteger(expected))
       const swing={...move,action,start,ranged:spec.reach||!spec.range?undefined:{threatened:false}}
       if(spec.range&&spec.reach){
@@ -823,6 +827,22 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const landed=creatureAttack(c,state,i,sight,swing,{...proof,
         save:spec.prone?.kind==='save'?{edition,id:'event/'+i+'/strength',faces:[spec.prone.dc-1]}:undefined})
       assert.equal(landed.kind,'hit')
+      if(spec.timed&&!row.multi){
+        const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
+        const view=project(c,landed.frame,'b')
+        const names=text.match(/Poisoned|Paralyzed|Incapacitated|Blinded|Deafened/g)??[]
+        for(const name of names) assert.ok(view.status.has(name))
+        if(text.includes('Reactions')) assert.ok(view.noReaction)
+        if(text.includes('Speed')) assert.equal(view.speed,text.includes('10 feet until')?20:0)
+        const owner=text.includes('of its next turn')?'b':'a'
+        const phase=text.includes('until the start')?'start':'end'
+        const active=(f:Frame)=>f.units.b.effects.some(e=>e.source===action)
+        const targetTurn=advance(landed.frame,0,true)
+        assert.ok(active(targetTurn))
+        const again=advance(targetTurn,0,true)
+        assert.equal(active(again),owner==='a'&&phase==='end')
+        assert.equal(active(advance(again,0,true)),false)
+      }
       if(spec.prone) assert.ok(project(c,landed.frame,'b').status.has('Prone'))
       if(spec.grapple&&!row.multi){
         const {dc,reach}={dc:spec.grapple.dc,reach:spec.reach}
@@ -878,10 +898,10 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       assert.equal(state.units.b.health.hp,hp)
       if(!spec.creatureOnly){
         const scenery={...state,objects:{wall:{flammable:false,burning:false,carriedOrWorn:false,hp:800,threshold:0,armor:1,position:[0,0,0] as const}}}
-        const objectHit=creatureAttack(c,scenery,i,sight,{...swing,target:'wall'},{attack:{...attack,faces:spec.openingRound?[15,2]:[15]},damage})
+        const objectHit=creatureAttack(c,scenery,i,sight,{...swing,target:'wall'},{attack:{...attack,faces:spec.openingRound?[15,2]:[15]},damage:ordinary})
         assert.equal(objectHit.kind,'hit')
         const siege=get(String(row.data.parent)).creature!.traits.siege
-        assert.equal(objectHit.frame.objects!.wall.hp,800-(expected-(venom?venom.count*venom.sides:0))*(siege?2:1))
+        assert.equal(objectHit.frame.objects!.wall.hp,800-(baseDamage-(venom?venom.count*venom.sides:0))*(siege?2:1))
         assert.equal(scenery.objects.wall.hp,800)
         assert.equal(objectHit.frame.objects!.wall.burning,false)
         if(spec.ignite){

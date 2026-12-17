@@ -69,7 +69,9 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     const versatile=printed.includes('if used with two hands')
     assert.equal(!!row.strike.twoHanded,versatile)
     const single=versatile?printed.split(', or ')[0]+(printed.includes(', plus ')?' plus '+printed.split(', plus ')[1]:'.'):printed
-    const hit=poison?printed.split(/, and the target must make|\. The target must make/)[0]+'.':single
+    const timed=printed.includes(' next turn.')
+    assert.equal(!!row.strike.timed,timed)
+    const hit=timed?printed.split(/, and the target|\. If the target is a creature, /)[0]+'.':poison?printed.split(/, and the target must make|\. The target must make/)[0]+'.':single
     assert.equal(!!row.strike.venom,poison)
     const [dc,average,nDice,die]=poison?printed.split('DC ')[1].match(/\d+/g)!.map(Number):[0,0,0,0]
     const extra=poison?{poisonSave:{id:'a/poison-save',edition,faces:[dc-1]},
@@ -247,8 +249,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
-  assert.deepEqual([simple,paired],edition==='2014'?[318,42]:[144,93])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[37,46,14,7,17]:[73,51,14,19,14])
+  assert.deepEqual([simple,paired],edition==='2014'?[318,42]:[150,97])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[37,46,14,7,17]:[80,55,14,19,14])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }
