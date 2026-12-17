@@ -228,6 +228,9 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     if((category==='levelFeature'||category==='classSection')&&
       ['Stillness of Mind','Purity of Body','Self-Restoration','Uncanny Dodge','Survivor','Slippery Mind','Elusive','Fast Movement','Unarmored Movement','Acrobatic Movement',
         'Diamond Soul','Disciplined Survivor'].includes(name)) put(index.progression,'passive:'+name,id)
+    if(edition==='2024'&&category==='section'&&['Brewing Potions of Healing','Scribing Spell Scrolls'].includes(name))
+      put(index.progression,'craft:'+name,id)
+    if(edition==='2024'&&category==='gear'&&name==='Potion of Healing') put(index.progression,'craft:potion',id)
     if(category==='class'&&name==='Paladin') put(index.progression,'class:Paladin',id)
     if((category==='classSection'||category==='levelFeature')&&
       ['lay on hands','divine health','restoring touch'].includes(name.toLowerCase())){
@@ -491,6 +494,14 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
           const minimum=cost.endsWith(' minimum')||name==='Hireling / Skilled'||name==='Skilled hireling'
           const price=cost==='—'?{amount:0,currency:'gp' as const}:money(cost.replace(/ (per (mile|day)|minimum)$/,''))
           compiled(row).tariff={kind:'rate',unit,minimum,...price}
+        }
+        if(title==='Spell Scroll Costs'){
+          const rank=Number(String(cells.spellLevel).replace('Cantrip','0'))
+          const days=/^(\d+) days?$/.exec(String(cells.time))
+          const cost=money(cells.price)
+          assert(edition==='2024'&&days&&cost.currency==='gp'&&Number.isInteger(rank)&&rank>=0&&rank<=9)
+          compiled(row).scroll={days:quantity(days[1]),gp:cost.amount}
+          put(index.progression,'scroll:'+rank,id)
         }
         if(title==='Spellcasting Services'){
           assert(edition==='2024')

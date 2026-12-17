@@ -102,7 +102,8 @@
     "2024-trinket-grants",
     "2014-trap-ranges-and-half-save-damage",
     "transport-cargo-vessels-and-repairs",
-    "food-service-and-spellcasting-rates"
+    "food-service-and-spellcasting-rates",
+    "scroll-scribing-and-potion-brewing"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -396,9 +397,9 @@
           "damageChecks": 4368
         },
         "exercised": {
-          "tableRow": 334,
+          "tableRow": 344,
           "skill": 18,
-          "section": 11,
+          "section": 12,
           "inlineDefinition": 2,
           "multiclassSlots": 20,
           "class": 12,
@@ -417,8 +418,8 @@
           "legendaryBudget": 30
         },
         "verifiedByCategory": {
-          "tableRow": 334,
-          "section": 3,
+          "tableRow": 344,
+          "section": 4,
           "multiclassSlots": 20,
           "levelFeature": 36,
           "table": 4,
@@ -431,7 +432,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1155,
+        "verifiedRows": 1166,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -569,7 +570,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "93f2eb1feb5a68075d4a87c3698f68d6a64e5251f65bddf56501d9a093fd7cd9"
+        "sourceCoverage": "9ee41ac4a76bde42e19e9a38e01dc0f8819fb46195e9a77d72056b669874e495"
       },
       "pages": 364,
       "differingPages": [],
@@ -638,13 +639,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1155,
+      "verifiedCompleteEntries": 1166,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "233b9725dfd8eb22633d2f18e2b84754df9496592d4692f2c44d7dc0fb3a94e9",
-          "indexBytes": 1677223,
-          "partitionBytes": 3725201
+          "digest": "08fb60479444d87ca960b620ead53aa3dc020c2045dbd0b1703c03ae8d31a390",
+          "indexBytes": 1677791,
+          "partitionBytes": 3725482
         },
         "bytes": 7922,
         "normalized": 4396,

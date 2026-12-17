@@ -116,3 +116,5 @@ Legacy trap tables provide indexed guidance for authored levels and danger bands
 Transport purchases settle printed prices. Teams use unique animal instances, printed capacity and vehicle tare in ounces. Vessel speed uses quarter miles per hour. The scenario supplies current, propulsion, crew and berth conditions. Modern hull repairs settle labor and materials together. Eligibility for upstream towing, animal behavior and exceptional vessel configurations still need scenario decisions.
 
 Food, lodging and service rows use printed billing units and settle against separate purses. Skilled pay and legacy aristocratic living costs are minima. Modern spellcasting fees require a qualifying settlement and explicit component cost. The modern food table retains its continuation coordinates after the intervening ship table.
+
+Modern inscription uses a dedicated project budget, trusted workdays, a validated daily repertoire and matching component sets. Completion debits the budget and consumed components and records spell statistics. Brewing spends Herbalism Kit materials. Scroll activation and scheduling conflicts across projects remain separate checks.

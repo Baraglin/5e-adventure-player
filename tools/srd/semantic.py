@@ -877,7 +877,13 @@ class Source:
                     check(pos==end,'price boundary')
                 check(not remaining and count==({'Services':7,'Hirelings':3}.get(name,20 if self.old else 17)),name,count)
                 continue
-            if name=='Spell Scroll Costs':b=W.index('Casting in Armor',a,b)
+            if name=='Spell Scroll Costs':
+                stop=W.index('Casting in Armor',a,b)
+                for r in self.records:
+                    if r['span'][1]==b and r['span'][0]<=a and r['name'] in ('Spell Scroll Costs','Scribing Spell Scrolls','Cantrips'):
+                        r['span'][1]=stop
+                t['data']['bands']=[i for i in t['data']['bands'] if i<stop]
+                b=stop
             if name in ('Level 1 Hit Points by Class','Fixed Hit Points by Class'):
                 start=a+3
                 classes={r['name']:r for r in self.records if r['category']=='class'}

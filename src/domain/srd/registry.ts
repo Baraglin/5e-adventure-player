@@ -118,6 +118,7 @@ export type Casting={
   classes:string[]
 }
 export type SourceRow = {
+  scroll?:{days:number,gp:number}
   tariff?:import('./coins.ts').Tariff
   transport?:import('./transport.ts').Transport
   trap?:{save:[number,number],attack:[number,number]}
