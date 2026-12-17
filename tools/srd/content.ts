@@ -197,7 +197,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     const multi=compileMulti(row,lines,parts)
     if(!multi) continue
     groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,multi}
-    for(const key of new Set(multi)){
+    for(const key of new Set(multi.flat())){
       put(index.dependencies,row.id,key)
       put(index.reverse,key,row.id)
     }

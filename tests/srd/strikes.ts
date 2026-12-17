@@ -26,17 +26,26 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
   for(const action of index.category.creaturePart){
     const row=load(index.primary[action]).values[action]
     if(row.multi){
-      const text=corpus.lines.slice(...row.span).join(' ').toLowerCase()
+      const text=corpus.lines.slice(...row.span).join(' ').toLowerCase().replaceAll('- ','')
       const opened=beginSeries(catalog,start.state,turn,String(row.data.parent),row.id,'series')
       let series=opened.series
       const printed=text.split(' makes ')[1]
-      const qty=printed.split(':')[0].split(' and ').reduce((n,s)=>
+      const qty=printed.split(', using ')[0].split(':')[0].split(' and ').reduce((n,s)=>
         n+['zero','one','two','three','four','five','six'].indexOf(s.split(' ')[0]),0)
       assert.equal(series.remaining.length,qty,text)
       assert.throws(()=>beginSeries(catalog,opened.state,turn,String(row.data.parent),row.id,'dup'),/ACTION/)
       assert.throws(()=>nextStrike(catalog,opened.state,series,{...base,action:row.id}),/BINDING/)
       for(let step=0;step<qty;step++){
-        const key=series.remaining.at(-1)!
+        const slot=series.remaining.at(-1)!
+        const key=typeof slot==='string'?slot:slot[step%2]
+        if(typeof slot!=='string'){
+          const names=slot.map(k=>load(index.primary[k]).values[k].name.toLowerCase())
+          assert.deepEqual(names,printed.split('using ')[1].split(' in any')[0].split(/ and | or /))
+          for(const k of slot){
+            assert.ok(index.dependencies[row.id].includes(k))
+            assert.ok(index.reverse[k].includes(row.id))
+          }
+        }
         const part=load(index.primary[key]).values[key]
         assert.equal(part.data.parent,row.data.parent)
         assert(text.includes(part.name.toLowerCase()))
@@ -48,7 +57,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
         series=done.series
         assert.equal(series.remaining.length,qty-step-1)
       }
-      assert.throws(()=>nextStrike(catalog,opened.state,series,{...base,action:row.multi![0]}),/SERIES/)
+      assert.throws(()=>nextStrike(catalog,opened.state,series,{...base,action:row.id}),/SERIES/)
       multi++
     }
     if(!row.strike) continue
@@ -239,7 +248,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     }
   }
   assert.deepEqual([simple,paired],edition==='2014'?[318,42]:[144,93])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[37,46,14,7,17]:[56,51,14,19,14])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[37,46,14,7,17]:[73,51,14,19,14])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }

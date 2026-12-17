@@ -717,8 +717,19 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.throws(()=>locomotion(c,creature,0,'a',{...leap,feet:feet+1}),/LEAP/)
       }
     }
-    if(!row.multi&&!row.strike) continue
-    const sequence=row.multi??[id]
+  }
+  function* attackPaths(){
+    for(const id of index.category.creaturePart){
+      const row=get(id)
+      if(!row.multi&&!row.strike) continue
+      const slots=row.multi??[id]
+      // Exercise every ordering, including repetition of the same selected strike.
+      const paths=slots.reduce<string[][]>((paths,slot)=>paths.flatMap(path=>
+        (typeof slot==='string'?[slot]:slot).map(action=>[...path,action])),[[]])
+      for(const sequence of paths) yield {id,row,sequence}
+    }
+  }
+  for(const {id,row,sequence} of attackPaths()){
     let state=structuredClone(base)
     state.units.a.statblock=String(row.data.parent)
     state.units.a.form=row.strike?.forms?.[0]

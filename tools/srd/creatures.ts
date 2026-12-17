@@ -446,6 +446,17 @@ export function compileMulti(row:SourceRow,lines:string[],parts:SourceRow[]){
   const clause=/^multiattack\. [^.]+? makes ([^.]+)\.$/.exec(text)?.[1]
   if(!clause) return
   const numbers=new Map([['one',1],['two',2],['three',3],['four',4],['five',5],['six',6]])
+  const flexible=/^(two|three|four|five|six) attacks, using (.+?) (?:and|or) (.+?) in any combination$/.exec(clause)
+  if(flexible){
+    const choices:string[]=[]
+    for(const title of flexible.slice(2)){
+      const matches=parts.filter(p=>p.name.toLowerCase()===title)
+      if(matches.length!==1||!matches[0].strike||matches[0].strike.forms) return
+      choices.push(matches[0].id)
+    }
+    assert(choices[0]!==choices[1])
+    return Array.from({length:numbers.get(flexible[1])!},()=>choices)
+  }
   const hit=/^(two|three|four|five|six) (.+) attacks$/.exec(clause)
   const sequence:string[]=[]
   if(hit){

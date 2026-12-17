@@ -152,7 +152,7 @@ export type SourceRow = {
   strike?:Strike
   legendary?:{cost:number,skill?:string,attack?:string,move:boolean}
   breath?:Breath
-  multi?:string[]
+  multi?:(string|readonly string[])[]
   creature?:CreatureStats
   trait?:Trait
   id:string, name:string, location:[number,number], span:[number,number],

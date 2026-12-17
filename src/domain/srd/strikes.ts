@@ -124,7 +124,7 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
 }
 
 type Battle=Parameters<typeof turn>[1]
-type Series={owner:string,round:number,attacker:string,remaining:string[],id:string,step:number}
+type Series={owner:string,round:number,attacker:string,remaining:(string|readonly string[])[],id:string,step:number}
 
 // One attack action, one or more individually targeted rolls. Persist this
 // series with the battle. Interruptions resume against current target state.
@@ -140,7 +140,8 @@ export function nextStrike(catalog:Catalog,battle:Battle,series:Series,
   intent:Omit<Intent,'attacker'|'id'>,proof?:Proof){
   if(battle.source!==catalog.index.source||battle.round!==series.round||battle.action||
     battle.actors[battle.current].id!==series.owner||!series.remaining.length) throw Error('SERIES')
-  const position=series.remaining.indexOf(intent.action)
+  const position=series.remaining.findIndex(slot=>typeof slot==='string'?
+    slot===intent.action:slot.includes(intent.action))
   if(position<0) throw Error('ACTION_BINDING')
   const result=strike(catalog,{...intent,round:battle.round,attacker:series.attacker,id:series.id+'/'+series.step},proof)
   if(result.kind==='attack'||result.kind==='damage') return {result,series}
