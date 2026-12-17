@@ -753,6 +753,16 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const poison=venom?{poisonSave:{edition,id:attack.id.replace('/attack','/poison-save'),faces:[venom.dc-1]},
         poisonDamage:{edition,id:attack.id.replace('/attack','/poison-damage'),faces:Array(venom.count).fill(venom.sides)}}:{}
       const proof={attack,damage,...poison}
+      if(spec.twoHanded){
+        const alternate=spec.twoHanded.dice!
+        const both=creatureAttack(c,state,i,sight,{...swing,twoHanded:true},{attack,
+          damage:[{...damage[0],faces:Array(alternate.count).fill(alternate.sides)},...damage.slice(1)]})
+        assert.equal(both.kind,'hit')
+        assert.equal(both.frame.units.b.health.hp,hp-expected-2*alternate.count)
+        assert.equal(both.frame.battle.action,false)
+        assert.throws(()=>creatureAttack(c,state,i,sight,swing,{attack,
+          damage:[{...damage[0],faces:[alternate.sides]},...damage.slice(1)]}))
+      }
       if(venom){
         assert.equal(creatureAttack(c,state,i,sight,swing,{attack,damage}).kind,'damage')
         const saved=creatureAttack(c,state,i,sight,swing,{...proof,
@@ -862,6 +872,20 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         const siege=get(String(row.data.parent)).creature!.traits.siege
         assert.equal(objectHit.frame.objects!.wall.hp,800-(expected-(venom?venom.count*venom.sides:0))*(siege?2:1))
         assert.equal(scenery.objects.wall.hp,800)
+        assert.equal(objectHit.frame.objects!.wall.burning,false)
+        if(spec.ignite){
+          scenery.objects.wall.flammable=true
+          for(const carriedOrWorn of [true,false]){
+            scenery.objects.wall.carriedOrWorn=carriedOrWorn
+            const lit=creatureAttack(c,scenery,i,sight,{...swing,target:'wall'},{attack,damage})
+            assert.equal(lit.kind,'hit')
+            assert.equal(lit.frame.objects!.wall.burning,!carriedOrWorn)
+            assert.equal(scenery.objects.wall.burning,false)
+          }
+          const miss=creatureAttack(c,scenery,i,sight,{...swing,target:'wall'},{attack:{...attack,faces:[1]}})
+          assert.equal(miss.kind,'miss')
+          assert.equal(miss.frame.objects!.wall.burning,false)
+        }
       }
       if(!interrupted&&i===0&&row.multi){
         const trial=structuredClone(state)

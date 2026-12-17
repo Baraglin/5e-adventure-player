@@ -94,6 +94,9 @@ export const sizes=['Tiny','Small','Medium','Large','Huge','Gargantuan'] as cons
 export type Strike={
   sameSpace?:true
   venom?:{dc:number,count:number,sides:4|6|8|10|12}
+  twoHanded?:Strike['components'][number]
+  spellAttack?:true
+  ignite?:true
   diminished?:Strike['components'][number]
   openingRound?:true
   advantageOnHold?:string

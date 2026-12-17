@@ -323,7 +323,7 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   const body=lines.slice(...row.span).join(' ').replace(/- (?=[a-z])/g,'')
   const normalized=body.replace(/(\d+) feet\./g,'$1 ft.').replace(/ ft\.\//g,'/').replace(/ ft\. one target\./,' ft., one target.')
   const header=edition==='2014'?
-    /^[^.]+\. (Melee or Ranged|Melee|Ranged) Weapon Attack: ([+−-]\d+) to hit, (.+?), one (target|creature|prone creature)(?: in the swarm’s space)?\. Hit: (.+)\.$/:
+    /^[^.]+\. (Melee or Ranged|Melee|Ranged) (?:Weapon|Spell) Attack: ([+−-]\d+) to hit, (.+?), one (target|creature|prone creature)(?: in the swarm’s space)?\. Hit: (.+)\.$/:
     /^[^.]+\. (Melee or Ranged|Melee|Ranged) Attack Roll: ([+−-]\d+)(?: to hit)?, (.+?\.) Hit: (.+)\.$/
   const wounded=' (with Advantage if the target doesn’t have all its Hit Points)'
   const opening=' (with Advantage during the first round of each combat)'
@@ -344,6 +344,11 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   if(row.name.includes('(')&&!restriction&&!renamed) return
   const components:Strike['components']=[]
   let printed=match.at(-1)!
+  const spellAttack=edition==='2014'&&normalized.includes(' Spell Attack: ')
+  const ignition='. If the target is a flammable object that isn’t being worn or carried, it '+
+    (edition==='2014'?'also catches fire':'starts burning')
+  const ignite=printed.endsWith(ignition)
+  if(ignite) printed=printed.slice(0,-ignition.length)
   const poison=edition==='2014'?/(?:, and the|\. The) target must make (?:on )?a DC (\d+) Constitution saving throw, taking (\d+) \((\d+)d(4|6|8|10|12)\) poison damage on a failed save, or half as much damage on a successful one$/.exec(printed):null
   let venom:Strike['venom']
   if(poison){
@@ -402,7 +407,10 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
     /^(.+? damage)(?:, or |—or )(.+? damage) if the swarm is Bloodied(?:—plus (.+))?$/.exec(hit)
   const sameSpace=body.includes('in the swarm’s space')
   if(sameSpace&&(!split||range)||!reach&&!range&&!sameSpace) return
-  const parts=split?[split[2],split[1],...split[3]?[split[3]]:[]]:hit.split(' plus ')
+  const grip=edition==='2014'&&reach?
+    /^(.+? damage), or (.+? damage) if used with two hands(?: to make a melee attack)?(?:, plus (.+))?$/.exec(hit):null
+  const alternate=split??grip
+  const parts=alternate?[alternate[2],alternate[1],...(alternate[3]?[alternate[3]]:[])]:hit.split(' plus ')
   for(const part of parts){
     const m=/^(\d+) (?:\((\d+)d(\d+)(?: ([+−-]) (\d+))?\) )?([A-Za-z]+) damage$/.exec(part)
     if(!m) return
@@ -418,11 +426,14 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
       components.push({damage,amount,dice:{count,sides:sides as 4|6|8|10|12|20,modifier}})
     }
   }
-  const diminished=split?components.shift():undefined
-  if(diminished) assert(diminished.dice&&components[0].dice&&diminished.damage===components[0].damage)
+  const variant=alternate?components.shift():undefined
+  if(variant) assert(variant.dice&&components[0].dice&&variant.damage===components[0].damage)
+  const diminished=split?variant:undefined
   if(clause===mimic) components[0].heldCount=2
   assert(components.length<=2)
-  return {...(venom?{venom}:{}),...(sameSpace?{sameSpace:true as const}:{}),...(diminished?{diminished}:{}),grapple,prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
+  if(ignite) assert(components.some(c=>c.damage==='Fire'))
+  return {...(spellAttack?{spellAttack:true as const}:{}),...(ignite?{ignite:true as const}:{}),
+    ...(grip?{twoHanded:variant}:{}),...(venom?{venom}:{}),...(sameSpace?{sameSpace:true as const}:{}),...(diminished?{diminished}:{}),grapple,prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
     ...(clause===opening?{openingRound:true as const}:{}),
     ...(clause===hold||clause===bite||clause===mimic?{advantageOnHold:conditionIds.get('Grappled')!}:{}),
     ...(clause===wounded?{advantageAgainstWounded:true as const}:{}),

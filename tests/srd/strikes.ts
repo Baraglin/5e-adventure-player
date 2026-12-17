@@ -55,7 +55,12 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     const text=corpus.lines.slice(...row.span).join(' ').replaceAll('- ','')
     const [header,printed]=text.split(' Hit: ')
     const poison=printed.includes('Constitution saving throw, taking')
-    const hit=poison?printed.split(/, and the target must make|\. The target must make/)[0]+'.':printed
+    assert.equal(!!row.strike.spellAttack,header.includes(' Spell Attack: '))
+    assert.equal(!!row.strike.ignite,printed.includes('flammable object'))
+    const versatile=printed.includes('if used with two hands')
+    assert.equal(!!row.strike.twoHanded,versatile)
+    const single=versatile?printed.split(', or ')[0]+(printed.includes(', plus ')?' plus '+printed.split(', plus ')[1]:'.'):printed
+    const hit=poison?printed.split(/, and the target must make|\. The target must make/)[0]+'.':single
     assert.equal(!!row.strike.venom,poison)
     const [dc,average,nDice,die]=poison?printed.split('DC ')[1].match(/\d+/g)!.map(Number):[0,0,0,0]
     const extra=poison?{poisonSave:{id:'a/poison-save',edition,faces:[dc-1]},
@@ -100,6 +105,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(strike(catalog,{...injured,disadvantage:true},{attack:{...proof,faces:[1]}}).kind,'miss')
       assert.throws(()=>strike(catalog,intent,{attack:proof}))
     }
+    if(!versatile) assert.throws(()=>strike(catalog,{...intent,twoHanded:true}),/GRIP/)
+    else if(normal) assert.throws(()=>strike(catalog,{...intent,twoHanded:true,ranged:{threatened:false}}),/GRIP/)
     if(prone) assert.throws(()=>strike(catalog,{...intent,target}),/TARGET_PRONE/)
     if(form){
       assert.throws(()=>strike(catalog,{...intent,form:undefined}),/FORM/)
@@ -143,7 +150,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(hold.dc,parseInt(rider.split('escape DC ')[1]))
       assert.equal(!!hold.restrained,rider.includes('Restrained'))
       assert.equal(hold.parts,rider.includes('four')?4:rider.includes('two')?2:1)
-    }else if(rider){
+    }else if(rider&&!row.strike.ignite){
       knockdowns++
       assert.ok(row.strike.prone)
       if(row.strike.prone.kind==='size') assert.equal(row.strike.prone.max,rider.split(' ')[5])
@@ -199,6 +206,14 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
         expected.push({type,raw})
       }
       if(damage.length) assert.equal(strike(catalog,intent,{attack}).kind,'damage')
+      if(versatile){
+        const [n,die,bonus=0]=printed.split(', or ')[1].split('(')[1].match(/\d+/g)!.map(Number)
+        const qty=face===20?2*n:n
+        const both=strike(catalog,{...intent,twoHanded:true},{attack,damage:[
+          {...damage[0],faces:Array(qty).fill(die)},...damage.slice(1)]})
+        assert.equal(both.kind,'hit')
+        assert.deepEqual(both.components.map(c=>c.value),[qty*die+bonus,...expected.slice(1).map(c=>c.raw)])
+      }
       if(poison){
         assert.throws(()=>strike(catalog,intent,{attack,damage,...extra,
           poisonSave:{id:'wrong',edition,faces:[dc]}}),/ROLL_BINDING/)
@@ -223,8 +238,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
-  assert.deepEqual([simple,paired],edition==='2014'?[312,40]:[144,93])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[37,36,7,7,17]:[56,49,14,19,14])
+  assert.deepEqual([simple,paired],edition==='2014'?[318,42]:[144,93])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[37,46,14,7,17]:[56,51,14,19,14])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }

@@ -728,7 +728,7 @@ export function cover(value:number){
   return value
 }
 type StrikeIntent=Parameters<typeof nextStrike>[3]
-type StrikeCommand=Pick<StrikeIntent,'ranged'|'action'|'allies'|'advantage'|'disadvantage'|'source'>&
+type StrikeCommand=Pick<StrikeIntent,'twoHanded'|'ranged'|'action'|'allies'|'advantage'|'disadvantage'|'source'>&
   Pick<Contest,'againstGrappler'|'againstCharmer'|'fearVisible'|'canSeeInvisible'|'coverAC'>&{
     actor:string,start?:string,target:string,defenses:StrikeIntent['target']['defenses']
   }
@@ -882,6 +882,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
   if(result.kind==='hit'){
     if(obj){
       hurtObject(obj,result.amount)
+      if(spec?.ignite&&obj.flammable&&!obj.carriedOrWorn) obj.burning=true
     }else{
       t.hit(target,result.amount,result.roll.critical!,focus,undefined,
         {types:[...new Set(result.components.filter(p=>p.value>0).map(p=>p.damage))]})

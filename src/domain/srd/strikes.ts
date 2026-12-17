@@ -16,6 +16,8 @@ type Target={
   health:Health,statblock?:string,defenses:Partial<Record<Damage,Flags>>
 }
 type Intent={
+  // The caller authorizes the free second hand before selecting this grip.
+  twoHanded?:boolean
   attackerHealth?:Health,round?:number,heldByAttacker?:boolean,
   halve?:{roundUp:number[]},id:string,attacker:string,sunlight?:boolean,form?:string,ranged?:{threatened:boolean},action:string,actor:Parameters<typeof attack>[1],
   allies:Parameters<typeof packAdvantage>[2],context:Parameters<typeof attack>[3],
@@ -43,7 +45,9 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   if(!['object','creature'].includes(target.kind)||target.kind==='object'&&(spec.creatureOnly||target.statblock)||
     spec.sameSpace&&context.distance!==0||context.distance>(ranged?spec.range!.long:spec.reach)||!intent.source.attack) throw Error('TARGET')
   validateHealth(target.health)
-  let damageSpec=spec.components
+  if(intent.twoHanded!==undefined&&typeof intent.twoHanded!=='boolean') throw Error('GRIP')
+  if(intent.twoHanded&&(!spec.twoHanded||ranged)) throw Error('GRIP')
+  let damageSpec=intent.twoHanded?[spec.twoHanded!,...spec.components.slice(1)]:spec.components
   if(spec.diminished){
     const hp=intent.attackerHealth
     if(!hp) throw Error('SWARM_HEALTH')
@@ -98,7 +102,9 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   }else if(proof?.poisonSave||proof?.poisonDamage) throw Error('UNREQUESTED')
   if(pending.length) return {kind:'damage',roll,pending} as const
   let amount=0
-  const traits=strikeTraits(catalog,attacker,intent.source,target.kind==='object')
+  // A monster's spell attack is magical but need not be a casting of a spell.
+  const source=spec.spellAttack?{...intent.source,weapon:false,magic:true}:intent.source
+  const traits=strikeTraits(catalog,attacker,source,target.kind==='object')
   const rawAmounts=damageSpec.map(({dice,amount:fixed})=>
     bounded((dice?amounts.shift()!:fixed)*traits.multiplier,0,2147483647))
   const adjusted=intent.halve?halveAttack(rawAmounts,intent.halve.roundUp):rawAmounts
