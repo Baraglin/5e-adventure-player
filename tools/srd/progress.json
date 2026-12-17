@@ -99,7 +99,8 @@
     "bag-draws-commands-and-expiration",
     "coin-tables-and-settlement",
     "armor-don-and-doff",
-    "2024-trinket-grants"
+    "2024-trinket-grants",
+    "2014-trap-ranges-and-half-save-damage"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -171,7 +172,7 @@
           "class": 12,
           "classLevel": 240,
           "classSection": 31,
-          "tableRow": 183,
+          "tableRow": 190,
           "table": 2,
           "multiclassSlots": 20,
           "armor": 13,
@@ -189,7 +190,7 @@
         "verifiedByCategory": {
           "inlineDefinition": 1,
           "classSection": 31,
-          "tableRow": 183,
+          "tableRow": 190,
           "table": 2,
           "multiclassSlots": 20,
           "section": 13,
@@ -200,7 +201,7 @@
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1137,
+        "verifiedRows": 1144,
         "registered": 5641,
         "indexed": 5641,
         "byCategory": {
@@ -259,7 +260,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "af87bb184b3dd8ffe8498bfa67824df66669e560768de1b4daa30d333be20d87"
+        "sourceCoverage": "9576d26985569a2d83fb2f0640e0075e343ba8168d7853363648de08e599d632"
       },
       "pages": 403,
       "differingPages": [
@@ -326,13 +327,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1137,
+      "verifiedCompleteEntries": 1144,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "1ee6a021654844cf59b716b685d82fa5b6d20698832ba2dd9a0a4df452e3a29c",
-          "indexBytes": 1487309,
-          "partitionBytes": 3487274
+          "digest": "5269bcbc6cc50432e3114115cf1006d0aab96fb2dc9653bbe55e606b6e289048",
+          "indexBytes": 1488213,
+          "partitionBytes": 3487598
         },
         "bytes": 7899,
         "normalized": 4370,

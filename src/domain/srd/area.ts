@@ -2,7 +2,7 @@ import {character} from './character.ts'
 import type {Breath} from './registry.ts'
 import {pure,disciplineSave,protectedFrom,Transition,distance,pay} from './effects.ts'
 import type {Frame,Catalog,Sight} from './effects.ts'
-import {bounded,resolveSource} from './registry.ts'
+import {bounded,resolveSource,damageTypes,type Damage} from './registry.ts'
 import {execute} from './rules.ts'
 import type {Evidence} from './rules.ts'
 import {creatureDamage,creatureSave} from './creatures.ts'
@@ -73,7 +73,7 @@ export function areaSpell(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeo
   return impact(t,spec,true,(id,p)=>(sphere||id!==actor||!!cmd.includeOrigin)&&contains(p),responses,damage)
 }
 
-function impact(t:Transition,spec:Breath,spell:boolean,inside:(id:string,p:Point)=>boolean,
+function impact(t:Transition,spec:Omit<Breath,'length'|'width'>,spell:boolean,inside:(id:string,p:Point)=>boolean,
   responses:ReadonlyMap<string,Response>,damage?:Evidence){
   const {frame:f,catalog:c}=t
   const targets=f.battle.actors.filter(({id})=>{
@@ -124,4 +124,42 @@ function impact(t:Transition,spec:Breath,spell:boolean,inside:(id:string,p:Point
     t.hit(id,value,false,response.focus,t.id+'/focus/'+i,{types:[spec.damage]})
   }
   return {kind:'resolved',frame:t.frame} as const
+}
+
+// Legacy design guidance. The scenario chooses the band, exact DC or attack
+// modifier and exposed targets. Only mundane half-on-save effects enter impact.
+type Severity='Setback'|'Dangerous'|'Deadly'
+function trapProfile(c:Catalog,level:number,danger:Severity){
+  if(c.index.edition!=='2014'||!['Setback','Dangerous','Deadly'].includes(danger)) throw Error('TRAP')
+  function part(key:string){
+    const ids=c.index.progression['trap:'+key]
+    if(ids?.length!==1) throw Error('TRAP_TABLE')
+    return resolveSource(c.index,c.rules.edition,ids[0],c.load)
+  }
+  const limits=part(danger).trap,counts=part(String(bounded(level,1,20))).severity
+  if(!limits||!counts) throw Error('TRAP_TABLE')
+  return {...limits,count:counts[danger]}
+}
+
+export function trapAttack(c:Catalog,level:number,danger:Severity,modifier:number,id:string,
+  armor:number,advantage:boolean,disadvantage:boolean,proof?:Evidence){
+  const {attack,count}=trapProfile(c,level,danger)
+  const result=execute(c.rules,c.index.edition,{op:'d20',purpose:'attack',modifier:bounded(modifier,...attack),
+    target:armor,id,advantage,disadvantage,exhaustion:0},proof)
+  if(typeof result!=='object') throw Error('ATTACK')
+  return {result,count}
+}
+
+export function trapArea(c:Catalog,f:Frame,revision:number,scenario:{
+  level:number,danger:Severity,dc:number,ability:'Dex'|'Con',damage:Damage,targets:readonly string[]
+},responses:ReadonlyMap<string,Response>,proof?:Evidence){
+  const {level,danger,dc,ability,damage,targets}=scenario
+  const {save,count}=trapProfile(c,level,danger)
+  if(!['Dex','Con'].includes(ability)||!damageTypes.includes(damage)) throw Error('TRAP_EFFECT')
+  bounded(targets.length,1,256)
+  const t=new Transition(c,f,revision)
+  const exposed=new Set(targets)
+  if(exposed.size!==targets.length) throw Error('DUPLICATE_TARGET')
+  for(const key of exposed) t.get(key)
+  return impact(t,{ability,damage,count,sides:10,dc:bounded(dc,...save)},false,id=>exposed.has(id),responses,proof)
 }

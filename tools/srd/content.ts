@@ -461,6 +461,25 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         edge('parent',data.parent,['table'])
         const title=rows.get(String(data.parent))!.name
         const cells=data.cells as Record<string,unknown>
+        if(title==='Trap Save DCs and Attack Bonuses'){
+          assert(edition==='2014'&&['Setback','Dangerous','Deadly'].includes(name))
+          const save=/^(\d+)–(\d+)$/.exec(String(cells.save))
+          const attack=/^\+(\d+) to \+(\d+)$/.exec(String(cells.attack))
+          assert(save&&attack)
+          compiled(row).trap={save:[Number(save[1]),Number(save[2])],attack:[Number(attack[1]),Number(attack[2])]}
+          put(index.progression,'trap:'+name,id)
+        }
+        if(title==='Damage Severity by Level'){
+          const span=/^(\d+)(?:st|th)–(\d+)th$/.exec(String(cells.range))
+          assert(edition==='2014'&&span&&Number(span[1])>=1&&Number(span[2])<=20)
+          const dice=(value:unknown)=>{
+            const match=/^(\d+)d10$/.exec(String(value))
+            assert(match)
+            return Number(match[1])
+          }
+          compiled(row).severity={Setback:dice(cells.setback),Dangerous:dice(cells.dangerous),Deadly:dice(cells.deadly)}
+          for(let level=Number(span[1]);level<=Number(span[2]);level++) put(index.progression,'trap:'+level,id)
+        }
         if(title==='Trinkets'){
           assert(edition==='2024'&&typeof cells.trinket==='string'&&cells.trinket.trim())
           const face=Number(cells.roll)

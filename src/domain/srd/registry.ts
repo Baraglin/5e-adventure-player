@@ -118,6 +118,8 @@ export type Casting={
   classes:string[]
 }
 export type SourceRow = {
+  trap?:{save:[number,number],attack:[number,number]}
+  severity?:{Setback:number,Dangerous:number,Deadly:number}
   copper?:number[]
   capacity?:{carry:number,haul:number}
   durability?:Record<'fragile'|'resilient',{average:number,count:number,sides:4|6|8|10}>
