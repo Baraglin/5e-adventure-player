@@ -48,7 +48,7 @@ export type Unit={
   resources:Resources,ready:{spell:string,classId:string,modifier:number}[],
   constitutionSave:number,exhaustion:number,saveAdvantage:boolean,saveDisadvantage:boolean
 }
-export type Frame={attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
+export type Frame={bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
 export type Sight={sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
 
@@ -171,6 +171,7 @@ export class Transition {
     if(c.index.edition!==c.rules.edition||c.index.source!==c.rules.source||previous.battle.source!==c.index.source)
       throw Error('EDITION')
     bounded(previous.time,0,Number.MAX_SAFE_INTEGER)
+    bounded(Object.keys(previous.bags??{}).length,0,256)
     bounded(Object.keys(previous.objects??{}).length,0,256)
     const keys=Object.keys(previous.units)
     bounded(keys.length,1,256)
@@ -286,6 +287,13 @@ export class Transition {
   advance(to:number,endTurn:boolean,recharge?:Evidence,saves:Evidence[]=[],death?:{die:Evidence,wake?:Evidence},boundary:Boundary={}){
     const f=this.frame
     f.time=bounded(to,f.time,Number.MAX_SAFE_INTEGER)
+    for(const bag of Object.values(f.bags??{})){
+      if(bag.dawn!==undefined&&bag.dawn<=to){
+        bag.companions=[]
+        bag.draws=0
+        delete bag.dawn
+      }
+    }
     const old=f.battle
     const actor=old.actors[old.current].id
     const u=this.get(actor)

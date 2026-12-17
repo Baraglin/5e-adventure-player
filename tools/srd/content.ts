@@ -307,6 +307,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         assert.equal((rows.get(String(data.parent))!.data.options as string[])[Number(data.roll)-1],id)
         break
       case 'magicItem': {
+        if(name==='Bag of Tricks') put(index.progression,'bag:item',id)
         const body=lines.slice(...row.span).join(' ')
         const stat=name==='Gauntlets of Ogre Power'?'Strength':name==='Headband of Intellect'?'Intelligence':
           name==='Amulet of Health'?'Constitution':undefined

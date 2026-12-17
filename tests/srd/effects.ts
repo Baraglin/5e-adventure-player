@@ -1,3 +1,4 @@
+import {verifyBags} from './bags.ts'
 import {verifyWeather} from './weather.ts'
 import {verifyObjects} from './objects.ts'
 import {verifyRays} from './rays.ts'
@@ -316,6 +317,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const verified=new Map<string,string>()
   verifyObjects(c,verified)
   verifyWeather(c,verified)
+  verifyBags(c,base,sight,next,verified)
   const dying=structuredClone(base)
   dying.units.b.health={...dying.units.b.health,status:'dying',hp:0}
   const wake={edition,id:'event/0/wake',faces:[2]}

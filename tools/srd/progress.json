@@ -95,7 +95,8 @@
     "object-durability-and-materials",
     "load-limits",
     "weather-and-bag-table-links",
-    "weather-stage-timing"
+    "weather-stage-timing",
+    "bag-draws-commands-and-expiration"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -167,7 +168,7 @@
           "class": 12,
           "classLevel": 240,
           "classSection": 31,
-          "tableRow": 150,
+          "tableRow": 174,
           "table": 1,
           "multiclassSlots": 20,
           "armor": 13,
@@ -185,7 +186,7 @@
         "verifiedByCategory": {
           "inlineDefinition": 1,
           "classSection": 31,
-          "tableRow": 150,
+          "tableRow": 174,
           "table": 1,
           "multiclassSlots": 20,
           "section": 13,
@@ -196,7 +197,7 @@
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1103,
+        "verifiedRows": 1127,
         "registered": 5641,
         "indexed": 5641,
         "byCategory": {
@@ -255,7 +256,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "de05a56a0273528b81ab70473c45200e0f9cd069129397345cbc4fe49771edad"
+        "sourceCoverage": "dcc6dea45ec524275056b6a773cec55487e4fb2dea9759b361fbe92906e02259"
       },
       "pages": 403,
       "differingPages": [
@@ -322,12 +323,12 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1103,
+      "verifiedCompleteEntries": 1127,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "b67d86597f7385256733d7978e5bff2220449d9075d4f4d96a6dc83ce0488be2",
-          "indexBytes": 1486012,
+          "digest": "148fba3fee27a317b64778118b00c669b5a00667df4bf43a73ca9a49967c3d12",
+          "indexBytes": 1486052,
           "partitionBytes": 3487246
         },
         "bytes": 7899,
@@ -389,7 +390,7 @@
           "damageChecks": 4368
         },
         "exercised": {
-          "tableRow": 155,
+          "tableRow": 179,
           "skill": 18,
           "section": 11,
           "inlineDefinition": 2,
@@ -410,7 +411,7 @@
           "legendaryBudget": 30
         },
         "verifiedByCategory": {
-          "tableRow": 155,
+          "tableRow": 179,
           "section": 3,
           "multiclassSlots": 20,
           "levelFeature": 36,
@@ -424,7 +425,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 975,
+        "verifiedRows": 999,
         "registered": 6460,
         "indexed": 6460,
         "byCategory": {
@@ -562,7 +563,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "3be68c8c32f78307c0dd65a00019e03abc552377d73752b5b0f36d4ddc73c8b4"
+        "sourceCoverage": "60ae2d35b6e9148edb3f0d77a6261d021ac01eaef6ee4f9fba4acdab1cb9ae13"
       },
       "pages": 364,
       "differingPages": [],
@@ -631,12 +632,12 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 975,
+      "verifiedCompleteEntries": 999,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "2f18542410e3e0785e0005ab8d6aca82bec407dfe0adcaf2d7710dcf830097e9",
-          "indexBytes": 1666684,
+          "digest": "a1f58ab329976ce8233d367d76ad62957ad36f8ae8cf06a2c085e1183764d385",
+          "indexBytes": 1666724,
           "partitionBytes": 3714659
         },
         "bytes": 7922,
