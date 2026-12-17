@@ -22,7 +22,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
   assert.equal(start.kind,'ready')
   const turn={actor:'a',speed:30,incapacitated:false}
   const maxima=new Map<string,number>()
-  let grips=0,knockdowns=0,simple=0,paired=0,multi=0,ranged=0,dual=0
+  let wounded=0,grips=0,knockdowns=0,simple=0,paired=0,multi=0,ranged=0,dual=0
   for(const action of index.category.creaturePart){
     const row=load(index.primary[action]).values[action]
     if(row.multi){
@@ -61,11 +61,20 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     assert.equal(row.strike.reach,reach)
     assert.deepEqual(row.strike.range,normal?{normal,long}:undefined)
     const bonus=Number(header.split(': ')[1].split(/[ ,]/)[0].replace('−','-'))
-    const form=header.split('(')[1]?.split(' ')[0]
+    const form=header.split('. ')[0].split('(')[1]?.split(' ')[0]
     const prone=header.includes('one prone creature.')
     assert.equal(!!row.strike.requiresProne,prone)
     const victim=prone?{...target,status:conditions(catalog,[row.strike.requiresProne!])}:target
     const intent={...base,target:victim,form,ranged:reach?undefined:{threatened:false},attacker:String(row.data.parent),action,context:{...context,distance:reach||normal}}
+    assert.equal(!!row.strike.advantageAgainstWounded,header.includes('doesn’t have all its Hit Points'))
+    if(row.strike.advantageAgainstWounded){
+      wounded++
+      const injured={...intent,target:{...target,health:{...health,hp:999,temporary:10}}}
+      const proof={edition,id:'a/attack',faces:[1,15]}
+      assert.notEqual(strike(catalog,injured,{attack:proof}).kind,'miss')
+      assert.equal(strike(catalog,{...injured,disadvantage:true},{attack:{...proof,faces:[1]}}).kind,'miss')
+      assert.throws(()=>strike(catalog,intent,{attack:proof}))
+    }
     if(prone) assert.throws(()=>strike(catalog,{...intent,target}),/TARGET_PRONE/)
     if(form){
       assert.throws(()=>strike(catalog,{...intent,form:undefined}),/FORM/)
@@ -153,7 +162,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
-  assert.deepEqual([simple,paired],edition==='2014'?[296,40]:[134,91])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[36,35,7,7,17]:[55,48,13,18,12])
+  assert.deepEqual([simple,paired],edition==='2014'?[296,40]:[137,91])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[36,35,7,7,17]:[56,48,13,18,12])
+  assert.equal(wounded,edition==='2014'?0:3)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }

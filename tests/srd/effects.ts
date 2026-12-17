@@ -735,7 +735,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const prone=project(c,state,'b').status.has('Prone')||project(c,state,'b').status.has('Restrained')
       const frenzy=get(String(row.data.parent)).creature!.traits.frenzy
       const woundedTarget=state.units.b.health.hp<800
-      const attack={edition,id:'event/0/'+i+'/attack',faces:prone||frenzy&&woundedTarget&&(modern||spec.reach)?[15,2]:[15]}
+      const attack={edition,id:'event/0/'+i+'/attack',faces:prone||spec.advantageAgainstWounded&&woundedTarget||frenzy&&woundedTarget&&(modern||spec.reach)?[15,2]:[15]}
       const damage=spec.components.filter(x=>x.dice).map((x,j)=>({edition,id:'event/0/'+i+'/damage/'+j,
         faces:Array(x.dice!.count).fill(x.dice!.sides)}))
       const expected=maxima.get(action)!

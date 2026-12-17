@@ -41,7 +41,8 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   validateHealth(target.health)
   if(target.health.status==='dead'||proof&&!proof.attack) throw Error('STRIKE_CONTEXT')
   const roll=attack(catalog,actor,target.status,context,{id:id+'/attack',target:target.armor,modifier:spec.modifier,
-    advantage:intent.advantage||target.kind==='creature'&&
+    advantage:intent.advantage||!!spec.advantageAgainstWounded&&target.health.hp<target.health.maximum||
+      target.kind==='creature'&&
       bloodFrenzy(catalog,attacker,!!ranged,target.health.hp,target.health.maximum)||packAdvantage(catalog,attacker,allies),
     disadvantage:intent.disadvantage||!!penalty||sunPenalty(catalog,attacker,intent.sunlight,'attack'),exhaustion:intent.exhaustion},proof?.attack)
   if(typeof roll!=='object') throw Error('STRIKE_ROLL')

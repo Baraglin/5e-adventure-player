@@ -92,6 +92,7 @@ export type CreatureStats={
 }
 export const sizes=['Tiny','Small','Medium','Large','Huge','Gargantuan'] as const
 export type Strike={
+  advantageAgainstWounded?:true
   requiresProne?:string
   grapple?:{condition:string,restrained?:string,dc:number,max:typeof sizes[number],parts:number}
   prone?:{condition:string}&({kind:'size',max:typeof sizes[number]}|{kind:'save',dc:number})

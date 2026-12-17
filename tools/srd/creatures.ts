@@ -325,7 +325,9 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   const header=edition==='2014'?
     /^[^.]+\. (Melee or Ranged|Melee|Ranged) Weapon Attack: ([+−-]\d+) to hit, (.+?), one (target|creature|prone creature)\. Hit: (.+)\.$/:
     /^[^.]+\. (Melee or Ranged|Melee|Ranged) Attack Roll: ([+−-]\d+)(?: to hit)?, (.+?\.) Hit: (.+)\.$/
-  const match=header.exec(normalized)
+  const wounded=' (with Advantage if the target doesn’t have all its Hit Points)'
+  const conditional=edition==='2024'&&normalized.includes(wounded+', reach ')
+  const match=header.exec(conditional?normalized.replace(wounded,''):normalized)
   if(!match) return
   const limits=/^(?:reach (\d+) ft\.(?: or )?)?(?:range (\d+)(?:\/(\d+))? ft\.)?$/.exec(match[3])
   if(!limits||!!limits[1]!==match[1].includes('Melee')||!!limits[2]!==match[1].includes('Ranged')) return
@@ -389,6 +391,7 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   }
   assert(components.length<=2)
   return {grapple,prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
+    ...(conditional?{advantageAgainstWounded:true as const}:{}),
     ...(edition==='2014'&&match[4]==='prone creature'?{requiresProne:conditionIds.get('Prone')!}:{}),
     creatureOnly:edition==='2014'&&match[4]!=='target',components}
 }
