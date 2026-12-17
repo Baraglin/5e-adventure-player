@@ -89,6 +89,17 @@ export function verifyMasteries(c:Catalog,player:Frame,sight:Sight,next:(f:Frame
   }
   assert.throws(()=>run(club,'Club','Sap'))
   assert.throws(()=>run(club,'Mace','Sap'))
+  const veteran=structuredClone(club)
+  veteran.units.a.hero!.training.choices=Array(9).fill(veteran.units.a.hero!.training.choices[0])
+  for(const mastery of ['Push','Sap','Slow'] as const){
+    const applied=run(veteran,'Rapier',mastery,mastery==='Push'?{push:{destination:[10,0,0],legal:true}}:{})
+    if(mastery==='Push') assert.equal(applied.units.b.position[0],10)
+    if(mastery==='Sap') assert(applied.units.b.effects.some(e=>e.kind==='sapped'))
+    if(mastery==='Slow') assert.equal(project(c,applied,'b').speed,20)
+  }
+  assert.throws(()=>run(veteran,'Rapier','Topple'))
+  assert.throws(()=>run(veteran,'Handaxe','Slow'))
+  verified.set(c.index.progression['mastery:tactical'][0],'weaponAction')
   const slow=run(club,'Club','Slow')
   const twice=run(slow,'Club','Slow')
   assert.equal(project(c,twice,'b').speed,20)

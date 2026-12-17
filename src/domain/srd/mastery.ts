@@ -4,10 +4,10 @@ import {creatureSave,conditionImmune} from './creatures.ts'
 import {execute,type Evidence} from './rules.ts'
 import {distance,releaseBeyondReach,takeAttack,type Transition,type Unit} from './effects.ts'
 
-export type Technique={instance?:string,mastery?:Mastery,extra?:'light'|'cleave'|'nick',
+export type Technique={hand?:'left'|'right',instance?:string,mastery?:Mastery,extra?:'light'|'cleave'|'nick',
   push?:{destination:Unit['position'],legal:boolean},topple?:Evidence}
 
-type Use=Technique&{weapon:string,actor:string,target:string,start:boolean,proficient:boolean}
+type Use=Technique&{hands:1|2,weapon:string,actor:string,target:string,start:boolean,proficient:boolean}
 
 type Study={feature:string,weapons:readonly string[],proficient:ReadonlySet<string>}
 type Hero=NonNullable<Unit['hero']>
@@ -44,11 +44,17 @@ export function weaponAction(t:Transition,cmd:Use,profile:WeaponProfile,ranged:b
   const get=(id:string)=>resolveSource(c.index,c.rules.edition,id,c.load)
   const {mastery,extra,instance,actor,weapon,target}=cmd
   if(instance!==undefined&&(typeof instance!=='string'||!instance||instance.length>128)) throw Error('INSTANCE')
-  if((mastery||extra)&&(!u.hero||c.index.edition!=='2024'||battle.actors[battle.current].id!==actor||
+  const old=c.index.edition==='2014'
+  if(old&&(mastery||extra&&extra!=='light')) throw Error('TECHNIQUE')
+  if((mastery||extra)&&(!u.hero||battle.actors[battle.current].id!==actor||
     t.view(actor).status.incapacitated)) throw Error('TECHNIQUE')
   if(cmd.push&&mastery!=='Push'||cmd.topple&&mastery!=='Topple') throw Error('RIDER')
   if(mastery){
-    if(profile.mastery?.name!==mastery||mastery==='Nick'&&extra!=='nick'||
+    const swap=profile.mastery?.name!==mastery
+    if(swap&&(!['Push','Sap','Slow'].includes(mastery)||
+      !character(c,'2024').derive(u.hero!.training).features.includes(c.index.progression['mastery:tactical'][0])))
+      throw Error('TACTICAL_MASTER')
+    if(!profile.mastery||mastery==='Nick'&&extra!=='nick'||
       mastery==='Cleave'&&(!instance||ranged)) throw Error('MASTERY')
     const valid=c.index.progression['mastery:feature'].some(feature=>{
       const choices=u.hero!.masteries?.[feature]
@@ -59,6 +65,7 @@ export function weaponAction(t:Transition,cmd:Use,profile:WeaponProfile,ranged:b
     if(!valid) throw Error('MASTERY_TRAINING')
   }
   const turn=f.weaponTurn??={}
+  const light=profile.light&&(!old||!ranged&&cmd.hands===1&&(cmd.hand==='left'||cmd.hand==='right'))
   if(extra){
     if(cmd.start||!instance) throw Error('EXTRA')
     if(extra==='cleave'){
@@ -68,7 +75,7 @@ export function weaponAction(t:Transition,cmd:Use,profile:WeaponProfile,ranged:b
       turn.cleaved=true
       delete turn.cleave
     }else{
-      if(!['light','nick'].includes(extra)||!profile.light||turn.extra||!turn.light?.some(k=>k!==instance)||
+      if(!['light','nick'].includes(extra)||!light||turn.extra||!turn.light?.some(k=>k.instance!==instance&&(!old||k.hand!==cmd.hand))||
         extra==='nick'&&mastery!=='Nick') throw Error('LIGHT')
       if(extra==='light'){
         t.action(actor,'bonus')
@@ -77,13 +84,13 @@ export function weaponAction(t:Transition,cmd:Use,profile:WeaponProfile,ranged:b
       turn.extra=true
     }
     const training=u.hero!.training
-    return {training,sheet:character(c,'2024').derive(training)}
+    return {training,sheet:character(c,c.index.edition).derive(training)}
   }
   const result=takeAttack(t,actor,cmd.start)
-  if(profile.light&&instance&&c.index.edition==='2024'){
+  if(light&&instance){
     const used=turn.light??=[]
     if(used.length>=32) throw Error('LIGHT_LIMIT')
-    used.push(instance)
+    used.push({instance,...(cmd.hand?{hand:cmd.hand}:{})})
   }
   return result
 }
@@ -91,7 +98,7 @@ export function weaponAction(t:Transition,cmd:Use,profile:WeaponProfile,ranged:b
 export function rider(t:Transition,cmd:Use,profile:WeaponProfile,damage:number,dc:number){
   const c=t.catalog,{actor,target,mastery}=cmd
   if(!mastery||!profile.mastery) return
-  const source=profile.mastery.id
+  const source=profile.mastery.name===mastery?profile.mastery.id:c.index.progression['mastery:'+mastery][0]
   const effect={owner:actor,source,until:t.until(actor,'start')}
   const v=t.get(target)
   switch(mastery){

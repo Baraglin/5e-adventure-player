@@ -9,7 +9,7 @@ type Scores=Record<Ability,number>
 type Training='none'|'proficient'|'expertise'
 type Catalog={index:SourceIndex,rules:Artifact,load:(digest:string)=>Partition<Record<string,SourceRow>>}
 type LevelChoice={classId:string,hp:'fixed'|number}
-export type Progression={startingTrinket?:string,edition:Edition,source:string,scores:Scores,choices:LevelChoice[]}
+export type Progression={styles?:Record<string,string>,startingTrinket?:string,edition:Edition,source:string,scores:Scores,choices:LevelChoice[]}
 type ClassStats={classAbilities:Ability[],combination:'any'|'all',hitDie:number,saves:Ability[],levels:string[]}
 
 export function character(catalog:Catalog,edition:Edition) {
@@ -141,8 +141,20 @@ export function character(catalog:Catalog,edition:Edition) {
     }
     if(acquired(edition==='2014'?'Diamond Soul':'Disciplined Survivor'))
       for(const ability of abilities) proficient.add(ability)
+    const styles=new Set<string>()
+    if(state.styles){
+      const picks=Object.entries(state.styles)
+      bounded(picks.length,0,3)
+      for(const [feature,id] of picks){
+        if(!index.progression['style:feature'].includes(feature)||!features.has(feature)) throw Error('STYLE_FEATURE')
+        const style=get(id,edition==='2014'?'classSection':'feat')
+        if(!index.progression['style:'+style.name]?.includes(id)||styles.has(style.name)||
+          edition==='2014'&&get(feature,'classSection').data.owner!==style.data.owner) throw Error('STYLE')
+        styles.add(style.name)
+      }
+    }
     const saves=Object.fromEntries(abilities.map(a=>[a,modifier(scores[a])+(proficient.has(a)?bonus:0)]))
-    return {level,bonus,maximum,hitDice,saves,monkSpeed,discipline,features:[...features],levels:Object.fromEntries(levels),spellSlots,pact}
+    return {level,bonus,maximum,hitDice,saves,styles:[...styles],monkSpeed,discipline,features:[...features],levels:Object.fromEntries(levels),spellSlots,pact}
   }
   function skill(state:Progression,id:string,training:Training,alternate?:Ability) {
     const ability=alternate??get(id,'skill').data.ability as Ability
@@ -228,6 +240,7 @@ export function character(catalog:Catalog,edition:Edition) {
     const adjusted=speed+Number(fast)*10+(unarmored?sheet.monkSpeed:0)
     const result={...armor(state.scores,suit,shield,training,adjusted,ignoreStrengthPenalty),
       surfaces:unarmored&&(edition==='2024'?acquired('Acrobatic Movement'):sheet.levels[index.progression['class:Monk'][0]]>=9)}
+    if(suit!==null&&sheet.styles.includes('Defense')) result.ac++
     if(base===null) return result
     if(suit!==null||!sheet.features.includes(base)||base===monk&&shield!==null) throw Error('AC_BASE')
     let change:number

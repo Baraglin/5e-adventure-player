@@ -108,7 +108,8 @@
     "ordinary-melee-weapon-attacks",
     "ranged-and-thrown-attacks",
     "net-restraint-and-release",
-    "modern-weapon-mastery-properties"
+    "modern-weapon-mastery-properties",
+    "fighter-styles-and-tactical-master"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -179,14 +180,14 @@
           "inlineDefinition": 2,
           "class": 12,
           "classLevel": 240,
-          "classSection": 31,
+          "classSection": 36,
           "tableRow": 247,
           "table": 2,
           "multiclassSlots": 20,
           "armor": 13,
           "weapon": 37,
           "skill": 18,
-          "section": 24,
+          "section": 25,
           "spellListRow": 778,
           "spell": 319,
           "magicItem": 26,
@@ -198,11 +199,11 @@
         },
         "verifiedByCategory": {
           "inlineDefinition": 1,
-          "classSection": 31,
+          "classSection": 36,
           "tableRow": 247,
           "table": 2,
           "multiclassSlots": 20,
-          "section": 13,
+          "section": 14,
           "spell": 37,
           "magicItem": 26,
           "resistanceOption": 30,
@@ -210,7 +211,7 @@
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1201,
+        "verifiedRows": 1207,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -269,7 +270,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "c44a4e333c9d33278ec90c63a6c68c327d28a86150619e4d981da66909dc70f4"
+        "sourceCoverage": "eba2992fdc6137dc78e8afb35495b4cb994d15ac3b9374f64762e577702304e4"
       },
       "pages": 403,
       "differingPages": [
@@ -336,12 +337,12 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1201,
+      "verifiedCompleteEntries": 1207,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "1d5fed242ee3205f0a924da2c061bc4ec7f6664d19a90ddd1f9f903453b0bcbf",
-          "indexBytes": 1495674,
+          "digest": "6ef30f8dd55b78ec82f0fcac4cea7cda01ef4af2d3e6e22a52b78a68227a5cf3",
+          "indexBytes": 1496257,
           "partitionBytes": 3506526
         },
         "bytes": 7899,
@@ -405,14 +406,15 @@
         "exercised": {
           "tableRow": 344,
           "skill": 18,
-          "section": 23,
+          "section": 24,
           "inlineDefinition": 2,
           "multiclassSlots": 20,
           "class": 12,
           "classLevel": 240,
-          "levelFeature": 41,
+          "levelFeature": 42,
           "spellListRow": 870,
           "table": 4,
+          "feat": 4,
           "weapon": 38,
           "armor": 13,
           "gear": 1,
@@ -427,11 +429,12 @@
         },
         "verifiedByCategory": {
           "tableRow": 344,
-          "section": 15,
+          "section": 16,
           "multiclassSlots": 20,
-          "levelFeature": 41,
+          "levelFeature": 42,
           "table": 4,
           "inlineDefinition": 1,
+          "feat": 4,
           "spell": 38,
           "creaturePart": 618,
           "condition": 5,
@@ -440,7 +443,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1182,
+        "verifiedRows": 1188,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -578,7 +581,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "8bbb51e7fbda5c53feea67c3ac71d9234ff50fdf5746e34bd9fa74408dc7fc95"
+        "sourceCoverage": "a5eff92a6db6c1070f319eb36d4c09c5adb95c23011d3e6455b6b9ec3fc6e14f"
       },
       "pages": 364,
       "differingPages": [],
@@ -647,12 +650,12 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1182,
+      "verifiedCompleteEntries": 1188,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "e2a1e2c001f65e179e83be2c82ac652e31b7bd1c90fbeb2857621c766d37b94e",
-          "indexBytes": 1687869,
+          "digest": "cc6ff403b1c2c6296e280316875116373221851da57da00fbf1898a1e75c1f61",
+          "indexBytes": 1688397,
           "partitionBytes": 3743854
         },
         "bytes": 7922,

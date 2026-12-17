@@ -1,3 +1,4 @@
+import {verifyStyles} from './styles.ts'
 import {verifyMasteries} from './mastery.ts'
 import {verifyNet} from './net.ts'
 import {verifyRanged} from './ranged.ts'
@@ -881,6 +882,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const book=structuredClone(player)
   verifyRest(c,player)
   verifyMelee(c,player,sight)
+  verifyStyles(c,player,sight,verified)
   verifyMasteries(c,player,sight,next,verified)
   verifyNet(c,player,sight,next)
   verifyRanged(c,player,sight)

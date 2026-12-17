@@ -11,7 +11,8 @@ import type {Evidence} from './rules.ts'
 type Intent={actor:string,target:string,start:boolean,advantage:boolean,disadvantage:boolean,
   proof?:Evidence,againstCharmer:boolean}&(
   (({kind:'damage'}|Technique&{kind:'weapon',weapon:string,hands:1|2,ability:'Strength'|'Dexterity',
-    proficient:boolean,mounted:boolean,damageProof?:Evidence,shot?:{instance:string,freeHand:boolean,threatened:boolean,landing?:Frame['units'][string]['position']}})&{reaction?:DodgeChoice|Parameters<typeof parry>[2],fearVisible:boolean,canSeeInvisible:boolean,cover:0|2|5,
+    proficient:boolean,mounted:boolean,otherWeapon?:boolean,
+    greatWeapon?:{indices:number[],reroll?:Evidence},damageProof?:Evidence,shot?:{instance:string,freeHand:boolean,threatened:boolean,landing?:Frame['units'][string]['position']}})&{reaction?:DodgeChoice|Parameters<typeof parry>[2],fearVisible:boolean,canSeeInvisible:boolean,cover:0|2|5,
     defenses:Parameters<typeof creatureDamage>[5],focus?:Evidence})|
   (({save:'Str'|'Dex',modifier:number}|{opposed:CheckInput,skill:'Athletics'|'Acrobatics',athletics:number})&(
     {kind:'grapple',hand:string,free:boolean}|{kind:'prone'}|
@@ -89,11 +90,16 @@ function personalAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
   let source=ids[0]
   if(cmd.kind==='weapon'&&cmd.shot&&cmd.instance&&cmd.instance!==cmd.shot.instance) throw Error('INSTANCE')
   const {sheet,training}=cmd.kind==='weapon'&&weapon?weaponAction(t,cmd,weapon,!!shot):takeAttack(t,actor,cmd.start)
-  const reduced=cmd.kind==='weapon'&&!!cmd.extra
+  const styles=sheet.styles
+  const reduced=cmd.kind==='weapon'&&!!cmd.extra&&
+    (cmd.extra==='cleave'||!styles.includes('Two-Weapon Fighting'))
+  const duel=cmd.kind==='weapon'&&!!row?.melee&&cmd.hands===1&&styles.includes('Dueling')
+  if(duel&&typeof cmd.otherWeapon!=='boolean') throw Error('WIELDING')
+  const aim=shot?.ranged&&styles.includes('Archery')?2:0
   if(shot&&cmd.kind==='weapon') expend(t,cmd,shot)
   const strength=Math.floor((training.scores.Strength-10)/2)
   const ability=cmd.kind==='weapon'&&cmd.ability==='Dexterity'?Math.floor((training.scores.Dexterity-10)/2):strength
-  const modifier=ability+(cmd.kind==='weapon'&&!cmd.proficient?0:sheet.bonus)
+  const modifier=ability+aim+(cmd.kind==='weapon'&&!cmd.proficient?0:sheet.bonus)
   const id=t.id+(weapon?'/weapon':'/unarmed')
   const {edition}=c.index
   if(cmd.kind==='damage'||cmd.kind==='weapon'){
@@ -120,14 +126,16 @@ function personalAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
     if(typeof result!=='object') throw Error('ATTACK')
     if(!('success' in result)) return {kind:'roll',request:result} as const
     const graze=cmd.kind==='weapon'&&cmd.mastery==='Graze'&&!result.success
-    if(cmd.kind==='weapon'&&!result.success&&(cmd.damageProof||cmd.topple)) throw Error('UNREQUESTED')
+    if(cmd.kind==='weapon'&&!result.success&&(cmd.damageProof||cmd.topple||cmd.greatWeapon)) throw Error('UNREQUESTED')
     if(result.success||graze){
       const flags={...cmd.defenses,resistant:b.status.resistant||cmd.defenses.resistant}
       const type=weapon?.damage??'Bludgeoning'
       let amount=Math.max(0,1+strength)
-      const bonus=reduced?Math.min(0,ability):ability
+      const bonus=(reduced?Math.min(0,ability):ability)+(duel&&!cmd.otherWeapon?2:0)
       if(graze) amount=Math.max(0,ability)
       else if(cmd.kind==='weapon'&&weapon){
+        if(cmd.greatWeapon&&(!cmd.damageProof||!styles.includes('Great Weapon Fighting')||cmd.hands!==2||
+          !row?.melee||!(weapon.twoHands||weapon.versatile||weapon.lance))) throw Error('GREAT_WEAPON')
         const sides=!shot&&cmd.hands===2&&weapon.versatile?weapon.versatile:weapon.sides
         if(sides===null){
           if(!shot?.fixed||cmd.damageProof) throw Error('FIXED_DAMAGE')
@@ -137,6 +145,24 @@ function personalAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
             critical:!!result.critical,pool:[{count:weapon.count,sides}]},cmd.damageProof)
           if(typeof rolled!=='number') return {kind:'damage',request:rolled} as const
           amount=rolled
+          if(cmd.greatWeapon&&cmd.damageProof){
+            const {indices,reroll}=cmd.greatWeapon
+            const faces=cmd.damageProof.faces.slice()
+            bounded(indices.length,1,faces.length)
+            if(new Set(indices).size!==indices.length||indices.some(i=>!Number.isInteger(i)||i<0||i>=faces.length||faces[i]>2))
+              throw Error('SELECTION')
+            if(edition==='2014'){
+              const request={edition,id:id+'/reroll',purpose:'weaponReroll',sides:indices.map(()=>sides)}
+              if(!reroll) return {kind:'reroll',request} as const
+              if(reroll.edition!==edition||reroll.id!==request.id||!Array.isArray(reroll.faces)||
+                reroll.faces.length!==indices.length) throw Error('ROLL_BINDING')
+              indices.forEach((i,j)=>{faces[i]=bounded(reroll.faces[j],1,sides)})
+            }else{
+              if(reroll) throw Error('UNREQUESTED')
+              indices.forEach(i=>{faces[i]=3})
+            }
+            amount=Math.max(0,bonus+faces.reduce((sum,n)=>sum+n,0))
+          }
         }
       }
       const raw=cmd.reaction&&'uncanny' in cmd.reaction?Math.floor(amount/2):amount

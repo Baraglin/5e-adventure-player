@@ -209,7 +209,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     return {id:r.id,category:r.category,location:r.location,inventoried:true,normalized:true,
       indexed:true,mechanicalStatus:complete?'verified':op?'partial':binding?'primitive-tested':'unclassified',
       handlers,
-      dependencies:index.dependencies[r.id]??[],tests:['content-roundtrip',...(op?handlers.map(h=>(h==='rangedAttack'?'ranged':resolved.get(r.id)===h?'effects':suite)+'/'+h):[]),...(binding?.tests??[])],
+      dependencies:index.dependencies[r.id]??[],tests:['content-roundtrip',...(op?handlers.map(h=>(resolved.get(r.id)===h?'effects':h==='rangedAttack'?'ranged':suite)+'/'+h):[]),...(binding?.tests??[])],
       conformance:complete,verified:complete,finding:complete?null:'review-meaning-and-exceptions'}
   })
   for(const [key,n] of Object.entries(baseline)) assert.equal(counts[key],n,key)

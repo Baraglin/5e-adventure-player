@@ -303,6 +303,16 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         twoHands:props.includes('twohanded'),lance:name==='Lance',
         ...(versatile?{versatile:Number(versatile[1]) as 8|10}:{})}
     }
+    if(category==='levelFeature'&&name==='Tactical Master') put(index.progression,'mastery:tactical',id)
+    if(edition==='2024'&&category==='section'&&['Push','Sap','Slow'].includes(name)&&row.location[0]===90)
+      put(index.progression,'mastery:'+name,id)
+    if(category==='section'&&((edition==='2014'&&name==='Two-Weapon Fighting')||
+      edition==='2024'&&name==='Light'&&row.location[0]===89)) put(index.progression,'attack:light',id)
+    if((category==='levelFeature'||category==='classSection')&&name==='Fighting Style')
+      put(index.progression,'style:feature',id)
+    if((edition==='2024'?category==='feat':category==='classSection')&&
+      ['Archery','Dueling','Great Weapon Fighting','Two-Weapon Fighting','Defense'].includes(name))
+      put(index.progression,'style:'+name,id)
     if(category==='levelFeature'&&name==='Weapon Mastery') put(index.progression,'mastery:feature',id)
     const action=combat[row.location.join(':')]
     if(action){
