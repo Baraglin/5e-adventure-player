@@ -31,6 +31,7 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   const spec=row.strike
   if(!id||id.length>96||!target.id||!spec||row.data.parent!==attacker||index.source!==rules.source)
     throw Error('STRIKE_BINDING')
+  if(spec.requiresProne&&!target.status.has('Prone')) throw Error('TARGET_PRONE')
   if(spec.forms&&(!intent.form||!spec.forms.includes(intent.form))) throw Error('FORM')
   const ranged=intent.ranged
   if(ranged?(!spec.range||typeof ranged.threatened!=='boolean'):!spec.reach) throw Error('ATTACK_MODE')

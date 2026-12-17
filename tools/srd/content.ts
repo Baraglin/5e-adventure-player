@@ -105,6 +105,10 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         put(index.dependencies,row.id,ref)
         put(index.reverse,ref,row.id)
       }
+      if(strike.requiresProne){
+        put(index.dependencies,row.id,strike.requiresProne)
+        put(index.reverse,strike.requiresProne,row.id)
+      }
       if(strike.prone){
         put(index.dependencies,row.id,strike.prone.condition)
         put(index.reverse,strike.prone.condition,row.id)

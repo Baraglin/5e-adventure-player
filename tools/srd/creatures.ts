@@ -321,10 +321,11 @@ export function compileTrait(row:SourceRow,lines:string[],edition:Edition):Trait
 export function compileStrike(row:SourceRow,lines:string[],edition:Edition,conditionIds:Map<string,string>):Strike|undefined{
   if(row.data.section!=='Actions') return
   const body=lines.slice(...row.span).join(' ').replace(/- (?=[a-z])/g,'')
+  const normalized=body.replace(/(\d+) feet\./g,'$1 ft.').replace(/ ft\.\//g,'/').replace(/ ft\. one target\./,' ft., one target.')
   const header=edition==='2014'?
-    /^[^.]+\. (Melee or Ranged|Melee|Ranged) Weapon Attack: ([+−-]\d+) to hit, (.+?), one (target|creature)\. Hit: (.+)\.$/:
+    /^[^.]+\. (Melee or Ranged|Melee|Ranged) Weapon Attack: ([+−-]\d+) to hit, (.+?), one (target|creature|prone creature)\. Hit: (.+)\.$/:
     /^[^.]+\. (Melee or Ranged|Melee|Ranged) Attack Roll: ([+−-]\d+)(?: to hit)?, (.+?\.) Hit: (.+)\.$/
-  const match=header.exec(body)
+  const match=header.exec(normalized)
   if(!match) return
   const limits=/^(?:reach (\d+) ft\.(?: or )?)?(?:range (\d+)(?:\/(\d+))? ft\.)?$/.exec(match[3])
   if(!limits||!!limits[1]!==match[1].includes('Melee')||!!limits[2]!==match[1].includes('Ranged')) return
@@ -376,7 +377,8 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   }
   assert(components.length<=2)
   return {grapple,prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
-    creatureOnly:edition==='2014'&&match[4]==='creature',components}
+    ...(edition==='2014'&&match[4]==='prone creature'?{requiresProne:conditionIds.get('Prone')!}:{}),
+    creatureOnly:edition==='2014'&&match[4]!=='target',components}
 }
 
 export function compileMulti(row:SourceRow,lines:string[],parts:SourceRow[]){

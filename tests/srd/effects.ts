@@ -729,6 +729,8 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     state.units.b.position=[0,0,0]
     for(const [i,action] of sequence.entries()){
       const spec=get(action).strike!
+      if(spec.requiresProne) state.units.b.effects.push({kind:'condition',owner:'a',source:action,
+        id:spec.requiresProne,until:{kind:'permanent'}})
       const start=i===0?id:undefined
       const prone=project(c,state,'b').status.has('Prone')||project(c,state,'b').status.has('Restrained')
       const frenzy=get(String(row.data.parent)).creature!.traits.frenzy

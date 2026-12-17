@@ -55,14 +55,18 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     const text=corpus.lines.slice(...row.span).join(' ').replaceAll('- ','')
     const [header,hit]=text.split(' Hit: ')
     const reach=parseInt(header.split('reach ')[1])||0
-    const [normal,long=normal]=(header.split('range ')[1]??'0').split(' ')[0].split('/').map(Number)
+    const [normal,long=normal]=(header.replace(' ft./','/').split('range ')[1]??'0').split(' ')[0].split('/').map(Number)
     if(normal) ranged++
     if(normal&&reach) dual++
     assert.equal(row.strike.reach,reach)
     assert.deepEqual(row.strike.range,normal?{normal,long}:undefined)
     const bonus=Number(header.split(': ')[1].split(/[ ,]/)[0].replace('−','-'))
     const form=header.split('(')[1]?.split(' ')[0]
-    const intent={...base,form,ranged:reach?undefined:{threatened:false},attacker:String(row.data.parent),action,context:{...context,distance:reach||normal}}
+    const prone=header.includes('one prone creature.')
+    assert.equal(!!row.strike.requiresProne,prone)
+    const victim=prone?{...target,status:conditions(catalog,[row.strike.requiresProne!])}:target
+    const intent={...base,target:victim,form,ranged:reach?undefined:{threatened:false},attacker:String(row.data.parent),action,context:{...context,distance:reach||normal}}
+    if(prone) assert.throws(()=>strike(catalog,{...intent,target}),/TARGET_PRONE/)
     if(form){
       assert.throws(()=>strike(catalog,{...intent,form:undefined}),/FORM/)
       assert.throws(()=>strike(catalog,{...intent,form:'Other'}),/FORM/)
@@ -88,7 +92,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       if(parts.length===1) simple++
       else paired++
     }
-    const evidence=(face:number)=>({edition,id:'a/attack',faces:[face]})
+    const evidence=(face:number)=>({edition,id:'a/attack',faces:prone?[face,1]:[face]})
     assert.equal(strike(catalog,intent).kind,'attack')
     const block=load(index.primary[intent.attacker]).values[intent.attacker]
     if(block.creature?.traits.sun){
@@ -142,7 +146,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
-  assert.deepEqual([simple,paired],edition==='2014'?[290,40]:[132,90])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[35,34,7,7,0]:[55,47,13,17,12])
+  assert.deepEqual([simple,paired],edition==='2014'?[296,40]:[134,91])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[35,35,7,7,0]:[55,48,13,18,12])
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }

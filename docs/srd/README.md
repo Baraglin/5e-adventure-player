@@ -140,3 +140,5 @@ Modern Invulnerability grants one minute of projected all-damage resistance. Lon
 Shatter checks inorganic composition in 2014 and creature type in 2024. Eligible nonmagical objects share the damage roll. Cone of Cold marks only creatures killed by the spell. A trusted world event resolves thawing, with no automatic resurrection.
 
 Thunderwave uses an oriented cube with its origin on a face. Failed saves and unsecured objects entirely inside the volume trigger physical displacement. The world supplies obstruction rulings and routes the 300-foot sound event.
+
+Creature attacks recognize printed feet and abbreviated range variants. Legacy prone-only actions require a currently Prone creature before dice are requested.
