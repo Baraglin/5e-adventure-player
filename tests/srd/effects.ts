@@ -840,9 +840,57 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   assert.equal(wings,modern?0:20)
   assert.equal(detections,modern?0:21)
   assert.equal(legendaryHits,modern?18:20)
-  let interrupted=false
+  let interrupted=false,charges=0
   for(const id of index.category.creaturePart){
     const row=get(id)
+    if(row.chargeAttack){
+      const text=lines.slice(...row.span).join(' ')
+      const feet=parseInt(text.split('at least ')[1])
+      const [count,sides]=text.split('(')[1].match(/\d+/g)!.map(Number)
+      const dc=parseInt(text.split('DC ')[1])
+      const push=text.includes('pushed up to')
+      const action=row.chargeAttack
+      const attack=get(action)
+      assert.ok(text.includes(attack.name.toLowerCase()+' attack'))
+      assert.equal(attack.strike!.charge!.legacy!.source,id)
+      const die=attack.strike!.components[0].dice!
+      const start=structuredClone(base)
+      start.units.a.statblock=String(row.data.parent)
+      start.units.b.strengthSave=dc?dc-10:0
+      start.units.b.position=[feet+1,0,0]
+      start.units.b.health.hp=800
+      start.units.b.armor=1
+      const use=(length:number,face:number,offset?:number)=>{
+        const run=locomotion(c,start,0,'a',{kind:'segment',destination:[length,0,0],feet:length,difficult:false})
+        const hit=length>=feet
+        const faces=Array(die.count).fill(die.sides)
+        if(hit) faces.push(...Array(count).fill(sides))
+        return creatureAttack(c,run,1,sight,{...move,start:action,action,
+          pushTo:offset===undefined?undefined:[feet+1+offset,0,0]},{
+          attack:{edition,id:'event/1/0/attack',faces:[15]},
+          damage:[{edition,id:'event/1/0/damage/0',faces}],
+          save:hit&&dc?{edition,id:'event/1/strength',faces:[face]}:undefined})
+      }
+      const ordinary=use(feet-1,9)
+      assert.equal(ordinary.kind,'hit')
+      assert.equal(ordinary.frame.units.b.health.hp,800-maxima.get(action)!)
+      for(const face of [9,10]){
+        const hit=use(feet,face,push?10:undefined)
+        assert.equal(hit.kind,'hit')
+        assert.equal(hit.frame.units.b.health.hp,800-maxima.get(action)!-count*sides)
+        assert.equal(project(c,hit.frame,'b').status.has('Prone'),!!dc&&face===9)
+        assert.equal(hit.frame.units.b.position[0],feet+1+(push&&face===9?10:0))
+        assert.equal(advance(hit.frame,0,true).chargeTargets,undefined)
+      }
+      if(push){
+        assert.throws(()=>use(feet,9),/CHARGE_PUSH_CHOICE/)
+        assert.throws(()=>use(feet,9,11),/CHARGE_PUSH/)
+        assert.throws(()=>use(feet,9,-1),/CHARGE_PUSH/)
+        assert.equal(use(feet,9,0).kind,'hit')
+      }
+      verified.set(id,'creatureAttack')
+      charges++
+    }
     if(row.trait){
       const creature=structuredClone(base)
       creature.units.a.statblock=String(row.data.parent)
@@ -968,6 +1016,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       }
     }
   }
+  assert.equal(charges,modern?0:12)
   function* attackPaths(){
     for(const id of index.category.creaturePart){
       const row=get(id)
@@ -1058,7 +1107,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.equal(saved.kind,'hit')
         assert.equal(saved.frame.units.b.health.hp,hp-expected+venom.count*venom.sides/2)
       }
-      if(spec.charge&&!row.multi){
+      if(spec.charge&&!spec.charge.legacy&&!row.multi){
         const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
         const feet=parseInt(text.split(' moved ')[1])
         const extra=/extra (\d+) \((\d+)d(\d+)\)/.exec(text)

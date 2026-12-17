@@ -101,7 +101,7 @@ export type Strike={
     {kind:'condition',ids:string[]}|{kind:'immobile'|'noReaction'|'slow'})
   recharge?:5
   followBite?:string
-  charge?:{feet:number,extra?:{count:number,sides:4|6|8},replacement?:Strike['components'][number]}
+  charge?:{feet:number,legacy?:{source:string,dc?:number,condition?:string,push?:number},extra?:{count:number,sides:4|6|8},replacement?:Strike['components'][number]}
   diminished?:Strike['components'][number]
   openingRound?:true
   advantageOnHold?:string
@@ -154,6 +154,7 @@ export type SourceRow = {
   quarters?:number[]
   creation?:{cost:number,minimum:number}[]
   casting?:Casting
+  chargeAttack?:string
   strike?:Strike
   legendary?:{cost:number,wing?:{radius:number,dc:number,bonus:number,prone:string},skill?:string,attack?:string,move:boolean}
   openingPresence?:string

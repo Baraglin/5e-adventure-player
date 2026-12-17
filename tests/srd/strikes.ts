@@ -72,7 +72,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     const timed=printed.includes(' next turn.')
     assert.equal(!!row.strike.timed,timed)
     const moving=printed.includes('straight toward')
-    assert.equal(!!row.strike.charge,moving)
+    assert.equal(!!row.strike.charge&&!row.strike.charge.legacy,moving)
     const hit=moving&&printed.includes(', or ')?printed.split(', or ')[0]+'.':timed?printed.split(/, and the target|\. If the target is a creature, /)[0]+'.':poison?printed.split(/, and the target must make|\. The target must make/)[0]+'.':single
     assert.equal(!!row.strike.venom,poison)
     const [dc,average,nDice,die]=poison?printed.split('DC ')[1].match(/\d+/g)!.map(Number):[0,0,0,0]

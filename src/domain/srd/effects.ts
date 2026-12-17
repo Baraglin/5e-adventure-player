@@ -52,7 +52,7 @@ export type Unit={
   resources:Resources,ready:{spell:string,classId:string,modifier:number}[],
   constitutionSave:number,exhaustion:number,saveAdvantage:boolean,saveDisadvantage:boolean
 }
-export type Frame={run?:{actor:string,from:Point},slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
+export type Frame={chargeTargets?:string[],run?:{actor:string,from:Point},slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
   light?:{instance:string,hand?:'left'|'right'}[],extra?:boolean},loadedShots?:string[],landings?:{weapon:string,actor:string,at:Point,hp?:number}[],bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
 export type Sight={sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
@@ -432,6 +432,7 @@ export class Transition {
       if(u.effects.length===previous) throw Error('ABSENT')
     }
     if(endTurn){
+      delete f.chargeTargets
       delete f.slowAttackSpent
       delete f.weaponTurn
       delete f.series
@@ -817,7 +818,8 @@ export function cover(value:number){
 type StrikeIntent=Parameters<typeof nextStrike>[3]
 type StrikeCommand=Pick<StrikeIntent,'twoHanded'|'ranged'|'action'|'allies'|'advantage'|'disadvantage'|'source'>&
   Pick<Contest,'againstGrappler'|'againstCharmer'|'fearVisible'|'canSeeInvisible'|'coverAC'>&{
-    actor:string,start?:string,followBite?:boolean,target:string,defenses:StrikeIntent['target']['defenses']
+    // The world supplies an unobstructed endpoint, including any terrain restriction.
+    pushTo?:Point,actor:string,start?:string,followBite?:boolean,target:string,defenses:StrikeIntent['target']['defenses']
   }
 
 // Open once with the Action record. Remaining steps are selected only from
@@ -918,7 +920,9 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
   }
   const extra=nextAttack(caster,victim,target)
   let charging=false
-  if(spec?.charge&&t.run?.actor===actor){
+  if(spec?.charge?.legacy){
+    charging=state.battle.actors[state.battle.current].id===actor&&!!state.chargeTargets?.includes(target)
+  }else if(spec?.charge&&t.run?.actor===actor){
     const {from}=t.run
     const traveled=distance(from,caster.position)
     const forward=Math.abs(distance(from,position)-traveled-distance(caster.position,position))<1e-8
@@ -970,6 +974,15 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
       if(typeof save!=='object') throw Error('SAVE')
       if(!('success' in save)) return {kind:'save',roll:save} as const
       falls=!save.success
+    }
+    if(falls&&charging&&spec?.charge?.legacy?.push){
+      const to=cmd.pushTo
+      if(!to) throw Error('CHARGE_PUSH_CHOICE')
+      const moved=distance(victim.position,to)
+      if(moved>spec.charge.legacy.push||Math.abs(distance(caster.position,to)-
+        distance(caster.position,victim.position)-moved)>1e-8) throw Error('CHARGE_PUSH')
+      victim.position=[...to]
+      releaseBeyondReach(t,target)
     }
     if(falls&&victim.statblock&&conditionImmune(c,victim.statblock,rider.condition,{})) falls=false
   }
@@ -1265,11 +1278,28 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
     }
     t.frame.battle=turn(c,f.battle,context,{kind:'move',feet:event.feet,drag,space,stopInside:occupant?.stop,
       difficult:event.difficult||phasing||!!web||!!frozen,crawl:status.has('Prone')})
-    if(c.index.edition==='2024'&&u.statblock){
+    if(u.statblock){
       const prior=t.run?.actor===actor?t.run.from:undefined
       const straight=prior&&Math.abs(distance(prior,event.destination)-distance(prior,u.position)-
         distance(u.position,event.destination))<1e-8
-      t.frame.run={actor,from:prior&&straight?prior:u.position}
+      const from=prior&&straight?prior:u.position
+      t.frame.run={actor,from}
+      if(c.index.edition==='2014'){
+        const id=c.index.progression['charge:'+u.statblock]?.[0]
+        if(id){
+          const charge=resolveSource(c.index,'2014',id,c.load).strike!.charge!
+          const traveled=distance(from,event.destination)
+          if(traveled>=charge.feet){
+            const targets=new Set(t.frame.chargeTargets)
+            for(const [id,target] of [...Object.entries(t.frame.units),...Object.entries(t.frame.objects??{})]){
+              if(id!==actor&&Math.abs(distance(from,target.position)-traveled-distance(event.destination,target.position))<1e-8)
+                targets.add(id)
+            }
+            bounded(targets.size,0,512)
+            t.frame.chargeTargets=[...targets]
+          }
+        }
+      }
     }
     u.position=[...event.destination]
     releaseBeyondReach(t,actor)

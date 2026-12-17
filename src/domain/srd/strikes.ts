@@ -122,7 +122,9 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   })
   // Object destruction and creature death policy belong to the target domain.
   const health=target.kind==='creature'?changeHealth(target.health,{kind:'hit',amount,critical:roll.critical}):undefined
-  return {kind:'hit',roll,components,amount,health,prone:spec.charge&&!charge?undefined:spec.prone} as const
+  const prone=charge?.legacy?.condition?{kind:'save' as const,condition:charge.legacy.condition,dc:charge.legacy.dc!}:
+    spec.charge&&!charge?undefined:spec.prone
+  return {kind:'hit',roll,components,amount,health,prone} as const
 }
 
 type Battle=Parameters<typeof turn>[1]

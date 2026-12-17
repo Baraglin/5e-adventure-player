@@ -243,6 +243,32 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
   const compiled=(row:SourceRow)=>groups.get(Math.floor((row.location[0]-1)/8))![row.id]
   for(const row of sorted){
     if(row.category!=='creaturePart') continue
+    if(edition==='2014'&&row.name==='Charge'){
+      const text=lines.slice(...row.span).join(' ').replace(/- (?=[a-z])/g,'')
+      // The Sea Horse prints “It the target”. Both elk entries specify extra
+      // damage without a separate type, added to the single Ram damage roll.
+      const m=/^Charge\. If the [a-z ]+ moves at least (\d+) feet straight toward a target and then hits it with a (\w+) attack on the same turn, the target takes an extra (\d+) \((\d+)d(4|6|8)\)(?: (\w+))? damage\.(?: (?:If|It) the target is a creature, it must succeed on a DC (\d+) Strength saving throw or be (?:pushed up to (\d+) feet away and )?knocked prone\.)?$/.exec(text)
+      if(!m) continue
+      const parent=rows.get(String(row.data.parent))!
+      const hits=(parent.data.parts as string[]).map(k=>compiled(rows.get(k)!)).filter(p=>p.name.toLowerCase()===m[2])
+      assert(hits.length===1)
+      const attack=hits[0],spec=attack.strike!
+      assert(spec?.components.length===1&&spec.components[0].dice&&!spec.charge&&!spec.prone)
+      assert(m[6]?spec.components[0].damage.toLowerCase()===m[6]:m[2]==='ram')
+      const count=Number(m[4]),sides=Number(m[5]) as 4|6|8
+      assert.equal(Number(m[3]),Math.floor(count*(sides+1)/2))
+      const condition=m[7]?conditionIds.get('Prone'):undefined
+      if(m[7]) assert(condition)
+      spec.charge={feet:Number(m[1]),extra:{count,sides},legacy:{source:row.id,
+        condition,dc:m[7]?Number(m[7]):undefined,push:m[8]?Number(m[8]):undefined}}
+      compiled(row).chargeAttack=attack.id
+      put(index.progression,'charge:'+parent.id,attack.id)
+      for(const ref of [condition,attack.id]) if(ref){
+        put(index.dependencies,row.id,ref)
+        put(index.reverse,ref,row.id)
+      }
+      continue
+    }
     if(row.data.section==='Legendary Actions'){
       const cost=Number(/Costs (\d+) Actions/.exec(row.name)?.[1]??1)
       const text=lines.slice(...row.span).join(' ')
