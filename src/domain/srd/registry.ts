@@ -118,6 +118,7 @@ export type Casting={
   classes:string[]
 }
 export type SourceRow = {
+  tariff?:import('./coins.ts').Tariff
   transport?:import('./transport.ts').Transport
   trap?:{save:[number,number],attack:[number,number]}
   severity?:{Setback:number,Dangerous:number,Deadly:number}

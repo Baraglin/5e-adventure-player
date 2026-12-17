@@ -1,6 +1,6 @@
 import {verifyTransport} from './transport.ts'
 import {verifyTraps} from './traps.ts'
-import {verifyCoins} from './coins.ts'
+import {verifyServices,verifyCoins} from './coins.ts'
 import {verifyBags} from './bags.ts'
 import {verifyWeather} from './weather.ts'
 import {verifyObjects} from './objects.ts'
@@ -323,6 +323,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   verifyTransport(c,verified)
   verifyTraps(c,base,verified)
   verifyCoins(c,verified)
+  verifyServices(c,verified)
   verifyBags(c,base,sight,next,verified)
   const dying=structuredClone(base)
   dying.units.b.health={...dying.units.b.health,status:'dying',hp:0}

@@ -839,7 +839,44 @@ class Source:
         for t in [r for r in self.records if r['category']=='table']:
             name=t['name']
             a,b=t['span']
-            if name=='Airborne and Waterborne Vehicles':b=W.index('Item',a,b)
+            if name=='Airborne and Waterborne Vehicles':
+                # The bottom of the next price column follows the ship rows in reading order.
+                b=W.index('Item',a,b)
+                t['span'][1]=b
+                t['data']['bands']=[i for i in t['data']['bands'] if i<b]
+            if name in ('Food, Drink, and Lodging','Services','Hirelings'):
+                ranges=[(a+3,b)]
+                if not self.old and name=='Food, Drink, and Lodging':
+                    ships=next(row for row in self.records if row['name']=='Airborne and Waterborne Vehicles' and row['category']=='table')
+                    lo,hi=ships['span']
+                    check(lo==b,'food continuation')
+                    start=W.index('Item',lo,hi)
+                    ranges.append((start,hi))
+                    t['data']['continuation']=[start,hi]
+                groups={'Ale':2,'Inn stay (per day)':6,'Inn Stay per Day':6,'Meals (per day)':6,
+                        'Meal':6,'Wine':2,'Wine (bottle)':2,'Coach cab':2,'Hireling':2}
+                remaining=count=0
+                for first,end in ranges:
+                    pos=first
+                    while pos<end:
+                        if W[pos:pos+2]==['Item','Cost']:
+                            pos+=2
+                            continue
+                        if W[pos] in groups:
+                            check(not remaining,'price group')
+                            label=W[pos]
+                            remaining=groups[label]
+                            pos+=1
+                        item=(label+' / ' if remaining else '')+W[pos]
+                        price=W[pos+1]
+                        check(re.fullmatch(r'\d+ [csg]p( per (day|mile))?',price,re.I),item,price)
+                        self.record(pos,pos+2,'tableRow',item,parent=t['id'],cells=dict(product=item,price=price))
+                        remaining=max(0,remaining-1)
+                        count+=1
+                        pos+=2
+                    check(pos==end,'price boundary')
+                check(not remaining and count==({'Services':7,'Hirelings':3}.get(name,20 if self.old else 17)),name,count)
+                continue
             if name=='Spell Scroll Costs':b=W.index('Casting in Armor',a,b)
             if name in ('Level 1 Hit Points by Class','Fixed Hit Points by Class'):
                 start=a+3

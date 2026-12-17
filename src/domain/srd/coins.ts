@@ -41,3 +41,31 @@ export function settle(c:Catalog,buyer:Purse,seller:Purse,priceCopper:number,ten
   if(copper(c,paid)+copper(c,received)!==before) throw Error('BALANCE')
   return {buyer:paid,seller:received}
 }
+
+export type Tariff={currency:typeof coins[number],amount:number}&(
+  {kind:'rate',unit:'day'|'mile'|'each',minimum:boolean}|
+  {kind:'casting',settlement:'village'|'town'|'city'})
+type Service={kind:'rate',unit:'day'|'mile'|'each',quantity:number,agreedCopper?:number}|
+  {kind:'casting',settlement:'village'|'town'|'city',rank:number,componentsCopper:number}
+
+export function fee(c:Catalog,id:string,service:Service){
+  const rate=resolveSource(c.index,c.rules.edition,id,c.load).tariff
+  if(!rate) throw Error('TARIFF')
+  const base=copper(c,{edition:c.index.edition,counts:{cp:0,sp:0,ep:0,gp:0,pp:0,[rate.currency]:rate.amount}})
+  if(rate.kind==='casting'&&service.kind==='casting'){
+    const towns=['village','town','city']
+    const rank=bounded(service.rank,0,9)
+    if(c.index.edition!=='2024'||c.index.progression['castingFee:'+rank]?.[0]!==id||
+      towns.indexOf(service.settlement)<towns.indexOf(rate.settlement)) throw Error('AVAILABILITY')
+    return base+bounded(service.componentsCopper,0,Number.MAX_SAFE_INTEGER-base)
+  }
+  if(rate.kind!=='rate'||service.kind!=='rate'||service.unit!==rate.unit) throw Error('SERVICE_UNIT')
+  const amount=service.agreedCopper??base
+  bounded(amount,base,rate.minimum?2147483647:base)
+  return bounded(amount*bounded(service.quantity,1,2147483647),0,Number.MAX_SAFE_INTEGER)
+}
+
+export function payService(c:Catalog,id:string,service:Service,buyer:Purse,provider:Purse,tender:Counts,change:Counts){
+  const cost=fee(c,id,service)
+  return {...settle(c,buyer,provider,cost,tender,change),receipt:{id,cost,service:{...service}}}
+}

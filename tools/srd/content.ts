@@ -484,6 +484,25 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         edge('parent',data.parent,['table'])
         const title=rows.get(String(data.parent))!.name
         const cells=data.cells as Record<string,unknown>
+        if(cells.product!==undefined||title==='Lifestyle Expenses'){
+          const cost=String(cells.price??cells.dailyPrice)
+          const unit=cost.endsWith('per mile')?'mile':cost.endsWith('per day')||name.includes('per day')||
+            name.includes('per Day')||title==='Lifestyle Expenses'?'day':'each'
+          const minimum=cost.endsWith(' minimum')||name==='Hireling / Skilled'||name==='Skilled hireling'
+          const price=cost==='—'?{amount:0,currency:'gp' as const}:money(cost.replace(/ (per (mile|day)|minimum)$/,''))
+          compiled(row).tariff={kind:'rate',unit,minimum,...price}
+        }
+        if(title==='Spellcasting Services'){
+          assert(edition==='2024')
+          const towns=['Village, town, or city','Town or city only','City only']
+          const location=towns.indexOf(String(cells.availability))
+          assert(location>=0)
+          const settlement=(['village','town','city'] as const)[location]
+          compiled(row).tariff={kind:'casting',settlement,...money(cells.price)}
+          const [low,high=low]=String(cells.spellLevel).replace('Cantrip','0').split('–').map(Number)
+          assert(low>=0&&high>=low&&high<=9)
+          for(let rank=low;rank<=high;rank++) put(index.progression,'castingFee:'+rank,id)
+        }
         if(title==='Mounts and Other Animals'){
           const speed=edition==='2014'?quantity(String(cells.speed).replace(/ ft\.$/,'')):undefined
           compiled(row).transport={kind:'mount',capacity:pounds(cells.capacity),...money(cells.price),

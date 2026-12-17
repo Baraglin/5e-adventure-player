@@ -101,7 +101,8 @@
     "armor-don-and-doff",
     "2024-trinket-grants",
     "2014-trap-ranges-and-half-save-damage",
-    "transport-cargo-vessels-and-repairs"
+    "transport-cargo-vessels-and-repairs",
+    "food-service-and-spellcasting-rates"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -173,7 +174,7 @@
           "class": 12,
           "classLevel": 240,
           "classSection": 31,
-          "tableRow": 213,
+          "tableRow": 247,
           "table": 2,
           "multiclassSlots": 20,
           "armor": 13,
@@ -191,7 +192,7 @@
         "verifiedByCategory": {
           "inlineDefinition": 1,
           "classSection": 31,
-          "tableRow": 213,
+          "tableRow": 247,
           "table": 2,
           "multiclassSlots": 20,
           "section": 13,
@@ -202,9 +203,9 @@
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1167,
-        "registered": 5641,
-        "indexed": 5641,
+        "verifiedRows": 1201,
+        "registered": 5668,
+        "indexed": 5668,
         "byCategory": {
           "legal": 1,
           "frontMatter": 2,
@@ -214,7 +215,7 @@
           "inlineDefinition": 681,
           "subrace": 4,
           "table": 78,
-          "tableRow": 329,
+          "tableRow": 356,
           "class": 12,
           "classSection": 344,
           "classLevel": 240,
@@ -261,7 +262,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "e5f50864d0f28de98d32ab729de7062d00a1054373157caf68e4efc63e91f423"
+        "sourceCoverage": "7f7c990c9b6dd4825f06707e5c59b21fd1f4e4df52e146c9b081b37e67a76ce3"
       },
       "pages": 403,
       "differingPages": [
@@ -328,13 +329,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1167,
+      "verifiedCompleteEntries": 1201,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "0ec2e0336e68be9b57c0d5776fda1ea931099998450e48e81bfc1f300db13420",
-          "indexBytes": 1488496,
-          "partitionBytes": 3490475
+          "digest": "ad359f539598388fa41db4d18395840b642dd0fe8a916d8344e254ff8b60b2bd",
+          "indexBytes": 1495502,
+          "partitionBytes": 3500217
         },
         "bytes": 7899,
         "normalized": 4370,
@@ -395,7 +396,7 @@
           "damageChecks": 4368
         },
         "exercised": {
-          "tableRow": 307,
+          "tableRow": 334,
           "skill": 18,
           "section": 11,
           "inlineDefinition": 2,
@@ -416,7 +417,7 @@
           "legendaryBudget": 30
         },
         "verifiedByCategory": {
-          "tableRow": 307,
+          "tableRow": 334,
           "section": 3,
           "multiclassSlots": 20,
           "levelFeature": 36,
@@ -430,9 +431,9 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1128,
-        "registered": 6460,
-        "indexed": 6460,
+        "verifiedRows": 1155,
+        "registered": 6480,
+        "indexed": 6480,
         "byCategory": {
           "legal": 1,
           "contents": 2,
@@ -441,7 +442,7 @@
           "section": 705,
           "inlineDefinition": 949,
           "table": 194,
-          "tableRow": 421,
+          "tableRow": 441,
           "skill": 18,
           "multiclassSlots": 20,
           "class": 12,
@@ -568,7 +569,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "8417158b651dbcf411f9230121a85650c1c2931b52ca2eb649fa6d5a9c90381b"
+        "sourceCoverage": "93f2eb1feb5a68075d4a87c3698f68d6a64e5251f65bddf56501d9a093fd7cd9"
       },
       "pages": 364,
       "differingPages": [],
@@ -637,13 +638,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1128,
+      "verifiedCompleteEntries": 1155,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "c735cdc6ef3d6dfbabf9b480eae807b8084226e9d3e1da27b58940833b4634f9",
-          "indexBytes": 1671635,
-          "partitionBytes": 3717933
+          "digest": "233b9725dfd8eb22633d2f18e2b84754df9496592d4692f2c44d7dc0fb3a94e9",
+          "indexBytes": 1677223,
+          "partitionBytes": 3725201
         },
         "bytes": 7922,
         "normalized": 4396,
