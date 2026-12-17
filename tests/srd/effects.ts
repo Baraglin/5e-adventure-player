@@ -1,3 +1,4 @@
+import {verifyWave} from './wave.ts'
 import {verifyPotions} from './potions.ts'
 import {verifyStyles} from './styles.ts'
 import {verifyMasteries} from './mastery.ts'
@@ -43,7 +44,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const offensive=['Fire Bolt','Ray of Frost','Shocking Grasp','Sacred Flame','Poison Spray','Chill Touch']
   const areas=['Burning Hands','Lightning Bolt','Fireball','Circle of Death']
   const beams=['Eldritch Blast','Scorching Ray','Guiding Bolt']
-  names.push('Shatter','Cone of Cold',...areas,...beams,'Vicious Mockery','Magic Missile')
+  names.push('Thunderwave','Shatter','Cone of Cold',...areas,...beams,'Vicious Mockery','Magic Missile')
   names.push('Mass Healing Word','Mass Cure Wounds',...offensive)
   const ready=names.map(name=>{
     const row=spell(name)
@@ -327,6 +328,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const verified=new Map<string,string>()
   verifyObjects(c,verified)
   verifyWeather(c,verified)
+  verifyWave(c,base,cmd("Thunderwave",2),verified)
   verifyCrafting(c,verified)
   verifyWorkshop(c,verified)
   verifyTransport(c,verified)

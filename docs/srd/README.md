@@ -138,3 +138,5 @@ For a modern long rest, submit each qualifying interruption through `interruptRe
 Modern Invulnerability grants one minute of projected all-damage resistance. Longevity uses physical age, prior doses and recorded percentile/d6 evidence. Vitality ends Poisoned, clears removable exhaustion and maximizes short-rest Hit Dice for 24 hours. Both Vitality and rests respect the explicit malnutrition and dehydration removal restrictions.
 
 Shatter checks inorganic composition in 2014 and creature type in 2024. Eligible nonmagical objects share the damage roll. Cone of Cold marks only creatures killed by the spell. A trusted world event resolves thawing, with no automatic resurrection.
+
+Thunderwave uses an oriented cube with its origin on a face. Failed saves and unsecured objects entirely inside the volume trigger physical displacement. The world supplies obstruction rulings and routes the 300-foot sound event.

@@ -1,6 +1,6 @@
 import {character} from './character.ts'
 import type {Breath} from './registry.ts'
-import {hurtObject,pure,disciplineSave,protectedFrom,Transition,distance,pay} from './effects.ts'
+import {releaseBeyondReach,hurtObject,pure,disciplineSave,protectedFrom,Transition,distance,pay} from './effects.ts'
 import type {Frame,Catalog,Sight} from './effects.ts'
 import {bounded,resolveSource,damageTypes,type Damage} from './registry.ts'
 import {execute} from './rules.ts'
@@ -96,7 +96,7 @@ export function areaSpell(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeo
 }
 
 function impact(t:Transition,spec:Omit<Breath,'length'|'width'>,spell:boolean,inside:(id:string,p:Point)=>boolean,
-  responses:ReadonlyMap<string,Response>,damage?:Evidence,objects:Parameters<typeof hurtObject>[0][]=[]){
+  responses:ReadonlyMap<string,Response>,damage?:Evidence,objects:Parameters<typeof hurtObject>[0][]=[],failed?:string[]){
   const {frame:f,catalog:c}=t
   const targets=f.battle.actors.filter(({id})=>{
     const u=t.get(id)
@@ -137,6 +137,7 @@ function impact(t:Transition,spec:Omit<Breath,'length'|'width'>,spell:boolean,in
   if(typeof total!=='number') return {kind:'damage',roll:total} as const
   for(const obj of objects) hurtObject(obj,total)
   for(const [i,{id,response,saved,evasion}] of results.entries()){
+    if(!saved) failed?.push(id)
     const amount=saved&&evasion?0:saved||evasion?Math.floor(total/2):total
     const defenses={...response.defenses,immune:response.defenses.immune||spec.damage==='Poison'&&pure(c,t.get(id)),
       resistant:response.defenses.resistant||protectedFrom(t.get(id),spec.damage)||t.view(id).status.resistant}
@@ -194,4 +195,62 @@ export function thaw(c:Catalog,f:Frame,revision:number,target:string,source:stri
     resolveSource(c.index,c.rules.edition,source,c.load).name!=='Cone of Cold') throw Error('STATUE')
   delete u.frozenStatue
   return t.frame
+}
+
+type Wave={normal:Point,right:Point,offset:[number,number],includeOrigin:boolean}
+type Exposure={secured:boolean,entirelyInside:boolean}
+type Displacement={kind:'clear'}|{kind:'ruling',reference:string,destination:Point}
+const dot=(a:Point,b:Point)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+function cube(origin:Point,shape:Wave){
+  const {normal:n,right:r,offset:[x,y]}=shape
+  if(![x,y].every(v=>Number.isFinite(v)&&v>=0&&v<=15)||typeof shape.includeOrigin!=='boolean'||
+    ![n,r].every(v=>v.length===3&&v.every(Number.isFinite)&&Math.abs(dot(v,v)-1)<1e-9)||
+    Math.abs(dot(n,r))>1e-9) throw Error('CUBE')
+  const up:Point=[n[1]*r[2]-n[2]*r[1],n[2]*r[0]-n[0]*r[2],n[0]*r[1]-n[1]*r[0]]
+  return (p:Point)=>{
+    const d:Point=[p[0]-origin[0],p[1]-origin[1],p[2]-origin[2]]
+    return [dot(n,d),dot(r,d)+x,dot(up,d)+y].every(v=>v>=-1e-9&&v<=15+1e-9)
+  }
+}
+
+export function thunderwave(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeof pay>[1]&{dc:number,shape:Wave},
+  world:{clear:Sight['clear'],exposure:(object:string)=>Exposure,
+    push:(kind:'creature'|'object',id:string,from:Point)=>Displacement},
+  responses:ReadonlyMap<string,Response>,damage?:Evidence){
+  const t=new Transition(c,f,revision)
+  const {name,level}=pay(t,cmd)
+  if(name!=='Thunderwave') throw Error('SPELL')
+  const origin=t.get(cmd.actor).position
+  const contains=cube(origin,cmd.shape)
+  const failed:string[]=[]
+  const result=impact(t,{ability:'Con',dc:bounded(cmd.dc,1,99),sides:8,count:level+1,damage:'Thunder'},
+    true,(id,p)=>(id!==cmd.actor||cmd.shape.includeOrigin)&&contains(p)&&world.clear(origin,p),responses,damage,[],failed)
+  if(result.kind!=='resolved') return result
+  const rulings:{kind:'creature'|'object',id:string,reference:string}[]=[]
+  function move(kind:'creature'|'object',id:string,from:Point):Point{
+    const decision=world.push(kind,id,from)
+    const length=distance(origin,from)
+    if(decision.kind==='ruling'){
+      if(typeof decision.reference!=='string'||!decision.reference.trim()||decision.reference.length>128||
+        distance(from,decision.destination)>10+1e-9||Math.abs(distance(origin,decision.destination)-
+          length-distance(from,decision.destination))>1e-8) throw Error('PUSH_RULING')
+      rulings.push({kind,id,reference:decision.reference})
+      return [...decision.destination]
+    }
+    if(!length||decision.kind!=='clear') throw Error('PUSH_DIRECTION')
+    const at=(i:number)=>from[i]+10*(from[i]-origin[i])/length
+    return [at(0),at(1),at(2)]
+  }
+  for(const key of failed){
+    const u=t.get(key)
+    u.position=move('creature',key,u.position)
+  }
+  for(const key of failed) releaseBeyondReach(t,key)
+  for(const [key,obj] of Object.entries(t.frame.objects??{})){
+    if(!contains(obj.position)||!world.clear(origin,obj.position)) continue
+    const exposure=world.exposure(key)
+    if(typeof exposure.secured!=='boolean'||typeof exposure.entirelyInside!=='boolean') throw Error('EXPOSURE')
+    if(!exposure.secured&&exposure.entirelyInside) obj.position=move('object',key,obj.position)
+  }
+  return {...result,boom:{origin:[...origin],radius:300},rulings} as const
 }
