@@ -111,7 +111,8 @@
     "modern-weapon-mastery-properties",
     "fighter-styles-and-tactical-master",
     "champion-critical-and-additional-style",
-    "modern-interruption-rest-credit"
+    "modern-interruption-rest-credit",
+    "longevity-invulnerability-and-vitality"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -425,7 +426,7 @@
           "creaturePart": 618,
           "condition": 14,
           "glossary": 14,
-          "magicItem": 26,
+          "magicItem": 29,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
@@ -441,11 +442,11 @@
           "creaturePart": 618,
           "condition": 5,
           "glossary": 10,
-          "magicItem": 26,
+          "magicItem": 29,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1191,
+        "verifiedRows": 1194,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -583,7 +584,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "0ece1a06245a184e47450ab3e6ac5bc3984e467cfcb22c20948b5f8c7d4c976d"
+        "sourceCoverage": "9a5b07e99cb43e76f1ecc819b0302d85f42ca9c4da310bc66e45a87512c8358c"
       },
       "pages": 364,
       "differingPages": [],
@@ -652,12 +653,12 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1191,
+      "verifiedCompleteEntries": 1194,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "496597da4411befd62b028320c96adf20e2c16ec889c3a4ac05d30004d787a41",
-          "indexBytes": 1688606,
+          "digest": "a7442655db63b339145c733c342e32e1ab8db82e01c7ee180ecef84ff6ebb822",
+          "indexBytes": 1688832,
           "partitionBytes": 3743854
         },
         "bytes": 7922,

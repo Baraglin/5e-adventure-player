@@ -1,6 +1,6 @@
 import {studyWeapons} from './mastery.ts'
 import {character} from './character.ts'
-import {syncMaximum,recoverPools,project,unit} from './effects.ts'
+import {lockedExhaustion,syncMaximum,recoverPools,project,unit} from './effects.ts'
 import type {Frame,Catalog} from './effects.ts'
 import {bounded} from './registry.ts'
 import {execute} from './rules.ts'
@@ -125,6 +125,13 @@ function settleRest(c:Catalog,f:Frame,revision:number,actor:string,log:Ledger,op
     for(const [i,{die,proof}] of choices.entries()){
       if(!Number.isInteger(die)||!Object.hasOwn(stock,die)||stock[die]--<=0) throw Error('HIT_DIE')
       const id='event/'+revision+'/rest/'+i+'/'+die
+      const maximum=modern&&u.effects.some(e=>e.kind==='vitality'&&e.until.kind==='time'&&f.time<e.until.at)
+      if(maximum){
+        if(proof) throw Error('UNREQUESTED')
+        if(!project(c,frame,actor).noHealing) u.health=changeHealth(u.health,{kind:'heal',amount:Math.max(1,die+modifier)})
+        spent.push(die)
+        continue
+      }
       if(!proof) return {kind:'roll',request:{id,edition:c.index.edition,sides:die,quantity:1},
         projectedHP:u.health.hp} as const
       if(proof.id!==id||proof.edition!==c.index.edition||proof.faces.length!==1) throw Error('ROLL_BINDING')
@@ -143,8 +150,7 @@ function settleRest(c:Catalog,f:Frame,revision:number,actor:string,log:Ledger,op
       if(i<0) throw Error('RESTORE_SELECTION')
       spent.splice(i,1)
     }
-    const locked=(u.nutrition?.foodLocks??0)+(u.nutrition?.waterLocks??0)
-    bounded(locked,0,u.exhaustion)
+    const locked=lockedExhaustion(u)
     if((modern||options.foodAndDrink)&&u.exhaustion>locked) u.exhaustion--
     syncMaximum(c,u)
     u.health.temporary=0

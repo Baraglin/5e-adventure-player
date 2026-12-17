@@ -134,3 +134,5 @@ Ordinary weapon attacks support Fighter style bonuses, legacy Great Weapon Fight
 Champion critical thresholds apply to personal weapon and unarmed attack rolls. Additional Fighting Style unlocks at the edition's subclass level and cannot duplicate an existing style.
 
 For a modern long rest, submit each qualifying interruption through `interruptRest` at the triggering boundary before applying its effects. The character retains the exact credited prefix. Resuming requires that prefix, all intervening credits and the extra rest time. The ordinary short-rest resource and Hit Die path handles the credit.
+
+Modern Invulnerability grants one minute of projected all-damage resistance. Longevity uses physical age, prior doses and recorded percentile/d6 evidence. Vitality ends Poisoned, clears removable exhaustion and maximizes short-rest Hit Dice for 24 hours. Both Vitality and rests respect the explicit malnutrition and dehydration removal restrictions.

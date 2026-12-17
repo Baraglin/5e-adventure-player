@@ -1,3 +1,4 @@
+import {verifyPotions} from './potions.ts'
 import {verifyStyles} from './styles.ts'
 import {verifyMasteries} from './mastery.ts'
 import {verifyNet} from './net.ts'
@@ -882,6 +883,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const book=structuredClone(player)
   verifyRest(c,player)
   verifyMelee(c,player,sight)
+  verifyPotions(c,player,sight,verified)
   verifyStyles(c,player,sight,verified)
   verifyMasteries(c,player,sight,next,verified)
   verifyNet(c,player,sight,next)

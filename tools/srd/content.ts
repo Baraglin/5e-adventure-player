@@ -455,6 +455,10 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         assert.equal((rows.get(String(data.parent))!.data.options as string[])[Number(data.roll)-1],id)
         break
       case 'magicItem': {
+        if(edition==='2024'&&['Potion of Invulnerability','Potion of Longevity','Potion of Vitality'].includes(name)){
+          put(index.progression,'dose:'+name.slice(10).toLowerCase(),id)
+          if(name==='Potion of Vitality') edge('condition',conditionIds.get('Poisoned'),['condition'])
+        }
         if(name==='Bag of Tricks') put(index.progression,'bag:item',id)
         const body=lines.slice(...row.span).join(' ')
         const stat=name==='Gauntlets of Ogre Power'?'Strength':name==='Headband of Intellect'?'Intelligence':

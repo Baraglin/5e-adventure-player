@@ -28,7 +28,7 @@ const energies=['Acid','Cold','Fire','Lightning','Thunder'] as const
 type Energy=typeof energies[number]
 type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:string}&(
   | {kind:'condition',id:string,net?:{key:string,hp:number,armor:10},endSave?:number,hold?:{key:string,dc:number|null,reach:number,hand?:string}}
-  | {kind:'falseLife'|'retreat'|'seeInvisible'}
+  | {kind:'invulnerability'|'vitality'|'falseLife'|'retreat'|'seeInvisible'}
   | {kind:'marked'|'mocked'|'sapped'}
   | {kind:'vex',target:string}
   | {kind:'spider'}
@@ -117,6 +117,7 @@ export function project(c:Catalog,f:Frame,key:string){
     }
   }
   const status=conditions(c,[...ids],u.health.hp===0)
+  if(u.effects.some(e=>e.kind==='invulnerability'&&e.until.kind==='time'&&f.time<e.until.at)) status.resistant=true
   let armor=u.armor+(shield?5:0),speed=u.speed
   for(const [k,v] of bonuses) if(k.startsWith('speed:')) speed+=v
   else armor+=v
@@ -148,6 +149,11 @@ function adjustAid(u:Unit,previous:number){
   h.hp=Math.max(0,h.hp+delta)
   h.status=h.hp?'alive':'dying'
   h.successes=h.failures=0
+}
+
+export function lockedExhaustion(u:Unit){
+  const food=bounded(u.nutrition?.foodLocks??0,0,u.exhaustion)
+  return food+bounded(u.nutrition?.waterLocks??0,0,u.exhaustion-food)
 }
 
 export function syncMaximum(c:Catalog,u:Unit){
@@ -891,9 +897,11 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
 
 type Training=Parameters<typeof fighter>[1]
 type Bottle={item:string,quantity:number}&(
+  {kind:'invulnerability'|'longevity'|'vitality'}|
   {kind:'healing',potency:Parameters<typeof drink>[1]['potency']}|
   {kind:'timed',giant?:Parameters<typeof timedDose>[1]['giant']})
 type Hero={
+  physicalAge?:number,longevityDoses?:number,
   masteries?:Record<string,string[]>,
   disciplineSpent?:number,handsSpent?:number,sorcerySpent?:number,restoredSorcery?:boolean,
   interruptedRest?:import('./rest.ts').RestPrefix,
@@ -948,6 +956,33 @@ export function consume(c:Catalog,f:Frame,revision:number,actor:string,instance:
     if(result.kind==='roll') return result
     bottle.quantity=result.remaining
     if(!t.view(actor).noHealing) u.health=result.health
+  }else if(bottle.kind!=='timed'){
+    const kind=bottle.kind,ids=c.index.progression['dose:'+kind]
+    if(c.index.edition!=='2024'||ids?.length!==1||ids[0]!==bottle.item) throw Error('POTION')
+    resolveSource(c.index,'2024',bottle.item,c.load)
+    if(kind==='longevity'){
+      const age=bounded(h.physicalAge!,13,2147483635)
+      const prior=bounded(h.longevityDoses??0,0,2147483646)
+      const sides=prior>0&&prior<10?[100,6]:[6]
+      if(!proof) return {kind:'roll',edition:'2024',id:t.id,sides,purpose:'longevity'} as const
+      if(proof.edition!=='2024'||proof.id!==t.id||!Array.isArray(proof.faces)||proof.faces.length!==sides.length)
+        throw Error('ROLL_BINDING')
+      const older=prior>=10||prior>0&&bounded(proof.faces[0],1,100)<=prior*10
+      const years=6+bounded(proof.faces.at(-1)!,1,6)
+      h.physicalAge=older?age+years:Math.max(13,age-years)
+      h.longevityDoses=prior+1
+    }else{
+      if(proof) throw Error('UNREQUESTED')
+      if(kind==='vitality'){
+        u.exhaustion=lockedExhaustion(u)
+        syncMaximum(c,u)
+        const poison=c.index.dependencies[bottle.item].find(id=>resolveSource(c.index,'2024',id,c.load).category==='condition')
+        if(!poison) throw Error('POISONED')
+        u.effects=u.effects.filter(e=>e.kind!=='condition'||e.id!==poison)
+      }else if(kind!=='invulnerability') throw Error('POTION')
+      t.add(actor,{kind,owner:actor,source:bottle.item,until:{kind:'time',at:f.time+(kind==='vitality'?86400:60)}})
+    }
+    bottle.quantity=bounded(bottle.quantity,1,2147483647)-1
   }else{
     if(proof) throw Error('UNREQUESTED')
     const result=timedDose(c,{...bottle,action,now:t.frame.time})
