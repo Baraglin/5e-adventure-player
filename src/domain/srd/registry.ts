@@ -58,6 +58,7 @@ export type Defense={
 }
 export type Trait=
   | {kind:'magic'|'pack'|'amphibious'|'flyby'|'siege'|'enchanted'}
+  | {kind:'relentless',threshold:number}
   | {kind:'regeneration',mode:'living'|'troll'|'vampire',points:number}
   | {kind:'incorporeal'}
   | {kind:'swarm',member:string}

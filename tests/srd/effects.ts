@@ -950,6 +950,27 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         const occupiedBy={id:'b',stop:false,relation:'hostile' as const}
         assert.equal(locomotion(c,creature,0,'a',{...segment,occupiedBy}).battle.spent,10)
       }
+      if(row.trait.kind==='relentless'){
+        const limit=new Map([['Boar',7],['Giant Boar',10],['Wereboar',14]]).get(get(String(row.data.parent)).name)!
+        assert.equal(row.trait.threshold,limit)
+        creature.units.a.health.hp=limit
+        const tx=new Transition(c,creature,0)
+        tx.hit('a',limit,true)
+        assert.equal(tx.get('a').health.hp,1)
+        assert.equal(tx.get('a').relentlessSpent,true)
+        for(const rest of ['short','long'] as const){
+          const recovered=recoverPools(c,tx.frame,tx.frame.revision,'a',rest)
+          const next=new Transition(c,recovered,recovered.revision)
+          next.hit('a',1,false)
+          assert.equal(next.get('a').health.hp,1)
+        }
+        tx.hit('a',1,false)
+        assert.equal(tx.get('a').health.hp,0)
+        const heavy=new Transition(c,creature,0)
+        heavy.hit('a',limit+1,false)
+        assert.equal(heavy.get('a').health.hp,0)
+        assert.equal(heavy.get('a').relentlessSpent,undefined)
+      }
       if(row.trait.kind==='regeneration'){
         const text=lines.slice(...row.span).join(' ').toLowerCase()
         const amount=Number(text.split('regains ')[1].split(' ')[0])

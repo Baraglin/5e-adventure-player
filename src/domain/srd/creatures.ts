@@ -280,6 +280,11 @@ export function swarmMember(c:Catalog,id:string){
   return entry?.kind==='swarm'?entry.member:null
 }
 
+export function relentless(c:Catalog,id:string){
+  const entry=trait(c,id,'relentless')
+  return entry?.kind==='relentless'?entry.threshold:0
+}
+
 export function regeneration(c:Catalog,id:string){
   const entry=trait(c,id,'regeneration')
   if(entry?.kind==='regeneration') return entry

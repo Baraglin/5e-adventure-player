@@ -3,7 +3,7 @@ import {exchange,restoreSorcery} from './sorcery.ts'
 import {execute} from './rules.ts'
 import type {Damage} from './registry.ts'
 import {damageTypes,sizes} from './registry.ts'
-import {regeneration,incorporeal,swarmMember,sunPenalty,reactive,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
+import {relentless,regeneration,incorporeal,swarmMember,sunPenalty,reactive,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
 import {character,changeSlots,spellTraining,prepareClass} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {turn} from './combat.ts'
@@ -46,7 +46,7 @@ export type Unit={
   nutrition?:Nutrition,exhaustionLoss?:number,regenerationBlocked?:boolean,insideObject?:boolean,
   wakeAt?:number,diedAt?:number,diamonds?:Record<string,number>,deathModifier?:number,
   falling?:{feet:number,remaining:number,round?:number,slow?:boolean,expires?:number},
-  size?:typeof sizes[number],strengthSave?:number,hero?:Hero,discharged?:string,spikesSpent?:number,legendary?:{spent:number,round:number,turn:number},
+  size?:typeof sizes[number],strengthSave?:number,hero?:Hero,discharged?:string,relentlessSpent?:true,spikesSpent?:number,legendary?:{spent:number,round:number,turn:number},
   statblock?:string,form?:string,health:Health,type:'undead'|'construct'|'other',position:Point,speed:number,armor:number,
   focus:Parameters<typeof concentrate>[1],effects:Effect[],
   resources:Resources,ready:{spell:string,classId:string,modifier:number}[],
@@ -290,7 +290,12 @@ export class Transition {
       if(regen.mode==='troll'?origin.types.some(d=>d==='Acid'||d==='Fire'):
         origin.holyWater||origin.types.includes('Radiant')) u.regenerationBlocked=true
     }
+    const before=u.health.hp
     u.health=changeHealth(u.health,{kind:'hit',amount,critical})
+    if(before&&!u.health.hp&&u.statblock&&!u.relentlessSpent&&amount<=relentless(this.catalog,u.statblock)){
+      u.health={...u.health,hp:1,status:'alive',successes:0,failures:0}
+      u.relentlessSpent=true
+    }
     if(amount>0) u.effects=u.effects.filter(e=>e.kind!=='condition'||e.breathStage!=='sleep')
     if(regen?.mode==='troll'&&!u.health.hp) u.health={...u.health,status:'stable',successes:0,failures:0}
     if(u.health.status==='dead') u.diedAt=this.frame.time
@@ -1204,6 +1209,7 @@ export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest
   if(u.hero&&(c.index.edition==='2024'||meditationSeconds>=1800)) delete u.hero.disciplineSpent
   if(rest==='long'&&u.hero) delete u.hero.handsSpent
   if(rest==='long') delete u.spikesSpent
+  delete u.relentlessSpent
   delete u.discharged
   const r=u.resources
   r.spent=changeSlots(r.capacity,r.spent,{kind:rest==='short'?'shortRest':'longRest'})

@@ -100,7 +100,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     .filter(([k])=>k.startsWith('fighter:')&&k!=='fighter:class')
     .map(([k,v])=>[v[0],k.slice(8)]))
   assert.equal(fighterBindings.size,edition==='2014'?4:9)
-  const traitHandlers={incorporeal:'incorporeal',regeneration:'regeneration',swarm:'swarmMember',sun:'sunPenalty',stone:'creatureSkill',appearance:'appearance',illumination:'illumination',
+  const traitHandlers={relentless:'relentless',incorporeal:'incorporeal',regeneration:'regeneration',swarm:'swarmMember',sun:'sunPenalty',stone:'creatureSkill',appearance:'appearance',illumination:'illumination',
     parry:'parryBonus',reactive:'reactive',echo:'senses',devil:'senses',webSense:'webContact',ice:'iceWalk',amorphous:'amorphousPassage',
     frenzy:'bloodFrenzy',leap:'standingLeap',web:'webContact',flyby:'flyby',siege:'strikeTraits',enchanted:'strikeTraits',
     magic:'creatureSave',pack:'packAdvantage',keen:'creatureSkill',spider:'spiderClimb',

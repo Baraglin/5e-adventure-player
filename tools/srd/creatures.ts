@@ -170,6 +170,11 @@ function mobility(data:SourceRow['data']){
 
 export function compileTrait(row:SourceRow,lines:string[],edition:Edition):Trait|undefined{
   const {name}=row
+  if(edition==='2014'&&name==='Relentless (Recharges after a Short or Long Rest)'){
+    const match=/^If the (?:were)?boar takes (\d+) damage or less that would reduce it to 0 hit points, it is reduced to 1 hit point instead\.$/.exec(lines.slice(...row.span).join(' ').slice(name.length+2))
+    assert(match)
+    return {kind:'relentless',threshold:Number(match[1])}
+  }
   if(!/^(Regeneration$|Incorporeal Movement$|Swarm$|Illumination$|False Appearance$|Stone Camouflage$|Sunlight Sensitivity$|Parry$|Reactive$|Devil’s Sight|Echolocation|Web Sense|Blood Frenzy|Ice Walk|Amorphous|Flyby|Magic Weapons|Siege Monster|Standing Leap|Web Walker|Magic Resistance|Pack Tactics|Amphibious|Water Breathing|Spider Climb|Legendary Resistance|Keen |Hold Breath)/.test(name)) return
   const body=lines.slice(...row.span).join(' ').replaceAll('- ','').toLowerCase()
   if(name==='Regeneration'){
