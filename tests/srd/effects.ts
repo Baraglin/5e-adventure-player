@@ -1,4 +1,4 @@
-import {verifyCrafting} from './crafting.ts'
+import {verifyCrafting,verifyWorkshop} from './crafting.ts'
 import {verifyTransport} from './transport.ts'
 import {verifyTraps} from './traps.ts'
 import {verifyServices,verifyCoins} from './coins.ts'
@@ -322,6 +322,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   verifyObjects(c,verified)
   verifyWeather(c,verified)
   verifyCrafting(c,verified)
+  verifyWorkshop(c,verified)
   verifyTransport(c,verified)
   verifyTraps(c,base,verified)
   verifyCoins(c,verified)

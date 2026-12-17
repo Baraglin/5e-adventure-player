@@ -118,3 +118,5 @@ Transport purchases settle printed prices. Teams use unique animal instances, pr
 Food, lodging and service rows use printed billing units and settle against separate purses. Skilled pay and legacy aristocratic living costs are minima. Modern spellcasting fees require a qualifying settlement and explicit component cost. The modern food table retains its continuation coordinates after the intervening ship table.
 
 Modern inscription uses a dedicated project budget, trusted workdays, a validated daily repertoire and matching component sets. Completion debits the budget and consumed components and records spell statistics. Brewing spends Herbalism Kit materials. Scroll activation and scheduling conflicts across projects remain separate checks.
+
+Modern workshop projects use fixed equipment prices, half-cost materials in whole copper and eight-hour shifts. Final labor is expressed in worker-minutes divided by simultaneous workers. Trusted rulings bind unlisted tools and additional assistants to the item and tool. Variable prices, ammunition subtypes and magical items do not use this work path.

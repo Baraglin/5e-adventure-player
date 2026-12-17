@@ -118,6 +118,7 @@ export type Casting={
   classes:string[]
 }
 export type SourceRow = {
+  recipe?:{currency:'gp'|'sp'|'cp',amount:number,tools:string[]}
   scroll?:{days:number,gp:number}
   tariff?:import('./coins.ts').Tariff
   transport?:import('./transport.ts').Transport

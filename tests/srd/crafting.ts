@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {brew,scribe} from '../../src/domain/srd/crafting.ts'
+import {brew,scribe,craft} from '../../src/domain/srd/crafting.ts'
 import {spellTraining} from '../../src/domain/srd/character.ts'
 import {resolveSource} from '../../src/domain/srd/registry.ts'
 import type {Catalog} from '../../src/domain/srd/effects.ts'
@@ -59,4 +59,47 @@ export function verifyCrafting(c:Catalog,verified:Map<string,string>){
     assert.equal(result.supplies.inscriptionGP,0)
     verified.set(progression['scroll:'+rank][0],'scribe')
   }
+}
+
+export function verifyWorkshop(c:Catalog,verified:Map<string,string>){
+  const {edition,progression,category}=c.index
+  const find=(kind:string,name:string)=>category[kind].find(id=>resolveSource(c.index,edition,id,c.load).name===name)!
+  const smith=find('tool','Smith’s Tools'),item=find('armor','Plate Armor')
+  const solo={id:'a',proficient:true}
+  const job={day:1,item,tool:smith,toolPresent:true,minutes:480,materialsCopper:75000,workers:[solo]}
+  if(edition==='2014'){
+    assert.throws(()=>craft(c,job),/CRAFT_RULE/)
+    return
+  }
+  assert.throws(()=>craft(c,{...job,toolPresent:false}),/TOOL/)
+  assert.throws(()=>craft(c,{...job,workers:[solo,solo]}),/WORKER/)
+  assert.throws(()=>craft(c,{...job,workers:[solo,{id:'b',proficient:false}]}),/WORKER/)
+  assert.throws(()=>craft(c,{...job,materialsCopper:74999}))
+  assert.throws(()=>craft(c,{...job,minutes:479}))
+  const plate=craft(c,job)
+  assert(plate.kind==='working')
+  assert.equal(plate.materialsCopper,0)
+  assert.equal(plate.project.remainingMinutes,149*480)
+  assert.throws(()=>craft(c,job,plate.project),/PROJECT/)
+  const bow={...job,item:find('weapon','Heavy Crossbow'),tool:find('tool','Woodcarver’s Tools'),
+    materialsCopper:2500,workers:[solo,{id:'b',proficient:true}]}
+  const first=craft(c,bow)
+  assert(first.kind==='working')
+  const second=craft(c,{...bow,day:4,materialsCopper:0},first.project)
+  assert(second.kind==='working')
+  assert.deepEqual(craft(c,{...bow,day:9,materialsCopper:0,minutes:240},second.project),
+    {kind:'complete',item:bow.item,materialsCopper:0,workerMinutes:480,workers:2})
+  for(const [kind,name] of [['weapon','Club'],['weapon','Whip'],['armor','Hide Armor'],['weapon','Pistol']])
+    assert.throws(()=>craft(c,{...job,item:find(kind,name)}),/TOOL/)
+  const club={...bow,item:find('weapon','Club'),materialsCopper:5}
+  assert.equal(craft(c,club).materialsCopper,0)
+  assert.equal(craft(c,{...club,tool:find('tool','Carpenter’s Tools')}).kind,'complete')
+  const party={...club,workers:[...club.workers,{id:'c',proficient:true}]}
+  assert.throws(()=>craft(c,party),/ASSISTANCE_RULING/)
+  const assisted=craft(c,{...party,assistance:{authority:'scenario',item:club.item,tool:club.tool,reference:'forge',maximum:3}})
+  assert(assisted.kind==='complete'&&assisted.workerMinutes===480&&assisted.workers===3)
+  const shield={...job,item:find('armor','Shield')}
+  assert.throws(()=>craft(c,shield),/TOOL_RULING/)
+  assert.equal(craft(c,{...shield,assignment:{authority:'authorized',item:shield.item,tool:smith,reference:'smith'}}).kind,'complete')
+  for(const key of ['Tools','Raw Materials','Time']) verified.set(progression['work:'+key][0],'craft')
 }

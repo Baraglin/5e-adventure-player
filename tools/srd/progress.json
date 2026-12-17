@@ -103,7 +103,8 @@
     "2014-trap-ranges-and-half-save-damage",
     "transport-cargo-vessels-and-repairs",
     "food-service-and-spellcasting-rates",
-    "scroll-scribing-and-potion-brewing"
+    "scroll-scribing-and-potion-brewing",
+    "fixed-price-workshop-shifts"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -399,7 +400,7 @@
         "exercised": {
           "tableRow": 344,
           "skill": 18,
-          "section": 12,
+          "section": 15,
           "inlineDefinition": 2,
           "multiclassSlots": 20,
           "class": 12,
@@ -419,7 +420,7 @@
         },
         "verifiedByCategory": {
           "tableRow": 344,
-          "section": 4,
+          "section": 7,
           "multiclassSlots": 20,
           "levelFeature": 36,
           "table": 4,
@@ -432,7 +433,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1166,
+        "verifiedRows": 1169,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -570,7 +571,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "9ee41ac4a76bde42e19e9a38e01dc0f8819fb46195e9a77d72056b669874e495"
+        "sourceCoverage": "7d24af9cdd892a8252877053a458a481f31db0c08783667aaa22b646ffd959a5"
       },
       "pages": 364,
       "differingPages": [],
@@ -639,13 +640,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1166,
+      "verifiedCompleteEntries": 1169,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "08fb60479444d87ca960b620ead53aa3dc020c2045dbd0b1703c03ae8d31a390",
-          "indexBytes": 1677791,
-          "partitionBytes": 3725482
+          "digest": "8d706b8d34cdf6be4eff404617c315e38038c17c0ef4cdfd0fc53c4ba99428b8",
+          "indexBytes": 1684988,
+          "partitionBytes": 3734796
         },
         "bytes": 7922,
         "normalized": 4396,

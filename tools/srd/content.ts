@@ -87,7 +87,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     put(index.names,name.normalize('NFC').toLowerCase(),id)
     const group=Math.floor((page-1)/8)
     if(!groups.has(group)) groups.set(group,{})
-    groups.get(group)![id]=category==='spell'?{...row,casting:compileCasting(row,edition,lines)}:category==='statblock'?{...row,creature:compileStats(row,edition,skillIds,conditionIds)}:category==='table'||category==='tableRow'||category==='armor'?{...row}:row
+    groups.get(group)![id]=category==='spell'?{...row,casting:compileCasting(row,edition,lines)}:category==='statblock'?{...row,creature:compileStats(row,edition,skillIds,conditionIds)}:category==='table'||category==='tableRow'||category==='armor'||category==='weapon'||category==='gear'?{...row}:row
     coverage[start]++
     coverage[end]--
   }
@@ -198,6 +198,35 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       put(index.reverse,key,row.id)
     }
   }
+  // Match printed tool lists once. Preserve all alternatives and explicit class exceptions.
+  const craftTools=new Map<string,string[]>()
+  if(edition==='2024'){
+    const goods=sorted.filter(r=>['weapon','armor','gear'].includes(r.category))
+    const names=new Map(goods.map(r=>[r.name.split(', ').reverse().join(' '),r]))
+    for(const tool of sorted.filter(r=>r.category==='tool')){
+      const list=lines.slice(...tool.span).join(' ').replaceAll('- ','').split('Craft: ')[1]
+      if(!list) continue
+      for(const token of list.split(/, (?![^()]*\))/)){
+        const matches=token==='Any Melee weapon (except Club, Greatclub, Quarterstaff, and Whip)'?
+          goods.filter(r=>r.category==='weapon'&&String(r.data.group).includes('Melee')&&
+            !['Club','Greatclub','Quarterstaff','Whip'].includes(r.name)):
+          token==='Ranged weapons (except Pistol, Musket, and Sling)'?
+          goods.filter(r=>r.category==='weapon'&&String(r.data.group).includes('Ranged')&&
+            !['Pistol','Musket','Sling'].includes(r.name)):
+          token==='Medium armor (except Hide)'||token==='Heavy armor'?
+          goods.filter(r=>r.category==='armor'&&String(r.data.group).startsWith(token.split(' ')[0])&&r.name!=='Hide Armor'):
+          names.has(token)?[names.get(token)!]:[]
+        if(!matches.length){
+          assert(['Spell Scroll','Firearm Bullets','Sling Bullets','Arrows','Bolts','Needles'].includes(token),token)
+          continue
+        }
+        for(const target of matches){
+          if(!craftTools.has(target.id)) craftTools.set(target.id,[])
+          craftTools.get(target.id)!.push(tool.id)
+        }
+      }
+    }
+  }
   let depth=0
   for(let j=0;j<lines.length;j++){
     depth+=coverage[j]
@@ -218,6 +247,17 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       for(const value of values) {
         assert.equal(rows.get(value)?.category,expected)
         assert.equal(rows.get(value)?.data.parent,id)
+      }
+    }
+    if(edition==='2024'&&category==='section'&&['Crafting Nonmagical Items','Tools','Raw Materials','Time'].includes(name)&&
+      row.location[0]===103) put(index.progression,'work:'+name,id)
+    if(edition==='2024'&&['weapon','armor','gear'].includes(category)&&
+      !['Potion of Healing','Holy Water'].includes(name)&&!name.startsWith('Spell Scroll')){
+      const cost=(data.columns as Record<string,string>).Cost
+      if(cost!=='Varies'){
+        const tools=craftTools.get(id)??[]
+        for(const tool of tools) edge('craftTool',tool,['tool'])
+        compiled(row).recipe={...money(cost),tools}
       }
     }
     const action=combat[row.location.join(':')]
