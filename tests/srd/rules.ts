@@ -180,7 +180,7 @@ const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candid
     'champion-survivor-rogue-saves-elusive','monk-discipline-and-class-movement',
     'uncanny-dodge','monk-condition-removal-and-purity','nutrition-and-exhaustion-locks',
     'independent-ray-attacks-and-next-roll-effects','magic-missile-grouping-and-shield',
-    'object-durability-and-materials','load-limits','weather-and-bag-table-links','weather-stage-timing','bag-draws-commands-and-expiration','coin-tables-and-settlement','armor-don-and-doff','2024-trinket-grants','2014-trap-ranges-and-half-save-damage','transport-cargo-vessels-and-repairs','food-service-and-spellcasting-rates','scroll-scribing-and-potion-brewing','fixed-price-workshop-shifts','ordinary-melee-weapon-attacks','ranged-and-thrown-attacks','net-restraint-and-release','modern-weapon-mastery-properties','fighter-styles-and-tactical-master','champion-critical-and-additional-style'],
+    'object-durability-and-materials','load-limits','weather-and-bag-table-links','weather-stage-timing','bag-draws-commands-and-expiration','coin-tables-and-settlement','armor-don-and-doff','2024-trinket-grants','2014-trap-ranges-and-half-save-damage','transport-cargo-vessels-and-repairs','food-service-and-spellcasting-rates','scroll-scribing-and-potion-brewing','fixed-price-workshop-shifts','ordinary-melee-weapon-attacks','ranged-and-thrown-attacks','net-restraint-and-release','modern-weapon-mastery-properties','fighter-styles-and-tactical-master','champion-critical-and-additional-style','modern-interruption-rest-credit'],
   sourceInventory:'page-complete, five signature families reconciled, semantic denominator open',registration:'open',mechanics:'open',
   indexes:'source partitions and primitive bindings',conformance:'partial, see content.verifiedByCategory and creatureChecks',editions:editionsReport,
   findings:['2024 publisher conflicts: Flaming Sphere school, Mind Spike and Phantasmal Force lists, Young White Dragon unsigned save. Archmage printed XP differs from CR table',
@@ -188,7 +188,7 @@ const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candid
     'normalize and index remaining entries with edition-specific rules and adjudication evidence',
     'complete character, dice, combat, spells, equipment and all other mechanics',
     'complete exceptional stacking, remaining interrupts beyond Shield and Parry, action riders, object recovery and class features',
-    'rest: interrupted short credits, sleep projection, restoration of reduced abilities and maximum HP, exceptional rest features',
+    'rest: sleep projection, restoration of reduced abilities and maximum HP, exceptional rest features',
     'complete AMP integration, interaction tests and full-catalogue performance qualification']}
 const file='tools/srd/progress.json'
 const serialized=JSON.stringify(manifest,null,2)+'\n'

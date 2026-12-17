@@ -896,6 +896,7 @@ type Bottle={item:string,quantity:number}&(
 type Hero={
   masteries?:Record<string,string[]>,
   disciplineSpent?:number,handsSpent?:number,sorcerySpent?:number,restoredSorcery?:boolean,
+  interruptedRest?:import('./rest.ts').RestPrefix,
   spentDice?:number[],lastLongRest?:number,restCredit?:number,
   land?:string,arcaneDay?:number,training:Training,maximum:Training['scores'],spent:Parameters<ReturnType<typeof fighter>['wind']>[0],
   bottles:Record<string,Bottle>,doses:ReturnType<typeof timedDose>['effect'][],

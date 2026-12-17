@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import type {Catalog,Frame} from '../../src/domain/srd/effects.ts'
-import {finishRest,restWindow} from '../../src/domain/srd/rest.ts'
+import {finishRest,interruptRest,restWindow} from '../../src/domain/srd/rest.ts'
 
 export function verifyRest(c:Catalog,player:Frame){
   const {edition}=c.index
@@ -36,6 +36,44 @@ export function verifyRest(c:Catalog,player:Frame){
   const long={kind:'long',start:3600,startingHP:30,segments:[sleep,light]} as const
   assert.throws(()=>restWindow(c,{...long,startingHP:0}),/REST_START/)
   const interrupted={...long,segments:[sleep,{kind:'damage' as const,seconds:0},light]}
+  const prefix={...long,segments:interrupted.segments.slice(0,2)}
+  const stopped=structuredClone(f)
+  stopped.time=25200
+  stopped.units.a.hero!.spent.wind=2
+  if(!modern) assert.throws(()=>interruptRest(c,stopped,0,'a',prefix),/REST_INTERRUPT/)
+  else{
+    for(const seconds of [3599,3600]){
+      const trial={...prefix,segments:[{kind:'light',seconds},{kind:'initiative',seconds:0}]} as const
+      const settle=()=>interruptRest(c,{...stopped,time:trial.start+seconds},0,'a',trial)
+      if(seconds===3599) assert.throws(settle,/REST_INTERRUPT/)
+      else assert.equal(settle().kind,'resolved')
+    }
+    const pending=interruptRest(c,stopped,0,'a',prefix,{spend:[{die:10}]})
+    assert.equal(pending.kind,'roll')
+    assert.equal(stopped.units.a.hero!.spent.wind,2)
+    const paid=interruptRest(c,stopped,0,'a',prefix,{spend:[proof(0,7)]})
+    assert(paid.kind==='resolved')
+    assert.equal(paid.frame.units.a.health.hp,36)
+    assert.equal(paid.frame.units.a.hero!.spent.wind,1)
+    assert.throws(()=>interruptRest(c,paid.frame,1,'a',prefix))
+    const continued=structuredClone(paid.frame)
+    continued.time+=3600
+    const twice={...long,segments:[...prefix.segments,{kind:'sleep',seconds:3600},{kind:'initiative',seconds:0}]} as const
+    assert.throws(()=>interruptRest(c,continued,1,'a',{...twice,segments:[sleep,{kind:'spell',seconds:0},...twice.segments.slice(2)]}))
+    const paidAgain=interruptRest(c,continued,1,'a',twice)
+    assert(paidAgain.kind==='resolved')
+    assert.equal(paidAgain.frame.units.a.hero!.spent.wind,0)
+    const complete={...twice,segments:[...twice.segments,light,{kind:'sleep',seconds:3600}]} as const
+    const end=restWindow(c,complete).end
+    continued.time=end
+    assert.throws(()=>finishRest(c,continued,1,'a',complete))
+    paidAgain.frame.time=end
+    const done=finishRest(c,paidAgain.frame,2,'a',complete)
+    assert(done.kind==='resolved')
+    assert.equal(done.frame.units.a.hero!.interruptedRest,undefined)
+    assert.equal(done.frame.units.a.hero!.lastLongRest,end)
+    assert.equal(done.frame.units.a.health.hp,800)
+  }
   if(modern){
     assert.throws(()=>restWindow(c,long,0),/REST_START/)
     assert.equal(restWindow(c,interrupted).eligible,false)

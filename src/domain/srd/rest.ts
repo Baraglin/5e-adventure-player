@@ -11,6 +11,7 @@ type Ledger={
   start:number,kind:'short'|'long',startingHP:number,
   segments:readonly Segment[]
 }
+export type RestPrefix=Ledger
 type Segment={kind:'sleep'|'light'|'exertion'|'initiative'|'cantrip'|'spell'|'damage',seconds:number}
 type Spending={die:number,proof?:Evidence}
 type Options={
@@ -35,8 +36,8 @@ export function restWindow(c:Catalog,log:Ledger,lastLong?:number){
     if(modern&&start-lastLong<16*hour) throw Error('REST_START')
   }
   let end=start,sleep=0,light=0,exertion=0,interruptions=0,rested=0
-  const credits:number[]=[]
-  for(const s of log.segments){
+  const credits:number[]=[],boundaries:number[]=[]
+  for(const [index,s] of log.segments.entries()){
     const duration=bounded(s.seconds,0,Number.MAX_SAFE_INTEGER-end)
     end+=duration
     if(s.kind==='sleep'||s.kind==='light'||modern&&s.kind==='cantrip'){
@@ -46,10 +47,10 @@ export function restWindow(c:Catalog,log:Ledger,lastLong?:number){
     }
     else{
       if(!['initiative','cantrip','spell','damage','exertion'].includes(s.kind)) throw Error('SEGMENT')
-      if(!long) return {end,eligible:false,credits}
+      if(!long) return {end,eligible:false,credits,boundaries}
       if(!modern){
         exertion+=duration
-        if(exertion>=hour) return {end,eligible:false,credits}
+        if(exertion>=hour) return {end,eligible:false,credits,boundaries}
         continue
       }
       if(s.kind==='exertion'){
@@ -57,32 +58,58 @@ export function restWindow(c:Catalog,log:Ledger,lastLong?:number){
         if(exertion<hour) continue
         exertion=0
       }
-      if(rested>=hour) credits.push(end-duration)
+      if(rested>=hour){
+        credits.push(end-duration)
+        boundaries.push(index)
+      }
       interruptions++
       rested=0
     }
   }
   const eligible=long?light<=2*hour&&sleep+light>=(8+interruptions)*hour&&sleep>=6*hour&&
     (modern||lastLong===undefined||end-lastLong>=24*hour):sleep+light>=hour
-  return {end,eligible,credits}
+  return {end,eligible,credits,boundaries}
 }
 
 // Resolve the chosen dice sequentially. A partial roll sequence stays
 // private until every elected die has matching evidence.
 export function finishRest(c:Catalog,f:Frame,revision:number,actor:string,log:Ledger,options:Options={}){
+  return settleRest(c,f,revision,actor,log,options,false)
+}
+
+// The world submits the triggering event at its boundary, before its effects.
+// A resumed long rest must extend the exact previously credited segment log.
+export function interruptRest(c:Catalog,f:Frame,revision:number,actor:string,log:Ledger,options:Options={}){
+  return settleRest(c,f,revision,actor,log,options,true)
+}
+
+function settleRest(c:Catalog,f:Frame,revision:number,actor:string,log:Ledger,options:Options,interrupt:boolean){
   const before=unit(f,actor)
   if(!before.hero||before.health.status==='dead'||f.revision!==revision) throw Error('REST_ACTOR')
   const window=restWindow(c,log,before.hero.lastLongRest)
-  if(window.end!==f.time||!window.eligible||log.start<(before.hero.restCredit??0)) throw Error('REST_WINDOW')
+  const previous=before.hero.interruptedRest
+  const paid=before.hero.restCredit??0
+  const pending=window.credits.length-Number(interrupt)
+  const resumes=!!previous&&log.kind==='long'&&log.start===previous.start
+  if(interrupt&&(c.index.edition!=='2024'||log.kind!=='long'||window.boundaries.at(-1)!==log.segments.length-1||
+    window.credits.at(-1)!==f.time)) throw Error('REST_INTERRUPT')
+  if(!interrupt&&(window.end!==f.time||!window.eligible)) throw Error('REST_WINDOW')
+  if(resumes){
+    if(previous.startingHP!==log.startingHP||!pending||window.credits[pending-1]!==paid||
+      previous.segments.length!==window.boundaries[pending-1]+1||
+      previous.segments.some((s,i)=>s.kind!==log.segments[i].kind||s.seconds!==log.segments[i].seconds))
+      throw Error('REST_PREFIX')
+  }else if(log.start<paid||pending!==0) throw Error('REST_WINDOW')
+  const kind=interrupt?'short':log.kind
   if(log.kind==='short'&&log.startingHP!==before.health.hp) throw Error('REST_HP')
-  const light=log.segments.reduce((sum,s)=>s.kind==='light'?sum+s.seconds:sum,0)
+  const light=log.segments.slice(resumes?previous.segments.length:0).reduce((sum,s)=>s.kind==='light'?sum+s.seconds:sum,0)
   const meditation=bounded(options.meditationSeconds??0,0,light)
-  const frame=recoverPools(c,f,revision,actor,log.kind,options.recovery,options.sorcery,meditation)
+  const frame=recoverPools(c,f,revision,actor,kind,options.recovery,options.sorcery,meditation)
   const u=unit(frame,actor),h=u.hero!
   const api=character(c,c.index.edition)
   const sheet=api.derive(h.training)
   if(options.mastery){
-    if(log.kind!=='long'||options.mastery.length>5||new Set(options.mastery.map(m=>m.feature)).size!==options.mastery.length)
+    if(kind!=='long'||options.mastery.length>5||new Set(options.mastery.map(m=>m.feature)).size!==options.mastery.length)
       throw Error('REST_MASTERY')
     for(const study of options.mastery) h.masteries=studyWeapons(c,h,study,true)
   }
@@ -90,7 +117,7 @@ export function finishRest(c:Catalog,f:Frame,revision:number,actor:string,log:Le
   const stock={...sheet.hitDice}
   for(const sides of spent) if(!Object.hasOwn(stock,sides)||--stock[sides]<0) throw Error('DICE_LEDGER')
   const modern=c.index.edition==='2024'
-  if(log.kind==='short'){
+  if(kind==='short'){
     if(options.restore) throw Error('REST_CHOICE')
     const choices=options.spend??[]
     bounded(choices.length,0,sheet.level-spent.length)
@@ -125,6 +152,9 @@ export function finishRest(c:Catalog,f:Frame,revision:number,actor:string,log:Le
     h.lastLongRest=f.time
   }
   h.spentDice=spent
+  if(interrupt) h.interruptedRest={kind:'long',start:log.start,startingHP:log.startingHP,
+    segments:log.segments.map(({kind,seconds})=>({kind,seconds}))}
+  else delete h.interruptedRest
   h.restCredit=f.time
   return {kind:'resolved',frame} as const
 }

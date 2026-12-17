@@ -110,7 +110,8 @@
     "net-restraint-and-release",
     "modern-weapon-mastery-properties",
     "fighter-styles-and-tactical-master",
-    "champion-critical-and-additional-style"
+    "champion-critical-and-additional-style",
+    "modern-interruption-rest-credit"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -672,7 +673,7 @@
     "normalize and index remaining entries with edition-specific rules and adjudication evidence",
     "complete character, dice, combat, spells, equipment and all other mechanics",
     "complete exceptional stacking, remaining interrupts beyond Shield and Parry, action riders, object recovery and class features",
-    "rest: interrupted short credits, sleep projection, restoration of reduced abilities and maximum HP, exceptional rest features",
+    "rest: sleep projection, restoration of reduced abilities and maximum HP, exceptional rest features",
     "complete AMP integration, interaction tests and full-catalogue performance qualification"
   ]
 }
