@@ -25,7 +25,7 @@ import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
-import {stabilize,revivify,endHold,powerWord,locomotion,detect,recoverPools,legendaryAttack,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
+import {stabilize,revivify,endHold,powerWord,locomotion,detect,frightfulPresence,recoverPools,legendaryAttack,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 import {initiative} from '../../src/domain/srd/combat.ts'
 
@@ -469,6 +469,52 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   fallen.add('a',{...permanent,kind:'condition',id:cond('Restrained')})
   assert.throws(()=>locomotion(c,fallen.frame,1,'a',{kind:'stand'}),/MOVEMENT/)
   verified.set(cond('Prone'),'locomotion')
+  let presences=0
+  for(const id of index.category.creaturePart){
+    const row=get(id)
+    if(!row.presence) continue
+    const text=lines.slice(...row.span).join(' ')
+    const [range,dc]=text.match(/\d+/g)!.map(Number)
+    const start=structuredClone(base)
+    start.units.a.statblock=String(row.data.parent)
+    start.units.b.position=[range,0,0]
+    const test={advantage:false,disadvantage:false,modifier:dc-10}
+    const use=(f:Frame,n?:number,aware=true)=>frightfulPresence(c,f,f.revision,'a',id,
+      new Map([['b',{...test,aware,save:n?{edition,id:'event/'+f.revision+'/fear/0',faces:[n]}:undefined}]]))
+    assert.throws(()=>use(start,9,false),/PRESENCE_TARGET/)
+    assert.equal(use(start).kind,'saves')
+    const hit=use(start,9),safe=use(start,10)
+    assert.equal(hit.kind,'resolved')
+    assert.equal(safe.kind,'resolved')
+    assert.equal(hit.frame.battle.action,false)
+    assert.ok(project(c,hit.frame,'b').status.has('Frightened'))
+    assert.equal(use(next(safe.frame)).kind,'resolved')
+    const turn=advance(hit.frame,0,true)
+    assert.throws(()=>locomotion(c,turn,turn.revision,'b',{kind:'segment',feet:5,
+      destination:[range-5,0,0],difficult:false}),/FEAR_MOVEMENT/)
+    const repeat=(visible:boolean,faces:number[])=>{
+      const tx=new Transition(c,turn,turn.revision)
+      tx.advance(6,true,undefined,[],undefined,{fear:new Map([['a',{...test,visible,
+        save:{edition,id:tx.id+'/fear-end/0',faces}}]])})
+      return tx.frame
+    }
+    const penalty=text.includes('with disadvantage')
+    assert.ok(project(c,repeat(true,penalty?[20,9]:[9]),'b').status.has('Frightened'))
+    const saved=repeat(false,[10])
+    assert.equal(project(c,saved,'b').status.has('Frightened'),false)
+    assert.equal(use(advance(saved,86405)).kind,'resolved')
+    assert.equal(use(advance(saved,86406)).kind,'saves')
+    assert.equal(project(c,advance(hit.frame,59),'b').status.has('Frightened'),true)
+    const expired=advance(next(hit.frame),60)
+    assert.equal(project(c,expired,'b').status.has('Frightened'),false)
+    assert.equal(use(expired).kind,'resolved')
+    assert.equal(use(advance(expired,86460)).kind,'saves')
+    start.units.b.position=[range+1,0,0]
+    assert.throws(()=>use(start,10),/PRESENCE_TARGET/)
+    verified.set(id,'frightfulPresence')
+    presences++
+  }
+  assert.equal(presences,modern?0:21)
   let breaths=0
   for(const id of index.category.creaturePart){
     const row=get(id)
@@ -772,6 +818,29 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     state.units.b.armor=1
     state.units.b.health.hp=800
     state.units.b.position=[0,0,0]
+    if(row.openingPresence){
+      const fear=row.openingPresence
+      assert.deepEqual(sequence.map(key=>get(key).name),['Bite','Claw','Claw'])
+      assert.ok(index.dependencies[id].includes(fear))
+      assert.throws(()=>frightfulPresence(c,state,0,'a',fear,new Map(),sequence[0]),/PRESENCE_SERIES/)
+      const opened=frightfulPresence(c,state,0,'a',fear,new Map([['b',{aware:true,modifier:0,
+        advantage:false,disadvantage:false,save:{edition,id:'event/0/fear/0',faces:[1]}}]]),id)
+      assert.equal(opened.kind,'resolved')
+      assert.equal(opened.frame.battle.action,false)
+      assert.ok(project(c,opened.frame,'b').status.has('Frightened'))
+      let active=opened.frame
+      for(const [step,action] of sequence.entries()){
+        const strike=get(action).strike!
+        const result=creatureAttack(c,active,active.revision,sight,{...move,action},{
+          attack:{edition,id:'event/0/'+step+'/attack',faces:[15]},
+          damage:strike.components.filter(v=>v.dice).map((v,i)=>({edition,id:'event/0/'+step+'/damage/'+i,
+            faces:Array(v.dice!.count).fill(v.dice!.sides)}))})
+        assert.equal(result.kind,'hit')
+        assert.equal(result.frame.units.b.health.hp,active.units.b.health.hp-maxima.get(action)!)
+        active=result.frame
+      }
+      assert.equal(active.series,undefined)
+    }
     for(const [i,action] of sequence.entries()){
       const spec=get(action).strike!
       if(spec.diminished) state.units.a.health.hp=401

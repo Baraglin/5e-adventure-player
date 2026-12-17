@@ -93,6 +93,18 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
   }
   for(const row of sorted){
     if(row.category!=='creaturePart') continue
+    if(edition==='2014'&&row.name==='Frightful Presence'&&row.data.section==='Actions'){
+      const text=lines.slice(...row.span).join(' ').replace(/- (?=[a-z])/g,'')
+      const m=/^Frightful Presence\. Each creature of the (dragon|tarrasque)’s choice (?:that is )?within (\d+) feet of (?:the dragon|it) and aware of it must succeed on a DC (\d+) Wisdom saving throw or become frightened for 1 minute\. A creature can repeat the saving throw at the end of each of its turns(, with disadvantage if the tarrasque is within line of sight)?, ending the effect on itself on a success\. If a creature’s saving throw is successful or the effect ends for it, the creature is immune to the \1’s Frightful Presence for the next 24 hours\.$/.exec(text)
+      assert(m&&Boolean(m[4])===(m[1]==='tarrasque'))
+      const condition=conditionIds.get('Frightened')!
+      assert(condition)
+      put(index.dependencies,row.id,condition)
+      put(index.reverse,condition,row.id)
+      groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,presence:{
+        condition,radius:Number(m[2]),dc:Number(m[3]),sightPenalty:!!m[4]}}
+      continue
+    }
     const breath=compileBreath(row,lines,edition)
     if(breath){
       groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,breath}
@@ -201,9 +213,21 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     const owner=rows.get(String(row.data.parent))
     assert(owner?.category==='statblock')
     const parts=(owner.data.parts as string[]).map(k=>compiled(rows.get(k)!))
-    const multi=compileMulti(row,lines,parts)
+    const dragon=edition==='2014'&&lines.slice(...row.span).join(' ').replace(/- (?=[a-z])/g,'')===
+      'Multiattack. The dragon can use its Frightful Presence. It then makes three attacks: one with its bite and two with its claws.'
+    let multi:SourceRow['multi'],openingPresence:string|undefined
+    if(dragon){
+      const fear=parts.filter(p=>p.presence)
+      const bite=parts.filter(p=>p.name==='Bite'&&p.strike)
+      const claw=parts.filter(p=>p.name==='Claw'&&p.strike)
+      assert(fear.length===1&&bite.length===1&&claw.length===1)
+      openingPresence=fear[0].id
+      put(index.dependencies,row.id,openingPresence)
+      put(index.reverse,openingPresence,row.id)
+      multi=[bite[0].id,claw[0].id,claw[0].id]
+    }else multi=compileMulti(row,lines,parts)
     if(!multi) continue
-    groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,multi}
+    groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,multi,...(openingPresence?{openingPresence}:{})}
     for(const key of new Set(multi.flat())){
       put(index.dependencies,row.id,key)
       put(index.reverse,key,row.id)

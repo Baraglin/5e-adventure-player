@@ -27,7 +27,7 @@ type Deadline={kind:'time',at:number}|{kind:'start'|'end',actor:string,round:num
 const energies=['Acid','Cold','Fire','Lightning','Thunder'] as const
 type Energy=typeof energies[number]
 type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:string}&(
-  | {kind:'condition',id:string,net?:{key:string,hp:number,armor:10},endSave?:number,hold?:{escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
+  | {kind:'condition',id:string,presence?:true,net?:{key:string,hp:number,armor:10},endSave?:number,hold?:{escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
   | {kind:'invulnerability'|'vitality'|'falseLife'|'retreat'|'seeInvisible'}
   | {kind:'marked'|'mocked'|'sapped'}
   | {kind:'vex',target:string}
@@ -38,7 +38,7 @@ type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:str
   | {kind:'darkvision',feet:number}
   | {kind:'disease',id:string}
   | {kind:'speed'|'armor',amount:number}
-  | {kind:'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
+  | {kind:'fearImmunity'|'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
 export type Ammunition=Partial<Record<import('./registry.ts').Missile,number>>
 export type Unit={
   frozenStatue?:{spell:string,at:number},
@@ -170,7 +170,9 @@ export function syncMaximum(c:Catalog,u:Unit){
 }
 
 type DamageOrigin={types:Damage[],holyWater?:boolean}
+type FearSave={modifier:number,advantage:boolean,disadvantage:boolean,save?:Evidence}
 type Boundary={
+  fear?:ReadonlyMap<string,FearSave&{visible:boolean}>,
   selfRestoration?:string,
   vampire?:{sunlight:boolean,runningWater:boolean},
   phase?:{roll:Evidence|'average',defenses:Parameters<typeof creatureDamage>[5],focus?:Evidence}
@@ -330,6 +332,19 @@ export class Transition {
         {...phase.defenses,resistant:phase.defenses.resistant||this.view(actor).status.resistant})
       this.hit(actor,damage,false,phase.focus)
     }else if(boundary.phase) throw Error('UNREQUESTED')
+    if(boundary.fear?.size){
+      if(!endTurn||u.health.status==='dead') throw Error('FEAR_WINDOW')
+      for(const [owner,input] of boundary.fear){
+        const index=u.effects.findIndex(e=>e.kind==='condition'&&e.presence&&e.owner===owner)
+        const effect=u.effects[index]
+        if(!effect||effect.until.kind!=='time'||effect.until.at<=to||typeof input.visible!=='boolean') throw Error('FEAR_WINDOW')
+        const spec=resolveSource(this.catalog.index,'2014',effect.source,this.catalog.load).presence!
+        const roll=fearSave(this,actor,spec.dc,this.id+'/fear-end/'+index,
+          {...input,disadvantage:input.disadvantage||spec.sightPenalty&&input.visible})
+        if(!('success' in roll)) throw Error('END_SAVE')
+        if(roll.success) u.effects[index]=fearImmunity(effect,to)
+      }
+    }
     const ending=endTurn&&u.health.status!=='dead'?u.effects.filter(e=>e.kind==='condition'&&e.endSave!==undefined):[]
     if(saves.length!==ending.length) throw Error('END_SAVES')
     for(const [i,e] of ending.entries()){
@@ -375,6 +390,10 @@ export class Transition {
       if(u.effects.some(e=>e.kind==='falseLife'&&e.until.kind==='time'&&e.until.at<=to))
         u.health.temporary=0
       const previousAid=aidBonus(u)
+      for(const [i,e] of u.effects.entries()){
+        if(e.kind==='condition'&&e.presence&&e.until.kind==='time'&&e.until.at<=to)
+          u.effects[i]=fearImmunity(e,e.until.at)
+      }
       u.effects=u.effects.filter(({until:d})=>{
         if(d.kind==='permanent') return true
         if(d.kind==='time') return d.at>to
@@ -1110,6 +1129,12 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
     u.effects=u.effects.filter(e=>e.kind!=='condition'||
       !resolveSource(c.index,c.index.edition,e.id,c.load).name.startsWith('Prone'))
   }else{
+    for(const e of u.effects){
+      if(e.kind==='condition'&&e.presence){
+        const source=t.get(e.owner).position
+        if(distance(source,event.destination)<distance(source,u.position)) throw Error('FEAR_MOVEMENT')
+      }
+    }
     if(distance(u.position,event.destination)>event.feet) throw Error('DISTANCE')
     if(event.surface){
       if(!u.hero||status.has('Prone')||!['vertical','liquid'].includes(event.surface.kind)||
@@ -1192,6 +1217,7 @@ export function powerWord(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast
       const remove=['Charmed','Frightened','Paralyzed','Poisoned','Stunned']
       if(input.stand) remove.push('Prone')
       const wasProne=t.view(target).status.has('Prone')
+      u.effects=u.effects.map(e=>e.kind==='condition'&&e.presence?fearImmunity(e,t.frame.time):e)
       u.effects=u.effects.filter(e=>e.kind!=='condition'||
         !remove.includes(resolveSource(c.index,c.index.edition,e.id,c.load).name.split(' ')[0]))
       if(input.stand){
@@ -1522,6 +1548,60 @@ export function disciplineSave(t:Transition,actor:string,test:Test,prior:Evidenc
 }
 
 
+function fearImmunity(e:Pick<Effect,'source'|'owner'>,now:number):Effect{
+  return {source:e.source,owner:e.owner,kind:'fearImmunity',
+    until:{kind:'time',at:bounded(now+86400,0,Number.MAX_SAFE_INTEGER)}}
+}
+
+function fearSave(t:Transition,target:string,dc:number,id:string,input:FearSave){
+  const u=t.get(target)
+  const test={id,target:dc,advantage:input.advantage,disadvantage:input.disadvantage,exhaustion:u.exhaustion}
+  const result=u.statblock?creatureSave(t.catalog,u.statblock,'Wis',{...test,magical:false},input.save):
+    execute(t.catalog.rules,'2014',{...test,op:'d20',purpose:'save',modifier:bounded(input.modifier,-100,100)},input.save)
+  if(typeof result!=='object') throw Error('PRESENCE_SAVE')
+  return result
+}
+
+// Awareness is a world input distinct from sight. Repeats are optional at the
+// target's turn end. Immunity belongs to this individual, not its statblock.
+export function frightfulPresence(c:Catalog,f:Frame,revision:number,owner:string,source:string,
+  choices:ReadonlyMap<string,FearSave&{aware:boolean}>,multi?:string){
+  const t=new Transition(c,f,revision)
+  const actor=t.get(owner)
+  const row=resolveSource(c.index,'2014',source,c.load)
+  const spec=row.presence
+  if(!spec||row.data.parent!==actor.statblock||choices.size>f.battle.actors.length) throw Error('PRESENCE')
+  if(multi===undefined) t.action(owner,'action')
+  else{
+    if(f.series||!actor.statblock||resolveSource(c.index,'2014',multi,c.load).openingPresence!==source)
+      throw Error('PRESENCE_SERIES')
+    const view=t.view(owner)
+    const opened=beginSeries(c,f.battle,{actor:owner,speed:view.speed,incapacitated:view.status.incapacitated},
+      actor.statblock,multi,t.id)
+    t.frame.battle=opened.state
+    t.frame.series=opened.series
+  }
+  const pending=[]
+  for(const [i,[target,input]] of [...choices].sort(([a],[b])=>a<b?-1:a>b?1:0).entries()){
+    const u=t.get(target)
+    if(target===owner||input.aware!==true||distance(actor.position,u.position)>spec.radius||
+      u.health.status==='dead') throw Error('PRESENCE_TARGET')
+    const existing=u.effects.findIndex(e=>e.owner===owner&&e.source===source&&
+      (e.kind==='fearImmunity'||e.kind==='condition'&&e.presence))
+    if(u.effects[existing]?.kind==='fearImmunity'||u.statblock&&conditionImmune(c,u.statblock,spec.condition,{})){
+      if(input.save) throw Error('UNREQUESTED')
+      continue
+    }
+    const result=fearSave(t,target,spec.dc,t.id+'/fear/'+i,input)
+    if(!('success' in result)){ pending.push({target,roll:result});continue }
+    if(existing>=0) u.effects.splice(existing,1)
+    t.add(target,result.success?fearImmunity({source,owner},f.time):{
+      kind:'condition',id:spec.condition,presence:true,source,owner,until:{kind:'time',at:f.time+60}})
+  }
+  if(pending.length) return {kind:'saves',pending} as const
+  return {kind:'resolved',frame:t.frame} as const
+}
+
 // End one selected effect, preserving independent sources of the same condition.
 export function stillness(c:Catalog,f:Frame,revision:number,actor:string,effect:number){
   const t=new Transition(c,f,revision)
@@ -1532,7 +1612,8 @@ export function stillness(c:Catalog,f:Frame,revision:number,actor:string,effect:
     !['Charmed','Frightened'].includes(resolveSource(c.index,'2014',e.id,c.load).name.split(' ')[0]))
     throw Error('STILLNESS')
   t.action(actor,'action')
-  u.effects.splice(effect,1)
+  if(e.presence) u.effects[effect]=fearImmunity(e,t.frame.time)
+  else u.effects.splice(effect,1)
   t.refresh(actor)
   return t.frame
 }
