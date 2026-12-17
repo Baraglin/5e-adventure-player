@@ -1,6 +1,6 @@
 import {character} from './character.ts'
 import type {Breath} from './registry.ts'
-import {pure,disciplineSave,protectedFrom,Transition,distance,pay} from './effects.ts'
+import {hurtObject,pure,disciplineSave,protectedFrom,Transition,distance,pay} from './effects.ts'
 import type {Frame,Catalog,Sight} from './effects.ts'
 import {bounded,resolveSource,damageTypes,type Damage} from './registry.ts'
 import {execute} from './rules.ts'
@@ -9,6 +9,7 @@ import {creatureDamage,creatureSave} from './creatures.ts'
 
 type Point=Frame['units'][string]['position']
 type Response={
+  inorganic?:boolean,
   discipline?:{replacement?:Evidence},visible?:boolean,modifier:number,cover:0|2|5,advantage:boolean,disadvantage:boolean,
   defenses:Parameters<typeof creatureDamage>[5],save?:Evidence,focus?:Evidence
 }
@@ -51,18 +52,19 @@ export function areaSpell(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeo
   const modern=c.index.edition==='2024'
   const dc=bounded(cmd.dc,1,99)
   let spec:Breath,contains:(p:Point)=>boolean
-  const sphere=name==='Fireball'||name==='Circle of Death'
+  const shatter=name==='Shatter',cold=name==='Cone of Cold'
+  const sphere=name==='Fireball'||name==='Circle of Death'||shatter
   if(sphere){
-    if(distance(origin,aim)>150||!geometry.clear(origin,aim)||cmd.includeOrigin!==undefined) throw Error('CENTER')
+    if(distance(origin,aim)>(shatter?60:150)||!geometry.clear(origin,aim)||cmd.includeOrigin!==undefined) throw Error('CENTER')
     const fire=name==='Fireball'
-    spec=fire?{dc,length:20,width:null,count:8+level-3,sides:6,damage:'Fire',ability:'Dex'}:
+    spec=shatter?{dc,length:10,width:null,count:level+1,sides:8,damage:'Thunder',ability:'Con'}:fire?{dc,length:20,width:null,count:8+level-3,sides:6,damage:'Fire',ability:'Dex'}:
       {dc,length:60,width:null,count:8+2*(level-6),sides:modern?8:6,damage:'Necrotic',ability:'Con'}
     const path=fire&&!modern?geometry.aroundCorners:geometry.clear
     if(!path) throw Error('SPREAD')
     contains=p=>distance(aim,p)<=spec.length&&path(aim,p)
   }else{
-    if(name!=='Burning Hands'&&name!=='Lightning Bolt') throw Error('AREA_SPELL')
-    spec=name==='Burning Hands'?{dc,length:15,width:null,count:3+level-1,sides:6,damage:'Fire',ability:'Dex'}:
+    if(!cold&&name!=='Burning Hands'&&name!=='Lightning Bolt') throw Error('AREA_SPELL')
+    spec=cold?{dc,length:60,width:null,count:level+3,sides:8,damage:'Cold',ability:'Con'}:name==='Burning Hands'?{dc,length:15,width:null,count:3+level-1,sides:6,damage:'Fire',ability:'Dex'}:
       {dc,length:100,width:5,count:8+level-3,sides:6,damage:'Lightning',ability:'Dex'}
     contains=directional(origin,aim,spec,geometry.clear)
   }
@@ -70,18 +72,38 @@ export function areaSpell(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeo
     for(const obj of Object.values(t.frame.objects??{}))
       if(obj.flammable&&!obj.carriedOrWorn&&contains(obj.position)) obj.burning=true
   }
-  return impact(t,spec,true,(id,p)=>(sphere||id!==actor||!!cmd.includeOrigin)&&contains(p),responses,damage)
+  const objects=shatter?Object.values(t.frame.objects??{}).filter(obj=>{
+    if(obj.carriedOrWorn||!obj.hp||!contains(obj.position)) return false
+    if(typeof obj.magical!=='boolean') throw Error('OBJECT_MAGIC')
+    return !obj.magical
+  }):[]
+  const saves=new Map<string,Response>()
+  if(shatter){
+    bounded(responses.size,0,256)
+    for(const [id,response] of responses){
+      if(!modern&&typeof response.inorganic!=='boolean') throw Error('MATERIAL_RULING')
+      const susceptible=modern?t.get(id).type==='construct':response.inorganic
+      saves.set(id,{...response,disadvantage:response.disadvantage||!!susceptible})
+    }
+  }
+  const result=impact(t,spec,true,(id,p)=>(sphere||id!==actor||!!cmd.includeOrigin)&&contains(p),
+    shatter?saves:responses,damage,objects)
+  if(cold&&result.kind==='resolved'){
+    for(const id of responses.keys()) if(t.get(id).health.status==='dead')
+      t.get(id).frozenStatue={spell:cmd.spell,at:f.time}
+  }
+  return result
 }
 
 function impact(t:Transition,spec:Omit<Breath,'length'|'width'>,spell:boolean,inside:(id:string,p:Point)=>boolean,
-  responses:ReadonlyMap<string,Response>,damage?:Evidence){
+  responses:ReadonlyMap<string,Response>,damage?:Evidence,objects:Parameters<typeof hurtObject>[0][]=[]){
   const {frame:f,catalog:c}=t
   const targets=f.battle.actors.filter(({id})=>{
     const u=t.get(id)
     return u.health.status!=='dead'&&inside(id,u.position)
   })
   if(targets.length!==responses.size) throw Error('RESPONSES')
-  if(!targets.length){
+  if(!targets.length&&!objects.length){
     if(damage) throw Error('UNREQUESTED')
     return {kind:'resolved',frame:t.frame} as const
   }
@@ -113,6 +135,7 @@ function impact(t:Transition,spec:Omit<Breath,'length'|'width'>,spell:boolean,in
   const total=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/damage',
     critical:false,modifier:0,pool:[{count:spec.count,sides:spec.sides}]},damage)
   if(typeof total!=='number') return {kind:'damage',roll:total} as const
+  for(const obj of objects) hurtObject(obj,total)
   for(const [i,{id,response,saved,evasion}] of results.entries()){
     const amount=saved&&evasion?0:saved||evasion?Math.floor(total/2):total
     const defenses={...response.defenses,immune:response.defenses.immune||spec.damage==='Poison'&&pure(c,t.get(id)),
@@ -162,4 +185,13 @@ export function trapArea(c:Catalog,f:Frame,revision:number,scenario:{
   if(exposed.size!==targets.length) throw Error('DUPLICATE_TARGET')
   for(const key of exposed) t.get(key)
   return impact(t,{ability,damage,count,sides:10,dc:bounded(dc,...save)},false,id=>exposed.has(id),responses,proof)
+}
+
+// A trusted world event supplies thawing. The spell sets no fixed deadline.
+export function thaw(c:Catalog,f:Frame,revision:number,target:string,source:string){
+  const t=new Transition(c,f,revision),u=t.get(target)
+  if(!u.frozenStatue||u.frozenStatue.spell!==source||u.health.status!=='dead'||
+    resolveSource(c.index,c.rules.edition,source,c.load).name!=='Cone of Cold') throw Error('STATUE')
+  delete u.frozenStatue
+  return t.frame
 }

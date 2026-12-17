@@ -41,6 +41,7 @@ type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:str
   | {kind:'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
 export type Ammunition=Partial<Record<import('./registry.ts').Missile,number>>
 export type Unit={
+  frozenStatue?:{spell:string,at:number},
   ammunition?:Ammunition,expended?:Ammunition,throwables?:Record<string,number>,
   nutrition?:Nutrition,exhaustionLoss?:number,regenerationBlocked?:boolean,insideObject?:boolean,
   wakeAt?:number,diedAt?:number,diamonds?:Record<string,number>,deathModifier?:number,
@@ -712,7 +713,7 @@ export function groupHealing(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:C
   return {kind:'resolved',frame:t.frame} as const
 }
 
-type Scenery={position:Point,armor:number,hp:number,threshold:number,
+type Scenery={magical?:boolean,position:Point,armor:number,hp:number,threshold:number,
   flammable:boolean,carriedOrWorn:boolean,burning:boolean}
 export function objectHealth(obj:Scenery){
   bounded(obj.hp,1,2147483647)
@@ -1380,6 +1381,7 @@ export function revivify(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Casti
   ruling:{oldAge:boolean,canReturn:boolean,diamonds:string[]}){
   const t=new Transition(c,f,revision)
   const u=t.get(target)
+  if(u.frozenStatue) throw Error('THAW_RULING')
   if(u.health.status!=='dead'||u.diedAt===undefined||f.time-bounded(u.diedAt,0,f.time)>60||
     !sight.touch(cmd.actor,target)||!sight.clear(t.get(cmd.actor).position,u.position)) throw Error('TARGET')
   if(ruling.oldAge!==false||ruling.canReturn!==true) throw Error('REVIVAL')

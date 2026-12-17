@@ -112,7 +112,8 @@
     "fighter-styles-and-tactical-master",
     "champion-critical-and-additional-style",
     "modern-interruption-rest-credit",
-    "longevity-invulnerability-and-vitality"
+    "longevity-invulnerability-and-vitality",
+    "shatter-and-cone-of-cold"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -207,14 +208,14 @@
           "table": 2,
           "multiclassSlots": 20,
           "section": 14,
-          "spell": 37,
+          "spell": 39,
           "magicItem": 26,
           "resistanceOption": 30,
           "creaturePart": 759,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1210,
+        "verifiedRows": 1212,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -273,7 +274,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "0d4491bb9177468f6a5cacfc883cb4c2bb6b6886b216f1842c6d891c630458c0"
+        "sourceCoverage": "7e2798f970c711366dfb14be751e352ef924c94092ee61a1cb5b059465ec6908"
       },
       "pages": 403,
       "differingPages": [
@@ -340,7 +341,7 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1210,
+      "verifiedCompleteEntries": 1212,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
@@ -438,7 +439,7 @@
           "table": 4,
           "inlineDefinition": 1,
           "feat": 4,
-          "spell": 38,
+          "spell": 40,
           "creaturePart": 618,
           "condition": 5,
           "glossary": 10,
@@ -446,7 +447,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1194,
+        "verifiedRows": 1196,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -584,7 +585,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "9a5b07e99cb43e76f1ecc819b0302d85f42ca9c4da310bc66e45a87512c8358c"
+        "sourceCoverage": "57a075af58a573fe55cc169410c725befe5be2fe7a6964b35bf7a97615c7d228"
       },
       "pages": 364,
       "differingPages": [],
@@ -653,7 +654,7 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1194,
+      "verifiedCompleteEntries": 1196,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {

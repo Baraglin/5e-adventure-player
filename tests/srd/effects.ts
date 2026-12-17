@@ -21,7 +21,7 @@ import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
 import {stillness,augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
 import {beginFall,descend} from '../../src/domain/srd/falling.ts'
-import {areaSpell,exhale} from '../../src/domain/srd/area.ts'
+import {areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
 import {stabilize,revivify,endHold,powerWord,locomotion,detect,recoverPools,legendaryAttack,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
@@ -43,7 +43,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const offensive=['Fire Bolt','Ray of Frost','Shocking Grasp','Sacred Flame','Poison Spray','Chill Touch']
   const areas=['Burning Hands','Lightning Bolt','Fireball','Circle of Death']
   const beams=['Eldritch Blast','Scorching Ray','Guiding Bolt']
-  names.push(...areas,...beams,'Vicious Mockery','Magic Missile')
+  names.push('Shatter','Cone of Cold',...areas,...beams,'Vicious Mockery','Magic Missile')
   names.push('Mass Healing Word','Mass Cure Wounds',...offensive)
   const ready=names.map(name=>{
     const row=spell(name)
@@ -873,6 +873,48 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     assert.equal(start.units.a.resources.spent.spell[rank-1],0)
     if(sphere) assert.throws(()=>areaSpell(c,start,0,{...intent,aim:[151,0,0]},geometry,new Map()),/CENTER/)
     if(fireball&&!modern) assert.throws(()=>areaSpell(c,start,0,intent,sight,new Map()),/SPREAD/)
+  }
+  for(const name of ['Shatter','Cone of Cold']){
+    const shatter=name==='Shatter',rank=shatter?3:6,count=shatter?4:9
+    const intent={...cmd(name,rank),dc:15,aim:[shatter?60:1,0,0] as const}
+    const start=structuredClone(base)
+    start.units.b.position=[shatter?70:60,0,0]
+    start.units.b.type='construct'
+    const wall={position:start.units.b.position,armor:10,hp:40,threshold:0,flammable:false,
+      carriedOrWorn:false,burning:false,magical:false}
+    start.objects={wall,worn:{...wall,carriedOrWorn:true},magic:{...wall,magical:true},tough:{...wall,threshold:33}}
+    const roll={edition,id:'event/0/damage',faces:Array(count).fill(8)}
+    const cast=(faces:number[],inorganic?:boolean)=>areaSpell(c,start,0,intent,sight,
+      new Map([['b',{modifier:0,cover:0,advantage:false,disadvantage:false,inorganic,
+        defenses:{resistant:false,immune:false,vulnerable:false},save:{edition,id:'event/0/save/0',faces}}]]),roll)
+    const result=cast(shatter?[15,14]:[14],true)
+    assert(result.kind==='resolved')
+    assert.equal(result.frame.units.b.health.hp,0)
+    assert.equal(result.frame.objects!.wall.hp,shatter?8:40)
+    for(const id of ['worn','magic','tough']) assert.equal(result.frame.objects![id].hp,40)
+    assert.equal(start.objects.wall.hp,40)
+    assert.equal(result.frame.units.a.resources.spent.spell[rank-1],1)
+    if(shatter){
+      if(!modern) assert.throws(()=>cast([14]),/MATERIAL_RULING/)
+      const saved=cast(modern?[15,16]:[15],false)
+      assert(saved.kind==='resolved')
+      assert.equal(saved.frame.units.b.health.hp,14)
+      start.units.b.position=[71,0,0]
+      const only=areaSpell(c,start,0,intent,sight,new Map(),roll)
+      assert(only.kind==='resolved'&&only.frame.objects!.wall.hp===8)
+      assert.throws(()=>areaSpell(c,start,0,{...intent,aim:[61,0,0]},sight,new Map()),/CENTER/)
+    }else{
+      assert(!result.frame.units.b.frozenStatue)
+      start.units.b.health.maximum=30
+      const killed=cast([14])
+      assert(killed.kind==='resolved'&&killed.frame.units.b.frozenStatue)
+      assert.throws(()=>thaw(c,killed.frame,1,'b',spell('Shatter').id))
+      const melted=thaw(c,killed.frame,1,'b',intent.spell)
+      assert(!melted.units.b.frozenStatue&&melted.units.b.health.status==='dead')
+      const dying=cast([15])
+      assert(dying.kind==='resolved'&&!dying.frame.units.b.frozenStatue)
+    }
+    verified.set(intent.spell,'areaSpell')
   }
   const scores={Strength:16,Dexterity:10,Constitution:14,Intelligence:10,Wisdom:10,Charisma:10}
   const choice={classId:index.progression['fighter:class'][0],hp:'fixed' as const}
