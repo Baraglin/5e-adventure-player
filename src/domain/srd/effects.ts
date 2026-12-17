@@ -52,7 +52,7 @@ export type Unit={
   resources:Resources,ready:{spell:string,classId:string,modifier:number}[],
   constitutionSave:number,exhaustion:number,saveAdvantage:boolean,saveDisadvantage:boolean
 }
-export type Frame={chargeTargets?:string[],run?:{actor:string,from:Point},slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
+export type Frame={pounce?:{actor:string,target:string,action:string},chargeTargets?:string[],run?:{actor:string,from:Point},slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
   light?:{instance:string,hand?:'left'|'right'}[],extra?:boolean},loadedShots?:string[],landings?:{weapon:string,actor:string,at:Point,hp?:number}[],bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
 export type Sight={sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
@@ -432,6 +432,7 @@ export class Transition {
       if(u.effects.length===previous) throw Error('ABSENT')
     }
     if(endTurn){
+      delete f.pounce
       delete f.chargeTargets
       delete f.slowAttackSpent
       delete f.weaponTurn
@@ -847,6 +848,18 @@ export function creatureAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd
 
 type Path={destination:Point,cost:(from:Point,to:Point)=>number}
 
+export function pounce(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Omit<StrikeCommand,'start'>,
+  proof?:Parameters<typeof nextStrike>[4],reaction?:DefenseReaction,focus?:Evidence){
+  const t=new Transition(c,f,revision)
+  const grant=f.pounce
+  if(!grant||grant.actor!==cmd.actor||grant.target!==cmd.target||grant.action!==cmd.action||
+    !t.view(cmd.target).status.has('Prone')) throw Error('POUNCE')
+  t.action(cmd.actor,'bonus')
+  t.countAttacks(cmd.actor)
+  delete t.frame.pounce
+  return attackTarget(t,sight,cmd,proof,reaction,focus)
+}
+
 // Called by the turn owner exclusively during the outgoing turn's closing
 // window, before advance starts the next actor. No standard action is spent.
 export function legendaryCost(t:Transition,actor:string,option:string,inLair:boolean){
@@ -921,7 +934,8 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
   const extra=nextAttack(caster,victim,target)
   let charging=false
   if(spec?.charge?.legacy){
-    charging=state.battle.actors[state.battle.current].id===actor&&!!state.chargeTargets?.includes(target)
+    charging=state.battle.actors[state.battle.current].id===actor&&!!state.chargeTargets?.includes(target)&&
+      !(spec.charge.legacy.bonus&&!series)
   }else if(spec?.charge&&t.run?.actor===actor){
     const {from}=t.run
     const traveled=distance(from,caster.position)
@@ -987,6 +1001,10 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     if(falls&&victim.statblock&&conditionImmune(c,victim.statblock,rider.condition,{})) falls=false
   }
   if(!requested&&proof?.save) throw Error('UNREQUESTED')
+  if(charging&&result.kind==='hit'&&victim&&spec?.charge?.legacy?.bonus&&
+    (falls||view!.status.has('Prone'))&&state.battle.bonus){
+    state.pounce={actor,target,action:spec.charge.legacy.bonus}
+  }
   if(spec?.recharge) caster.discharged=cmd.action
   if(step.series){
     if(result.kind==='hit'&&cmd.followBite&&spec?.followBite){

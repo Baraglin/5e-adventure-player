@@ -101,7 +101,7 @@ export type Strike={
     {kind:'condition',ids:string[]}|{kind:'immobile'|'noReaction'|'slow'})
   recharge?:5
   followBite?:string
-  charge?:{feet:number,legacy?:{source:string,dc?:number,condition?:string,push?:number},extra?:{count:number,sides:4|6|8},replacement?:Strike['components'][number]}
+  charge?:{feet:number,legacy?:{source:string,bonus?:string,dc?:number,condition?:string,push?:number},extra?:{count:number,sides:4|6|8},replacement?:Strike['components'][number]}
   diminished?:Strike['components'][number]
   openingRound?:true
   advantageOnHold?:string

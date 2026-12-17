@@ -135,7 +135,8 @@
     "slowing-breath-action-limits",
     "straight-run-strikes",
     "gore-recharge-and-claws-follow-up",
-    "legacy-charge-traits"
+    "legacy-charge-traits",
+    "pounce-and-trampling-charge"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -219,7 +220,7 @@
           "magicItem": 26,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 914,
+          "creaturePart": 923,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -233,11 +234,11 @@
           "spell": 40,
           "magicItem": 26,
           "resistanceOption": 30,
-          "creaturePart": 914,
+          "creaturePart": 923,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1368,
+        "verifiedRows": 1377,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -296,7 +297,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "ca9f33e5549c32dc8544ee36e2efa48246f4862906f2a60e36b8322f36132835"
+        "sourceCoverage": "8534024df7e4beecdedd6c9e71d147d745f5750cdbf1e7cb7d4b7abbbf2ded84"
       },
       "pages": 403,
       "differingPages": [
@@ -363,13 +364,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1368,
+      "verifiedCompleteEntries": 1377,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "3fd70c701bb7fc436fd56cc860817f54601ef29ecef6058ff5670510605fcfa7",
-          "indexBytes": 1508793,
-          "partitionBytes": 3534104
+          "digest": "25a4170470ecb312aa4a35bc58aed1f4659ed35f70d5e7ae3f34b884d0f72e75",
+          "indexBytes": 1511257,
+          "partitionBytes": 3535832
         },
         "bytes": 7899,
         "normalized": 4370,

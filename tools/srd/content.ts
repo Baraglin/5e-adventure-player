@@ -243,6 +243,29 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
   const compiled=(row:SourceRow)=>groups.get(Math.floor((row.location[0]-1)/8))![row.id]
   for(const row of sorted){
     if(row.category!=='creaturePart') continue
+    if(edition==='2014'&&(row.name==='Pounce'||row.name==='Trampling Charge')){
+      const text=lines.slice(...row.span).join(' ').replace(/- (?=[a-z])/g,'')
+      const m=/^(?:Pounce|Trampling Charge)\. If the (\w+) moves at least (\d+) feet straight toward a creature and then hits it with a (\w+) attack on the same turn, that target must succeed on a DC (\d+) Strength saving throw or be knocked prone\. If the target is prone, the \1 can make (?:one (\w+) attack|(?:one|another) attack with its (\w+)) against it as a bonus action\.$/.exec(text)
+      if(!m) continue
+      const parent=rows.get(String(row.data.parent))!
+      const parts=(parent.data.parts as string[]).map(k=>compiled(rows.get(k)!))
+      const pick=(name:string)=>{
+        const matches=parts.filter(p=>p.name.toLowerCase()===name)
+        assert(matches.length===1&&matches[0].strike)
+        return matches[0]
+      }
+      const attack=pick(m[3]),bonus=pick(m[5]??m[6]).id
+      const condition=conditionIds.get('Prone')!
+      assert(condition&&!attack.strike!.charge&&!attack.strike!.prone)
+      attack.strike!.charge={feet:Number(m[2]),legacy:{source:row.id,bonus,condition,dc:Number(m[4])}}
+      compiled(row).chargeAttack=attack.id
+      put(index.progression,'charge:'+parent.id,attack.id)
+      for(const ref of new Set([condition,attack.id,bonus])){
+        put(index.dependencies,row.id,ref)
+        put(index.reverse,ref,row.id)
+      }
+      continue
+    }
     if(edition==='2014'&&row.name==='Charge'){
       const text=lines.slice(...row.span).join(' ').replace(/- (?=[a-z])/g,'')
       // The Sea Horse prints “It the target”. Both elk entries specify extra

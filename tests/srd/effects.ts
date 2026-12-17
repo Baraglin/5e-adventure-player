@@ -25,7 +25,7 @@ import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
-import {stabilize,revivify,endHold,powerWord,locomotion,detect,frightfulPresence,recoverPools,legendaryAttack,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
+import {stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 import {initiative} from '../../src/domain/srd/combat.ts'
 
@@ -843,7 +843,41 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   let interrupted=false,charges=0
   for(const id of index.category.creaturePart){
     const row=get(id)
-    if(row.chargeAttack){
+    if(row.chargeAttack&&row.name!=='Charge'){
+      const text=lines.slice(...row.span).join(' ')
+      const feet=parseInt(text.split('at least ')[1])
+      const dc=parseInt(text.split('DC ')[1])
+      const action=row.chargeAttack
+      const bonus=get(action).strike!.charge!.legacy!.bonus!
+      assert.ok(text.split('can make ')[1].includes(get(bonus).name.toLowerCase()))
+      const start=structuredClone(base)
+      start.units.a.statblock=String(row.data.parent)
+      start.units.b.strengthSave=dc-10
+      start.units.b.armor=1
+      start.units.b.health.hp=800
+      start.units.b.position=[feet+1,0,0]
+      const running=locomotion(c,start,0,'a',{kind:'segment',feet,destination:[feet,0,0],difficult:false})
+      const damage=(key:string,prefix:string)=>get(key).strike!.components.filter(v=>v.dice)
+        .map((v,i)=>({edition,id:prefix+'/damage/'+i,faces:Array(v.dice!.count).fill(v.dice!.sides)}))
+      const use=(n:number)=>creatureAttack(c,running,1,sight,{...move,start:action,action},{
+        attack:{edition,id:'event/1/0/attack',faces:[15]},damage:damage(action,'event/1/0'),
+        save:{edition,id:'event/1/strength',faces:[n]}})
+      const success=use(10),fail=use(9)
+      assert.equal(success.kind,'hit')
+      assert.equal(fail.kind,'hit')
+      const cmd={...move,action:bonus}
+      assert.throws(()=>pounce(c,success.frame,2,sight,cmd),/POUNCE/)
+      assert.throws(()=>pounce(c,fail.frame,2,sight,{...cmd,target:'a'}),/POUNCE/)
+      assert.equal(advance(fail.frame,0,true).pounce,undefined)
+      const done=pounce(c,fail.frame,2,sight,cmd,{attack:{edition,id:'event/2/attack',faces:[1,15]},
+        damage:damage(bonus,'event/2')})
+      assert.equal(done.kind,'hit')
+      assert.equal(done.frame.units.b.health.hp,800-maxima.get(action)!-maxima.get(bonus)!)
+      assert.equal(done.frame.battle.bonus,false)
+      assert.throws(()=>pounce(c,done.frame,3,sight,cmd),/POUNCE/)
+      verified.set(id,'pounce')
+      charges++
+    }else if(row.chargeAttack){
       const text=lines.slice(...row.span).join(' ')
       const feet=parseInt(text.split('at least ')[1])
       const [count,sides]=text.split('(')[1].match(/\d+/g)!.map(Number)
@@ -1016,7 +1050,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       }
     }
   }
-  assert.equal(charges,modern?0:12)
+  assert.equal(charges,modern?0:21)
   function* attackPaths(){
     for(const id of index.category.creaturePart){
       const row=get(id)
