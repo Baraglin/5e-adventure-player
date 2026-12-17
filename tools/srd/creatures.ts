@@ -329,7 +329,8 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   const opening=' (with Advantage during the first round of each combat)'
   const hold=' (with Advantage if the target is Grappled by the bugbear)'
   const bite=' (with Advantage if the target is Grappled by the ankheg)'
-  const clause=edition==='2024'?[opening,hold,bite,wounded].find(s=>normalized.includes(s+', reach ')):undefined
+  const mimic=' (with Advantage if the target is Grappled by the mimic)'
+  const clause=edition==='2024'?[opening,hold,bite,mimic,wounded].find(s=>normalized.includes(s+', reach ')):undefined
   const match=header.exec(clause?normalized.replace(clause,''):normalized)
   if(!match) return
   const limits=/^(?:reach (\d+) ft\.(?: or )?)?(?:range (\d+)(?:\/(\d+))? ft\.)?$/.exec(match[3])
@@ -340,7 +341,15 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   const restriction=/\(([A-Za-z]+(?: or [A-Za-z]+)?) Form Only\)$/.exec(row.name)
   if(row.name.includes('(')&&!restriction) return
   const components:Strike['components']=[]
-  const printed=match.at(-1)!
+  let printed=match.at(-1)!
+  const sticky='. Ability checks made to escape this grapple have Disadvantage'
+  const difficult=edition==='2024'&&printed.endsWith(sticky)&&printed.includes('the Grappled condition')
+  if(difficult) printed=printed.slice(0,-sticky.length)
+  if(clause===mimic){
+    const variant='—or 12 (2d8 + 3) Piercing damage if the target is Grappled by the mimic—plus'
+    assert(printed.startsWith('7 (1d8 + 3) Piercing damage'+variant))
+    printed=printed.replace(variant,' plus')
+  }
   const legacy=edition==='2014'&&printed.includes('escape DC')?
     /^(.*? damage)(?:, and the target is|\. If the target is (?:a )?(?:(Medium|Large) or smaller(?: creature)?|creature), it is) grappled \(escape DC (\d+)\)(.+)$/.exec(printed):null
   const [hit,rider,...other]=(legacy?legacy[1]:printed).split('. ')
@@ -362,7 +371,7 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
     const condition=conditionIds.get('Grappled')!
     const restrained=clause[4]?conditionIds.get('Restrained'):undefined
     assert(condition&&(!clause[4]||restrained))
-    grapple={condition,restrained,max,dc:Number(clause[2]),parts:clause[3]==='four'?4:clause[3]?2:1}
+    grapple={...(difficult?{escapeDisadvantage:true as const}:{}),condition,restrained,max,dc:Number(clause[2]),parts:clause[3]==='four'?4:clause[3]?2:1}
   }else if(rider){
     const condition=conditionIds.get('Prone')
     assert(condition)
@@ -392,10 +401,11 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
       components.push({damage,amount,dice:{count,sides:sides as 4|6|8|10|12|20,modifier}})
     }
   }
+  if(clause===mimic) components[0].heldCount=2
   assert(components.length<=2)
   return {grapple,prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
     ...(clause===opening?{openingRound:true as const}:{}),
-    ...(clause===hold||clause===bite?{advantageOnHold:conditionIds.get('Grappled')!}:{}),
+    ...(clause===hold||clause===bite||clause===mimic?{advantageOnHold:conditionIds.get('Grappled')!}:{}),
     ...(clause===wounded?{advantageAgainstWounded:true as const}:{}),
     ...(edition==='2014'&&match[4]==='prone creature'?{requiresProne:conditionIds.get('Prone')!}:{}),
     creatureOnly:edition==='2014'&&match[4]!=='target',components}

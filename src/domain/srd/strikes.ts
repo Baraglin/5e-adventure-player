@@ -43,9 +43,10 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
     context.distance>(ranged?spec.range!.long:spec.reach)||!intent.source.attack) throw Error('TARGET')
   validateHealth(target.health)
   if(target.health.status==='dead'||proof&&!proof.attack) throw Error('STRIKE_CONTEXT')
+  const held=!!spec.advantageOnHold&&!!intent.heldByAttacker&&target.status.has('Grappled')
   const roll=attack(catalog,actor,target.status,context,{id:id+'/attack',target:target.armor,modifier:spec.modifier,
     advantage:intent.advantage||!!spec.openingRound&&intent.round===1||
-      !!spec.advantageOnHold&&!!intent.heldByAttacker&&target.status.has('Grappled')||
+      held||
       !!spec.advantageAgainstWounded&&target.health.hp<target.health.maximum||
       target.kind==='creature'&&
       bloodFrenzy(catalog,attacker,!!ranged,target.health.hp,target.health.maximum)||packAdvantage(catalog,attacker,allies),
@@ -66,7 +67,7 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
     const evidence=proof?.damage?.[i]
     if(proof?.damage&&!evidence) throw Error('DAMAGE_EVIDENCE')
     const result=execute(rules,index.edition,{op:'damageDice',id:id+'/damage/'+i,
-      critical:roll.critical,modifier,pool:[{count,sides}]},evidence)
+      critical:roll.critical,modifier,pool:[{count:held?component.heldCount??count:count,sides}]},evidence)
     if(typeof result==='number') amounts.push(result)
     else pending.push(result)
   }

@@ -27,7 +27,7 @@ type Deadline={kind:'time',at:number}|{kind:'start'|'end',actor:string,round:num
 const energies=['Acid','Cold','Fire','Lightning','Thunder'] as const
 type Energy=typeof energies[number]
 type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:string}&(
-  | {kind:'condition',id:string,net?:{key:string,hp:number,armor:10},endSave?:number,hold?:{key:string,dc:number|null,reach:number,hand?:string}}
+  | {kind:'condition',id:string,net?:{key:string,hp:number,armor:10},endSave?:number,hold?:{escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
   | {kind:'invulnerability'|'vitality'|'falseLife'|'retreat'|'seeInvisible'}
   | {kind:'marked'|'mocked'|'sapped'}
   | {kind:'vex',target:string}
@@ -885,7 +885,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
         {types:[...new Set(result.components.filter(p=>p.value>0).map(p=>p.damage))]})
       if(grapple&&victim&&!held&&victim.health.status!=='dead'&&sizes.indexOf(victim.size!)<=sizes.indexOf(grapple.max)&&
         (!victim.statblock||!conditionImmune(c,victim.statblock,grapple.condition,{}))){
-        const hold={key:t.id,reach:spec!.reach,dc:grapple.dc}
+        const hold={escapeDisadvantage:grapple.escapeDisadvantage,key:t.id,reach:spec!.reach,dc:grapple.dc}
         for(const id of [grapple.condition,grapple.restrained]){
           if(!id||victim.statblock&&conditionImmune(c,victim.statblock,id,{})) continue
           t.add(target,{owner:actor,source:cmd.action,until:{kind:'permanent'},kind:'condition',id,hold})
@@ -1249,7 +1249,7 @@ export function endHold(c:Catalog,f:Frame,revision:number,actor:string,target:st
       if(escape.opposed) throw Error('CONTEST')
       const result=execute(c.rules,c.index.edition,{op:'d20',purpose:'ability',id:t.id+'/escape',
         target:entry.hold.dc,modifier:escape.modifier,advantage:escape.advantage,
-        disadvantage:escape.disadvantage||t.view(actor).status.poisoned,exhaustion:u.exhaustion},escape.evidence)
+        disadvantage:!!entry.hold.escapeDisadvantage||escape.disadvantage||t.view(actor).status.poisoned,exhaustion:u.exhaustion},escape.evidence)
       if(typeof result!=='object') throw Error('CHECK')
       if(!('success' in result)) return {kind:'roll',request:result} as const
       if(!result.success) return {kind:'held',frame:t.frame} as const

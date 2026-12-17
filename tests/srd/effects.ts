@@ -772,10 +772,12 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
           trial.units.b.effects.push({kind:'condition',owner:'a',source:action,id:spec.advantageOnHold,
             hold:{key:'held',dc:12,reach:10},until:{kind:'permanent'}})
         }else trial.battle.round=2
-        const alternate=creatureAttack(c,trial,i,sight,swing,{damage,
+        const extraDie=spec.components[0].heldCount!==undefined
+        const alternate=creatureAttack(c,trial,i,sight,swing,{damage:extraDie?
+          [{...damage[0],faces:[8,8]},damage[1]]:damage,
           attack:{...attack,faces:spec.openingRound?[15]:[1,15]}})
         assert.equal(alternate.kind,'hit')
-        assert.equal(alternate.frame.units.b.health.hp,hp-expected)
+        assert.equal(alternate.frame.units.b.health.hp,hp-expected-(extraDie?8:0))
       }
       const landed=creatureAttack(c,state,i,sight,swing,{...proof,
         save:spec.prone?.kind==='save'?{edition,id:'event/'+i+'/strength',faces:[spec.prone.dc-1]}:undefined})
@@ -794,7 +796,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         const turn=advance(held,0,true)
         for(const n of [9,10]){
           const attempt=endHold(c,turn,2,'b','b','event/0',{skill:'Athletics',modifier:dc-10,
-            advantage:false,disadvantage:false,evidence:{edition,id:'event/2/escape',faces:[n]}})
+            advantage:false,disadvantage:false,evidence:{edition,id:'event/2/escape',faces:spec.grapple.escapeDisadvantage?[20,n]:[n]}})
           assert.ok(attempt.frame)
           assert.equal(attempt.frame.battle.action,false)
           assert.equal(project(c,attempt.frame,'b').speed,n===9?0:30)

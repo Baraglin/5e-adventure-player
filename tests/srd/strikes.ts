@@ -75,6 +75,12 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
         {...intent,round:1}
       const attack={edition,id:'a/attack',faces:[1,15]}
       assert.equal(strike(catalog,eligible,{attack}).kind,'damage')
+      if(header.includes('by the mimic')){
+        const damage=[4,2].map((n,i)=>({edition,id:'a/damage/'+i,faces:Array(n).fill(8)}))
+        const crit=strike(catalog,eligible,{attack:{...attack,faces:[1,20]},damage})
+        assert.equal(crit.kind,'hit')
+        assert.deepEqual(crit.components.map(c=>c.value),[35,16])
+      }
       assert.throws(()=>strike(catalog,intent,{attack}))
       if(hold) assert.throws(()=>strike(catalog,{...eligible,heldByAttacker:false},{attack}))
       else assert.throws(()=>strike(catalog,{...intent,round:0}))
@@ -94,7 +100,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       if(header.includes(' or Hybrid Form Only')) assert.equal(strike(catalog,{...intent,form:'Hybrid'}).kind,'attack')
     }
     const [main,rider]=hit.slice(0,-1).replace('damage, and the target is grappled','damage. The target is grappled').split('. ')
-    const parts=main.split(' plus ')
+    const parts=main.replace(/—or .*?—plus /,' plus ').split(' plus ')
     if(edition==='2014'&&hit.includes('escape DC')){
       grips++
       const hold=row.strike.grapple!
@@ -105,6 +111,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     }else if(rider?.includes('Grappled')){
       grips++
       const hold=row.strike.grapple!
+      assert.equal(!!hold.escapeDisadvantage,hit.includes('escape this grapple have Disadvantage'))
       assert.equal(hold.max,rider.split(' ')[5])
       assert.equal(hold.dc,parseInt(rider.split('escape DC ')[1]))
       assert.equal(!!hold.restrained,rider.includes('Restrained'))
@@ -174,8 +181,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
-  assert.deepEqual([simple,paired],edition==='2014'?[296,40]:[139,91])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[36,35,7,7,17]:[56,49,14,18,13])
+  assert.deepEqual([simple,paired],edition==='2014'?[296,40]:[139,92])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[36,35,7,7,17]:[56,49,14,18,14])
   assert.equal(wounded,edition==='2014'?0:3)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }

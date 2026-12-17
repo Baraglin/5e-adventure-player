@@ -118,7 +118,8 @@
     "prone-only-attacks-and-printed-range-variants",
     "legacy-creature-grapples-and-drag-costs",
     "wounded-target-bite-advantage",
-    "opening-slam-and-bugbear-ankheg-holds"
+    "opening-slam-and-bugbear-ankheg-holds",
+    "mimic-bite-and-adhesive-escape"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -373,12 +374,12 @@
         },
         "strikeChecks": {
           "simple": 139,
-          "paired": 91,
+          "paired": 92,
           "multi": 56,
           "ranged": 49,
           "dual": 14,
           "knockdowns": 18,
-          "grips": 13
+          "grips": 14
         },
         "traitChecks": {
           "spider": 15,
@@ -429,7 +430,7 @@
           "gear": 1,
           "spell": 336,
           "statblock": 336,
-          "creaturePart": 630,
+          "creaturePart": 632,
           "condition": 14,
           "glossary": 14,
           "magicItem": 29,
@@ -445,14 +446,14 @@
           "inlineDefinition": 1,
           "feat": 4,
           "spell": 41,
-          "creaturePart": 630,
+          "creaturePart": 632,
           "condition": 5,
           "glossary": 10,
           "magicItem": 29,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1209,
+        "verifiedRows": 1211,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -590,7 +591,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "5019ec55fe5a395102e68d4b5c270a281fe12218936a4909bb5043cdee9f7b59"
+        "sourceCoverage": "d249a52e6e7f2429ab0fdab984d4cc30ceb6d4870eb61e3377f8c9c4ec1d5384"
       },
       "pages": 364,
       "differingPages": [],
@@ -659,13 +660,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1209,
+      "verifiedCompleteEntries": 1211,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "3cc0812e4026a224e4ccf826713bc0c32dd997c7ad9e71112e7a6dcf33ad33f7",
-          "indexBytes": 1689131,
-          "partitionBytes": 3746119
+          "digest": "1282d3839375019da62c4a5e6c23f89893d0f6d5375f0523a940f6b395209c59",
+          "indexBytes": 1689239,
+          "partitionBytes": 3746722
         },
         "bytes": 7922,
         "normalized": 4396,
