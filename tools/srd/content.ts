@@ -173,6 +173,13 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     if(row.data.section==='Legendary Actions'){
       const cost=Number(/Costs (\d+) Actions/.exec(row.name)?.[1]??1)
       const text=lines.slice(...row.span).join(' ')
+      const beat=edition==='2014'&&/^Wing Attack \(Costs 2 Actions\)\. The dragon beats its wings\. Each creature within (\d+) feet of the dragon must succeed on a DC (\d+) Dexterity saving throw or take (\d+) \(2d6 \+ (\d+)\) bludgeoning damage and be knocked prone\. The dragon can then fly up to half its flying speed\.$/.exec(text)
+      const wing=beat?{radius:Number(beat[1]),dc:Number(beat[2]),bonus:Number(beat[4]),prone:conditionIds.get('Prone')!}:undefined
+      if(wing&&beat){
+        assert(wing.prone&&wing.radius>0&&wing.dc>0&&wing.bonus+7===Number(beat[3]))
+        put(index.dependencies,row.id,wing.prone)
+        put(index.reverse,wing.prone,row.id)
+      }
       const skill=/^Detect\. The [a-z ]+ makes a Wisdom \(Perception\) check\.$/.test(text)?skillIds.get('Perception'):undefined
       if(skill){
         put(index.dependencies,row.id,skill)
@@ -187,7 +194,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         put(index.dependencies,row.id,attack)
         put(index.reverse,attack,row.id)
       }
-      groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,legendary:{cost,move,attack,skill}}
+      groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,legendary:{cost,move,attack,skill,...(wing?{wing}:{})}}
       continue
     }
     if(row.name!=='Multiattack') continue

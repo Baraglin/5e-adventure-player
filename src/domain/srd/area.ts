@@ -1,11 +1,11 @@
 import {character} from './character.ts'
 import type {Breath} from './registry.ts'
-import {releaseBeyondReach,hurtObject,pure,disciplineSave,protectedFrom,Transition,distance,pay} from './effects.ts'
+import {project,legendaryCost,releaseBeyondReach,hurtObject,pure,disciplineSave,protectedFrom,Transition,distance,pay} from './effects.ts'
 import type {Frame,Catalog,Sight} from './effects.ts'
 import {bounded,resolveSource,damageTypes,type Damage} from './registry.ts'
 import {execute} from './rules.ts'
 import type {Evidence} from './rules.ts'
-import {creatureDamage,creatureSave} from './creatures.ts'
+import {conditionImmune,creatureDamage,creatureSave} from './creatures.ts'
 
 type Point=Frame['units'][string]['position']
 type Response={
@@ -27,6 +27,37 @@ export function exhale(c:Catalog,f:Frame,revision:number,actor:string,action:str
   owner.discharged=action
   const contains=directional(owner.position,aim,spec,clear)
   return impact(t,spec,false,(id,p)=>id!==actor&&contains(p),responses,damage)
+}
+
+// Resolve the burst at the original position. The world authorizes the flight
+// path and accounts for terrain and interruptions before committing the frame.
+export function wingAttack(c:Catalog,f:Frame,revision:number,actor:string,option:string,
+  clear:Sight['clear'],responses:ReadonlyMap<string,Response>,damage?:Evidence,
+  path?:{destination:Point,cost:(from:Point,to:Point)=>number}){
+  const t=new Transition(c,f,revision)
+  const {wing}=legendaryCost(t,actor,option,false)
+  if(!wing) throw Error('WING_ATTACK')
+  const owner=t.get(actor)
+  const failed:string[]=[]
+  const result=impact(t,{ability:'Dex',dc:wing.dc,count:2,sides:6,damage:'Bludgeoning',wingBonus:wing.bonus},
+    false,(id,p)=>id!==actor&&distance(owner.position,p)<=wing.radius&&clear(owner.position,p),
+    responses,damage,[],failed)
+  if(result.kind!=='resolved') return result
+  for(const id of failed){
+    const u=t.get(id)
+    if(u.health.status==='dead'||t.view(id).status.has('Prone')||
+      u.statblock&&conditionImmune(c,u.statblock,wing.prone,{})) continue
+    t.add(id,{kind:'condition',id:wing.prone,owner:actor,source:option,until:{kind:'permanent'}})
+  }
+  if(path){
+    const view=project(c,t.frame,actor,'fly')
+    if(view.status.has('Prone')||!view.speed) throw Error('FLIGHT')
+    const min=Math.ceil(distance(owner.position,path.destination))
+    bounded(path.cost(owner.position,path.destination),min,Math.floor(view.speed/2))
+    owner.position=[...path.destination]
+    releaseBeyondReach(t,actor)
+  }
+  return result
 }
 
 function directional(origin:Point,aim:Point,spec:Breath,clear:Sight['clear']){
@@ -95,7 +126,7 @@ export function areaSpell(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeo
   return result
 }
 
-function impact(t:Transition,spec:Omit<Breath,'length'|'width'>,spell:boolean,inside:(id:string,p:Point)=>boolean,
+function impact(t:Transition,spec:Omit<Breath,'length'|'width'>&{wingBonus?:number},spell:boolean,inside:(id:string,p:Point)=>boolean,
   responses:ReadonlyMap<string,Response>,damage?:Evidence,objects:Parameters<typeof hurtObject>[0][]=[],failed?:string[]){
   const {frame:f,catalog:c}=t
   const targets=f.battle.actors.filter(({id})=>{
@@ -132,13 +163,19 @@ function impact(t:Transition,spec:Omit<Breath,'length'|'width'>,spell:boolean,in
     else results.push({id,response,evasion:traits?.evasion,saved:result.success})
   }
   if(pending.length) return {kind:'saves',pending} as const
+  const wing=spec.wingBonus!==undefined
+  if(wing&&results.every(r=>r.saved)){
+    if(damage) throw Error('UNREQUESTED')
+    return {kind:'resolved',frame:t.frame} as const
+  }
   const total=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/damage',
-    critical:false,modifier:0,pool:[{count:spec.count,sides:spec.sides}]},damage)
+    critical:false,modifier:spec.wingBonus??0,pool:[{count:spec.count,sides:spec.sides}]},damage)
   if(typeof total!=='number') return {kind:'damage',roll:total} as const
   for(const obj of objects) hurtObject(obj,total)
   for(const [i,{id,response,saved,evasion}] of results.entries()){
+    if(wing&&saved) continue
     if(!saved) failed?.push(id)
-    const amount=saved&&evasion?0:saved||evasion?Math.floor(total/2):total
+    const amount=wing?total:saved&&evasion?0:saved||evasion?Math.floor(total/2):total
     const defenses={...response.defenses,immune:response.defenses.immune||spec.damage==='Poison'&&pure(c,t.get(id)),
       resistant:response.defenses.resistant||protectedFrom(t.get(id),spec.damage)||t.view(id).status.resistant}
     const block=t.get(id).statblock

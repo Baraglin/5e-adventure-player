@@ -22,7 +22,7 @@ import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
 import {stillness,augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
 import {beginFall,descend} from '../../src/domain/srd/falling.ts'
-import {areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
+import {wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
 import {stabilize,revivify,endHold,powerWord,locomotion,detect,recoverPools,legendaryAttack,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
@@ -526,7 +526,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const move={actor:'a',target:'b',defenses,source,allies:[],advantage:false,disadvantage:false,
     againstGrappler:false,againstCharmer:false,fearVisible:false,canSeeInvisible:true,coverAC:0}
   assert.equal(index.category.legendaryBudget.length,30)
-  let legendaryHits=0,detections=0
+  let wings=0,legendaryHits=0,detections=0
   for(const id of index.category.legendaryBudget){
     const row=get(id)
     const description=lines.slice(...row.span).join(' ')
@@ -552,6 +552,39 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         tx.advance(0,true,undefined,[],undefined,!modern&&get(owner).name==="Vampire"?{vampire:{sunlight:false,runningWater:false}}:{})
         assert.equal(tx.get('b').legendary,undefined)
         assert.throws(()=>legendaryCost(tx,'b',option.id,inLair),/WINDOW/)
+      }
+      if(option.legendary!.wing){
+        const text=lines.slice(...option.span).join(' ')
+        const [,radius,dc,average]=text.match(/\d+/g)!.map(Number)
+        const speed=parseInt(String(get(owner).data.speed).split('fly ')[1])
+        const frame=structuredClone(start)
+        frame.units.b.position=[0,0,0]
+        frame.units.a.position=[radius,0,0]
+        const flight=(feet:number)=>({destination:[0,0,feet] as const,cost:()=>feet})
+        const use=(face?:number,roll=false,feet?:number)=>wingAttack(c,frame,0,'b',option.id,sight.clear,
+          new Map([['a',{modifier:dc-10,cover:0,advantage:false,disadvantage:false,
+            defenses:{resistant:false,immune:false,vulnerable:false},
+            save:face?{id:'event/0/save/0',edition,faces:[face]}:undefined}]]),
+          roll?{id:'event/0/damage',edition,faces:[3,4]}:undefined,feet?flight(feet):undefined)
+        assert.equal(use().kind,'saves')
+        assert.equal(use(9).kind,'damage')
+        const safe=use(10)
+        assert.equal(safe.kind,'resolved')
+        assert.equal(safe.frame.units.a.health.hp,800)
+        assert.ok(!project(c,safe.frame,'a').status.has('Prone'))
+        assert.throws(()=>use(9,true,speed/2+1))
+        const hit=use(9,true,speed/2)
+        assert.equal(hit.kind,'resolved')
+        assert.equal(hit.frame.units.a.health.hp,800-average)
+        assert.ok(project(c,hit.frame,'a').status.has('Prone'))
+        assert.equal(hit.frame.units.b.legendary!.spent,2)
+        assert.equal(hit.frame.units.b.position[2],speed/2)
+        assert.equal(frame.units.a.health.hp,800)
+        frame.units.a.position=[radius+1,0,0]
+        assert.throws(()=>use(10),/RESPONSES/)
+        assert.equal(wingAttack(c,frame,0,'b',option.id,sight.clear,new Map()).kind,'resolved')
+        verified.set(option.id,'wingAttack')
+        wings++
       }
       if(option.legendary!.skill){
         const attrs=get(owner).data.attributes as Record<string,string>
@@ -588,6 +621,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     assert.ok(parts.length)
     verified.set(id,'legendaryCost')
   }
+  assert.equal(wings,modern?0:20)
   assert.equal(detections,modern?0:21)
   assert.equal(legendaryHits,modern?18:20)
   let interrupted=false

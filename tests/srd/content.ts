@@ -169,7 +169,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
       primaryEffect&&r.category!=='condition'?primaryEffect:
       casts.tested.has(r.id)?'planCast':feature?(['Second Wind','Tactical Mind','Tactical Shift'].includes(feature)?'wind':
       feature==='Action Surge'?'surge':feature==='Studied Attacks'?'study':feature==='Indomitable'?'indomitable':'attacks'):
-      legendary?.skill?'detect':legendary?.attack?'legendaryAttack':r.category==='legendaryBudget'?'legendaryCost':breath?'exhale':multi?'beginSeries':strike?'strike':trait?traitHandlers[trait.kind]:r.category==='resistanceOption'?'resistanceOption':
+      legendary?.wing?'wingAttack':legendary?.skill?'detect':legendary?.attack?'legendaryAttack':r.category==='legendaryBudget'?'legendaryCost':breath?'exhale':multi?'beginSeries':strike?'strike':trait?traitHandlers[trait.kind]:r.category==='resistanceOption'?'resistanceOption':
       r.id===index.progression['casting:concentration'][0]?'concentrate':
       r.category==='condition'&&name!=='Exhaustion'?'conditions':
       action?(['Initiative','Surprise'].includes(action)?'initiative':action==='Opportunity Attacks'?'opportunity':'turn'):

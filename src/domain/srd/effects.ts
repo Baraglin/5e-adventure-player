@@ -97,7 +97,7 @@ export function distance(a:Point,b:Point){
   if(a.length!==3||b.length!==3||![...a,...b].every(Number.isFinite)) throw Error('POSITION')
   return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
 }
-export function project(c:Catalog,f:Frame,key:string){
+export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'='walk'){
   const u=unit(f,key)
   const ids=new Set<string>()
   const bonuses=new Map<string,number>()
@@ -119,7 +119,8 @@ export function project(c:Catalog,f:Frame,key:string){
   }
   const status=conditions(c,[...ids],u.health.hp===0)
   if(u.effects.some(e=>e.kind==='invulnerability'&&e.until.kind==='time'&&f.time<e.until.at)) status.resistant=true
-  let armor=u.armor+(shield?5:0),speed=u.speed
+  let armor=u.armor+(shield?5:0),speed=mode==='walk'?u.speed:
+    resolveSource(c.index,c.index.edition,u.statblock!,c.load).creature!.movement.fly
   for(const [k,v] of bonuses) if(k.startsWith('speed:')) speed+=v
   else armor+=v
   if(u.exhaustion){

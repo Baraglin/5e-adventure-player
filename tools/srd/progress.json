@@ -125,7 +125,8 @@
     "legacy-versatile-strikes",
     "monster-spell-attacks-and-ignition",
     "flexible-multiattack-sequences",
-    "timed-hit-effects"
+    "timed-hit-effects",
+    "legacy-wing-attack"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -209,7 +210,7 @@
           "magicItem": 26,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 820,
+          "creaturePart": 840,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -223,11 +224,11 @@
           "spell": 40,
           "magicItem": 26,
           "resistanceOption": 30,
-          "creaturePart": 820,
+          "creaturePart": 840,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1274,
+        "verifiedRows": 1294,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -286,7 +287,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "88c25612d7d1ddc2a116891d29371fb0a3e00b7f4e759f58b6605e5b5427c338"
+        "sourceCoverage": "fd36842ac7a6a5b9eafdb92457f89dbd193c50193dd91e269b52db4abd2c118c"
       },
       "pages": 403,
       "differingPages": [
@@ -353,13 +354,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1274,
+      "verifiedCompleteEntries": 1294,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "263096a18ea9b428ad3678c8cb681ed774b4ad6dd9be7d096828e11a57b44c31",
-          "indexBytes": 1498605,
-          "partitionBytes": 3520682
+          "digest": "b6638f5b574e541fc70f79f7140fc847ab1542f91663a480cde12b6a59876d18",
+          "indexBytes": 1499685,
+          "partitionBytes": 3522165
         },
         "bytes": 7899,
         "normalized": 4370,
