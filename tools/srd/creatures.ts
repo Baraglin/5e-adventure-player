@@ -335,10 +335,22 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   const restriction=/\(([A-Za-z]+(?: or [A-Za-z]+)?) Form Only\)$/.exec(row.name)
   if(row.name.includes('(')&&!restriction) return
   const components:Strike['components']=[]
-  const [hit,rider,...other]=match.at(-1)!.split('. ')
+  const printed=match.at(-1)!
+  const legacy=edition==='2014'&&printed.includes('escape DC')?
+    /^(.*? damage)(?:, and the target is|\. If the target is (?:a )?(?:(Medium|Large) or smaller(?: creature)?|creature), it is) grappled \(escape DC (\d+)\)(.+)$/.exec(printed):null
+  const [hit,rider,...other]=(legacy?legacy[1]:printed).split('. ')
   if(other.length) return
   let prone:Strike['prone'],grapple:Strike['grapple']
-  if(edition==='2024'&&rider?.includes('Grappled')){
+  if(legacy){
+    const end=legacy[4],max=sizes.find(s=>s===(legacy[2]??'Gargantuan'))
+    const single=/^\. Until this grapple ends, (?:the (?:target|creature) is restrained, and )?the [a-z]+ can’t (?:constrict|bite|use its (?:talons|tentacles) on) another target$/
+    const many=/^(?:\. Until this grapple ends, the target is restrained| and restrained until the grapple ends)?\. The [a-z]+ has (two|ten) (?:tentacles|pincers|claws), each of which can grapple (?:only )?one target$/.exec(end)
+    if(!max||range||!(single.test(end)||many)) return
+    const condition=conditionIds.get('Grappled')!
+    const restrained=end.includes('restrained')?conditionIds.get('Restrained'):undefined
+    assert(condition&&(!end.includes('restrained')||restrained))
+    grapple={condition,restrained,max,dc:Number(legacy[3]),parts:many?many[1]==='ten'?10:2:1}
+  }else if(edition==='2024'&&rider?.includes('Grappled')){
     const clause=/^If the target is a (\w+) or smaller creature, it has the Grappled condition \(escape DC (\d+)\)(?: from one of (two|four) (?:tentacles|claws|pincers)|(, and it has the Restrained condition until the grapple ends))?$/.exec(rider)
     const max=sizes.find(s=>s===clause?.[1])
     if(!clause||!max||range) return

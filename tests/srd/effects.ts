@@ -788,11 +788,26 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
           assert.equal(attempt.frame.battle.action,false)
           assert.equal(project(c,attempt.frame,'b').speed,n===9?0:30)
         }
+        const full=structuredClone(state)
+        for(let slot=0;slot<spec.grapple.parts;slot++){
+          const key='held'+slot
+          full.units[key]=structuredClone(held.units.b)
+          full.battle.actors.push({...full.battle.actors[1],id:key})
+        }
+        assert.throws(()=>creatureAttack(c,full,0,sight,swing),/OCCUPIED_GRIP/)
+        full.units.held0.effects=[]
+        assert.equal(creatureAttack(c,full,0,sight,swing).kind,'attack')
         const dragged=locomotion(c,held,1,'a',{kind:'segment',feet:5,destination:[5,0,0],difficult:false,drag:'b'})
-        assert.equal(dragged.battle.spent,10)
+        assert.equal(dragged.battle.spent,modern?10:5)
+        const limit=held.units.a.speed/2
+        const haul=(feet:number)=>locomotion(c,held,1,'a',{kind:'segment',feet,destination:[feet,0,0],difficult:false,drag:'b'})
+        assert.equal(haul(limit).units.b.position[0],limit)
+        assert.throws(()=>haul(limit+1),/MOVEMENT/)
         assert.equal(dragged.units.b.position[0],5)
         assert.equal(project(c,dragged,'b').speed,0)
-        const away=locomotion(c,held,1,'a',{kind:'segment',feet:reach+1,destination:[reach+1,0,0],difficult:false})
+        const departing=structuredClone(held)
+        departing.units.a.speed=Math.max(reach+1,departing.units.a.speed)
+        const away=locomotion(c,departing,1,'a',{kind:'segment',feet:reach+1,destination:[reach+1,0,0],difficult:false})
         assert.equal(project(c,away,'b').speed,30)
         const collapse=new Transition(c,held,1)
         collapse.hit('a',30,false)
@@ -801,7 +816,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         big.units.b.size='Gargantuan'
         const unaffected=creatureAttack(c,big,i,sight,swing,proof)
         assert.equal(unaffected.kind,'hit')
-        assert.equal(project(c,unaffected.frame,'b').speed,30)
+        assert.equal(project(c,unaffected.frame,'b').speed,spec.grapple.max==='Gargantuan'?0:30)
       }
       assert.equal(landed.frame.battle.action,false)
       assert.equal(landed.frame.units.b.health.hp,hp-expected)

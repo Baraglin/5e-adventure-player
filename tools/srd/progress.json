@@ -115,7 +115,8 @@
     "longevity-invulnerability-and-vitality",
     "shatter-and-cone-of-cold",
     "thunderwave-cube-and-displacement",
-    "prone-only-attacks-and-printed-range-variants"
+    "prone-only-attacks-and-printed-range-variants",
+    "legacy-creature-grapples-and-drag-costs"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -137,11 +138,11 @@
         "strikeChecks": {
           "simple": 296,
           "paired": 40,
-          "multi": 35,
+          "multi": 36,
           "ranged": 35,
           "dual": 7,
           "knockdowns": 7,
-          "grips": 0
+          "grips": 17
         },
         "traitChecks": {
           "incorporeal": 5,
@@ -199,7 +200,7 @@
           "magicItem": 26,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 766,
+          "creaturePart": 784,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -213,11 +214,11 @@
           "spell": 40,
           "magicItem": 26,
           "resistanceOption": 30,
-          "creaturePart": 766,
+          "creaturePart": 784,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1220,
+        "verifiedRows": 1238,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -276,7 +277,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "34849a77832e6c040ac0f3806da1435c23eb606c4219294fb09d38fb55a6add0"
+        "sourceCoverage": "3a4285aefb1d5a9ab8268a7eda9d93f2606a56f624516112b3cbae789f4eb8d4"
       },
       "pages": 403,
       "differingPages": [
@@ -343,13 +344,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1220,
+      "verifiedCompleteEntries": 1238,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "8dabb53790901bd19d3ab3f0d5273367788b5d4ceb8a5b7775b99bd438ecde10",
-          "indexBytes": 1496736,
-          "partitionBytes": 3507812
+          "digest": "2e748b00078089fb311075587f3ddcc18a724e1bfaf7865312fbdfffaed8cec5",
+          "indexBytes": 1498522,
+          "partitionBytes": 3512591
         },
         "bytes": 7899,
         "normalized": 4370,

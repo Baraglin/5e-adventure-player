@@ -142,3 +142,5 @@ Shatter checks inorganic composition in 2014 and creature type in 2024. Eligible
 Thunderwave uses an oriented cube with its origin on a face. Failed saves and unsecured objects entirely inside the volume trigger physical displacement. The world supplies obstruction rulings and routes the 300-foot sound event.
 
 Creature attacks recognize printed feet and abbreviated range variants. Legacy prone-only actions require a currently Prone creature before dice are requested.
+
+Legacy creature grapples bind printed escape DCs, size limits, restraint and grip capacity. Dragging halves eligible legacy speed while modern dragging charges additional movement. Compound riders require separate bindings.
