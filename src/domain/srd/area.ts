@@ -5,7 +5,7 @@ import type {Frame,Catalog,Sight} from './effects.ts'
 import {bounded,resolveSource,damageTypes,type Damage} from './registry.ts'
 import {execute} from './rules.ts'
 import type {Evidence} from './rules.ts'
-import {conditionImmune,creatureDamage,creatureSave} from './creatures.ts'
+import {evade,conditionImmune,creatureDamage,creatureSave} from './creatures.ts'
 
 type Point=Frame['units'][string]['position']
 type Response={
@@ -157,7 +157,7 @@ function areaSaves(t:Transition,spec:{ability:'Str'|'Dex'|'Con',dc:number,agains
       {...test,op:'d20',purpose:'save',modifier:bounded(response.modifier,-100,100)},response.save)
     if(typeof result!=='object') throw Error('SAVE')
     if(!('success' in result)) pending.push({id,roll:result})
-    else results.push({id,response,evasion:traits?.evasion,saved:result.success})
+    else results.push({id,response,evasion:dex&&u.statblock?evade(c,u.statblock,status.incapacitated):traits?.evasion,saved:result.success})
   }
   if(pending.length) return {kind:'saves',pending} as const
   return {kind:'saved',results} as const

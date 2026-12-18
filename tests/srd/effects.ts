@@ -1062,6 +1062,20 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.throws(()=>locomotion(c,base,0,'a',web),/WEB/)
         assert.equal(locomotion(c,creature,0,'a',web).battle.spent,5)
       }
+      if(row.trait.kind==='jump'){
+        const bonus=row.name==='Leap'
+        const leap=bonus?'bonus' as const:'running' as const
+        creature.units.a.speed=35
+        const jump={...segment,leap,feet:bonus?30:25,destination:[bonus?30:35,0,0] as const}
+        const run=bonus?creature:locomotion(c,creature,0,'a',{...segment,feet:10,destination:[10,0,0]})
+        if(!bonus) assert.throws(()=>locomotion(c,creature,0,'a',{...jump,destination:[25,0,0]}),/LEAP/)
+        const landed=locomotion(c,run,run.revision,'a',jump)
+        assert.equal(landed.battle.spent,bonus?10:35)
+        assert.equal(landed.battle.bonus,!bonus)
+        assert.deepEqual(landed.units.a.position,jump.destination)
+        assert.throws(()=>locomotion(c,run,run.revision,'a',{...jump,feet:jump.feet+1,destination:[jump.destination[0]+1,0,0]}),/LEAP/)
+        if(bonus) assert.throws(()=>locomotion(c,landed,landed.revision,'a',{...jump,destination:[60,0,0]}),/ACTION/)
+      }
       if(row.trait.kind==='leap'){
         const feet=row.trait.long
         creature.units.a.speed=60
@@ -1420,6 +1434,16 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       assert.equal(done.frame.units.a.resources.spent.spell[rank-1],1)
       assert.equal(done.frame.objects!.wall.burning,!death&&(name!=='Lightning Bolt'||!modern))
       assert.equal(done.frame.objects!.worn.burning,false)
+    }
+    if(fireball){
+      const assassin=index.category.statblock.find(id=>get(id).name==='Assassin')!
+      start.units.b.statblock=assassin
+      for(const face of [1,20]){
+        const result=use(face,true)
+        assert.equal(result.kind,'resolved')
+        assert.equal(result.frame.units.b.health.hp,face===1?30-Math.floor(count/2):30)
+      }
+      delete start.units.b.statblock
     }
     const group=structuredClone(start)
     group.units.a.health.hp=800

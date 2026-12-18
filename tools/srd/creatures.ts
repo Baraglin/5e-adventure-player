@@ -170,6 +170,23 @@ function mobility(data:SourceRow['data']){
 
 export function compileTrait(row:SourceRow,lines:string[],edition:Edition):Trait|undefined{
   const {name}=row
+  if(name==='Leap'||name==='Running Leap'||name==='Evasion'){
+    const text=lines.slice(...row.span).join(' ').replace(/[\u00ad\u2010]/g,'')
+    if(name==='Evasion'){
+      const modern=edition==='2024'
+      assert.equal(text,modern?
+        'Evasion. If the assassin is subjected to an effect that allows it to make a Dexterity saving throw to take only half damage, the assassin instead takes no damage if it succeeds on the save and only half damage if it fails. It can’t use this trait if it has the Incapacitated condition.':
+        'Evasion. If the assassin is subjected to an effect that allows it to make a Dexterity saving throw to take only half damage, the assassin instead takes no damage if it succeeds on the saving throw, and only half damage if it fails.')
+      return {kind:'evasion',requiresCapacity:modern}
+    }
+    if(name==='Leap'){
+      assert(edition==='2024'&&row.data.section==='Bonus Actions'&&
+        /^Leap\. The (?:ape|bulette|half-dragon|hezrou|lamia) jumps up to 30 feet by spending 10 feet of movement\.$/.test(text))
+      return {kind:'jump',mode:'bonus',range:30,cost:10}
+    }
+    assert(/^Running Leap\. With a 10-foot running start, the (?:lion|tiger) can long jump up to 25 feet\.$/i.test(text))
+    return {kind:'jump',mode:'running',range:25,cost:10}
+  }
   if(edition==='2014'){
     const text=lines.slice(...row.span).join(' ').replace(/[\u00ad\u2010]/g,'')
     if(/^Brave\. The (?:gladiator|knight) has advantage on saving throws against being frightened\.$/.test(text))

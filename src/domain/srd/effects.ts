@@ -3,7 +3,7 @@ import {exchange,restoreSorcery} from './sorcery.ts'
 import {execute} from './rules.ts'
 import type {Damage} from './registry.ts'
 import {damageTypes,sizes} from './registry.ts'
-import {relentless,regeneration,incorporeal,swarmMember,sunPenalty,reactive,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
+import {relentless,regeneration,incorporeal,swarmMember,sunPenalty,reactive,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,jumpCost,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
 import {character,changeSlots,spellTraining,prepareClass} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {turn} from './combat.ts'
@@ -1243,7 +1243,7 @@ export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest
 export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
   event:{kind:'stand'}|{kind:'segment',destination:Point,feet:number,difficult:boolean,drag?:string,
     surface?:{kind:'vertical'|'liquid',equipment:Parameters<ReturnType<typeof character>['defense']>[2]},
-    leap?:'long'|'high',web?:'blocked'|'difficult',narrowInches?:number,
+    leap?:'long'|'high'|'running'|'bonus',web?:'blocked'|'difficult',narrowInches?:number,
     objectPassage?:'inside'|'through',frozen?:'ice'|'snow',opening?:{member:string,admitsTiny:boolean},
     occupiedBy?:{id:string,relation:'ally'|'neutral'|'hostile',stop:boolean}}){
   const t=new Transition(c,f,revision)
@@ -1269,7 +1269,14 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
         !character(c,c.index.edition).defense(u.hero.training,null,event.surface.equipment).surfaces)
         throw Error('ACROBATIC')
     }
-    if(event.leap){
+    let movement=event.feet
+    if(event.leap==='running'||event.leap==='bonus'){
+      if(!u.statblock||status.has('Prone')||distance(u.position,event.destination)!==event.feet||
+        (event.leap==='running'&&event.destination[2]!==u.position[2])) throw Error('LEAP')
+      const run=t.run?.actor===actor?distance(t.run.from,u.position):0
+      movement=jumpCost(c,u.statblock,event.leap,bounded(event.feet,1,2147483647),run)
+      if(event.leap==='bonus') t.frame.battle=turn(c,f.battle,context,{kind:'spend',cost:'bonus'})
+    }else if(event.leap){
       if(!u.statblock||status.has('Prone')||event.feet>standingLeap(c,u.statblock,event.leap)) throw Error('LEAP')
       const [x,y,z]=u.position
       if(event.leap==='long'?event.destination[2]!==z:
@@ -1307,14 +1314,14 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
       const [x,y,z]=other.position.map((v,i)=>v+event.destination[i]-u.position[i])
       other.position=[x,y,z]
     }
-    t.frame.battle=turn(c,f.battle,context,{kind:'move',feet:event.feet,drag,space,stopInside:occupant?.stop,
+    t.frame.battle=turn(c,t.frame.battle,context,{kind:'move',feet:movement,drag,space,stopInside:occupant?.stop,
       difficult:event.difficult||phasing||!!web||!!frozen,crawl:status.has('Prone')})
     if(u.statblock){
       const prior=t.run?.actor===actor?t.run.from:undefined
       const straight=prior&&Math.abs(distance(prior,event.destination)-distance(prior,u.position)-
         distance(u.position,event.destination))<1e-8
       const from=prior&&straight?prior:u.position
-      t.frame.run={actor,from}
+      if(!event.leap) t.frame.run={actor,from}
       if(c.index.edition==='2014'){
         const id=c.index.progression['charge:'+u.statblock]?.[0]
         if(id){

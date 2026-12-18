@@ -227,6 +227,18 @@ export function strikeTraits(c:Catalog,id:string,source:Source,objectOrStructure
     multiplier:objectOrStructure&&trait(c,id,'siege')?2:1}
 }
 
+export function evade(c:Catalog,id:string,incapacitated:boolean){
+  const entry=trait(c,id,'evasion')
+  return entry?.kind==='evasion'&&(!entry.requiresCapacity||!required(incapacitated))
+}
+
+export function jumpCost(c:Catalog,id:string,mode:'bonus'|'running',feet:number,run:number){
+  const entry=trait(c,id,'jump')
+  if(entry?.kind!=='jump'||entry.mode!==mode||feet>entry.range||mode==='running'&&run<entry.cost)
+    throw Error('LEAP')
+  return mode==='bonus'?entry.cost:feet
+}
+
 export function standingLeap(c:Catalog,id:string,direction:'long'|'high'){
   const spec=trait(c,id,'leap')
   if(spec?.kind!=='leap'||!['long','high'].includes(direction)) throw Error('LEAP')
