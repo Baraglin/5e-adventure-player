@@ -993,7 +993,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
       requested=true
       const test={id:t.id+'/strength',target:rider.dc,advantage:victim.saveAdvantage,
         disadvantage:victim.saveDisadvantage,exhaustion:victim.exhaustion}
-      const save=victim.statblock?creatureSave(c,victim.statblock,'Str',{...test,magical:false},proof?.save):
+      const save=victim.statblock?creatureSave(c,victim.statblock,'Str',{...test,magical:false,against:'Prone'},proof?.save):
         execute(c.rules,c.index.edition,{...test,op:'d20',purpose:'save',modifier:bounded(victim.strengthSave!,-100,100)},proof?.save)
       if(typeof save!=='object') throw Error('SAVE')
       if(!('success' in save)) return {kind:'save',roll:save} as const
@@ -1707,7 +1707,7 @@ function fearImmunity(e:Pick<Effect,'source'|'owner'>,now:number):Effect{
 function fearSave(t:Transition,target:string,dc:number,id:string,input:FearSave){
   const u=t.get(target)
   const test={id,target:dc,advantage:input.advantage,disadvantage:input.disadvantage,exhaustion:u.exhaustion}
-  const result=u.statblock?creatureSave(t.catalog,u.statblock,'Wis',{...test,magical:false},input.save):
+  const result=u.statblock?creatureSave(t.catalog,u.statblock,'Wis',{...test,magical:false,against:'Frightened'},input.save):
     execute(t.catalog.rules,'2014',{...test,op:'d20',purpose:'save',modifier:bounded(input.modifier,-100,100)},input.save)
   if(typeof result!=='object') throw Error('PRESENCE_SAVE')
   return result

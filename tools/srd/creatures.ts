@@ -170,6 +170,17 @@ function mobility(data:SourceRow['data']){
 
 export function compileTrait(row:SourceRow,lines:string[],edition:Edition):Trait|undefined{
   const {name}=row
+  if(edition==='2014'){
+    const text=lines.slice(...row.span).join(' ').replace(/[\u00ad\u2010]/g,'')
+    if(/^Brave\. The (?:gladiator|knight) has advantage on saving throws against being frightened\.$/.test(text))
+      return {kind:'saveEdge',against:'brave'}
+    if(/^Dark Devotion\. The (?:cultist|fanatic) has advantage on saving throws against being charmed or frightened\.$/.test(text))
+      return {kind:'saveEdge',against:'devotion'}
+    if(/^Sure-Footed\. The (?:goat|mule) has advantage on Strength and Dexterity saving throws made against effects that would knock it prone\.$/.test(text))
+      return {kind:'saveEdge',against:'footing'}
+    if(text==='Gnome Cunning. The gnome has advantage on Intelligence, Wisdom, and Charisma saving throws against magic.')
+      return {kind:'saveEdge',against:'cunning'}
+  }
   if(edition==='2014'&&name==='Relentless (Recharges after a Short or Long Rest)'){
     const match=/^If the (?:were)?boar takes (\d+) damage or less that would reduce it to 0 hit points, it is reduced to 1 hit point instead\.$/.exec(lines.slice(...row.span).join(' ').slice(name.length+2))
     assert(match)

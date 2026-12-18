@@ -46,10 +46,17 @@ export function creatureInitiative(catalog:Catalog,id:string,mode:'modifier'|'sc
 }
 
 export function creatureSave(catalog:Catalog,id:string,ability:'Str'|'Dex'|'Con'|'Int'|'Wis'|'Cha',
-  test:Omit<Test,'op'|'purpose'|'modifier'>&{magical:boolean},evidence?:Evidence){
+  test:Omit<Test,'op'|'purpose'|'modifier'>&{magical:boolean,against?:'Frightened'|'Charmed'|'Prone'},evidence?:Evidence){
   const modifier=stats(catalog,id).saves[ability]
   if(typeof modifier!=='number') throw Error('SAVE_REVIEW')
-  const advantage=required(test.advantage)||required(test.magical)&&Boolean(trait(catalog,id,'magic'))
+  const edge=trait(catalog,id,'saveEdge')
+  const rule=edge?.kind==='saveEdge'?edge.against:undefined
+  const magical=required(test.magical)
+  const advantage=required(test.advantage)||magical&&Boolean(trait(catalog,id,'magic'))||
+    rule==='cunning'&&magical&&['Wis','Int','Cha'].includes(ability)||
+    rule==='footing'&&test.against==='Prone'&&(ability==='Str'||ability==='Dex')||
+    rule==='devotion'&&test.against==='Charmed'||
+    (rule==='devotion'||rule==='brave')&&test.against==='Frightened'
   return execute(catalog.rules,catalog.index.edition,{...test,op:'d20',purpose:'save',modifier,advantage},evidence)
 }
 
