@@ -1428,6 +1428,38 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const poison=venom?{poisonSave:{edition,id:attack.id.replace('/attack','/poison-save'),faces:[venom.dc-1]},
         poisonDamage:{edition,id:attack.id.replace('/attack','/poison-damage'),faces:Array(venom.count).fill(venom.sides)}}:{}
       const proof={attack,damage,...poison}
+      if(spec.alternateDamage&&!row.multi){
+        const text=lines.slice(...row.span).join(' ')
+        const bird=text.includes('Bloodied')
+        const plus=text.includes(', plus ')
+        for(const criticalHit of [false,true]){
+          const repeat=criticalHit?2:1
+          const trial=structuredClone(state)
+          if(bird) trial.units.b.health.hp=400
+          const boosted=bird?[[8]]:plus?[ordinary[0].faces,[4]]:[[6,6,6,6]]
+          const dice=boosted.map((faces,j)=>({edition,id:'event/0/0/damage/'+j,faces:criticalHit?[...faces,...faces]:faces}))
+          const face=criticalHit?20:15
+          const out=creatureAttack(c,trial,0,sight,{...swing,advantage:!bird},{
+            attack:{...attack,faces:bird?[face]:[1,face]},damage:dice})
+          assert.equal(out.kind,'hit')
+          const amount=bird?8*repeat+2:plus?(ordinary[0].faces[0]+4)*repeat+2:24*repeat+4
+          assert.equal(out.frame.units.b.health.hp,trial.units.b.health.hp-amount)
+        }
+        const plain=creatureAttack(c,state,i,sight,{...swing,advantage:true,disadvantage:true},proof)
+        assert.equal(plain.kind,'hit')
+        assert.equal(plain.frame.units.b.health.hp,hp-expected)
+      }
+      if(spec.recharge===6){
+        const shot=creatureAttack(c,state,i,sight,swing,proof)
+        assert.equal(shot.kind,'hit')
+        assert.equal(shot.frame.units.a.discharged,action)
+        const other=advance(shot.frame,0,true)
+        for(const face of [5,6]){
+          const tx=new Transition(c,other,2)
+          tx.advance(6,true,{edition,id:'event/2/recharge',faces:[face]})
+          assert.equal(tx.get('a').discharged,face===5?action:undefined)
+        }
+      }
       if(spec.twoHanded){
         const alternate=spec.twoHanded.dice!
         const both=creatureAttack(c,state,i,sight,{...swing,twoHanded:true},{attack,

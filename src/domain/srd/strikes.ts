@@ -59,19 +59,28 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   }
   if(target.health.status==='dead'||proof&&!proof.attack) throw Error('STRIKE_CONTEXT')
   const held=!!spec.advantageOnHold&&!!intent.heldByAttacker&&target.status.has('Grappled')
-  const roll=attack(catalog,actor,target.status,context,{id:id+'/attack',target:target.armor,modifier:spec.modifier,
+  const rollInput={id:id+'/attack',target:target.armor,modifier:spec.modifier,
     advantage:intent.advantage||!!spec.openingRound&&intent.round===1||
       held||
       !!spec.advantageAgainstWounded&&target.health.hp<target.health.maximum||
       target.kind==='creature'&&
       bloodFrenzy(catalog,attacker,!!ranged,target.health.hp,target.health.maximum)||packAdvantage(catalog,attacker,allies),
-    disadvantage:intent.disadvantage||!!penalty||sunPenalty(catalog,attacker,intent.sunlight,'attack'),exhaustion:intent.exhaustion},proof?.attack)
+    disadvantage:intent.disadvantage||!!penalty||sunPenalty(catalog,attacker,intent.sunlight,'attack'),exhaustion:intent.exhaustion}
+  const roll=attack(catalog,actor,target.status,context,rollInput,proof?.attack)
   if(typeof roll!=='object') throw Error('STRIKE_ROLL')
   if(!('success' in roll)) return {kind:'attack',roll} as const
   if(typeof roll.critical!=='boolean') throw Error('STRIKE_ROLL')
   if(!roll.success){
     if(proof?.poisonSave||proof?.poisonDamage||proof?.damage?.length) throw Error('UNREQUESTED')
     return {kind:'miss',roll} as const
+  }
+  const alt=spec.alternateDamage
+  if(alt){
+    // Use the effective selection after visibility, conditions and cancellation.
+    const request=alt.when==='advantage'?attack(catalog,actor,target.status,context,rollInput):undefined
+    const applies=alt.when==='advantage'?typeof request==='object'&&'select' in request&&request.select==='higher':
+      target.kind==='creature'&&target.health.hp<=Math.floor(target.health.maximum/2)
+    if(applies) damageSpec=alt.extra?[...damageSpec,alt.component]:[alt.component]
   }
   const dice=damageSpec.filter(c=>c.dice)
   if(proof?.damage&&proof.damage.length!==dice.length) throw Error('DAMAGE_EVIDENCE')

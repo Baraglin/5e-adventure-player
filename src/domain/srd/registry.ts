@@ -107,7 +107,8 @@ export type Strike={
   timed?:{phase:'start'|'end',turn:'attacker'|'target'}&(
     {kind:'condition',ids:string[]}|{kind:'immobile'|'noReaction'|'slow'})
   spikes?:{capacity:number,source:string}
-  recharge?:5
+  recharge?:5|6
+  alternateDamage?:{when:'advantage'|'bloodied',extra:boolean,component:Strike['components'][number]}
   followBite?:string
   charge?:{feet:number,legacy?:{source:string,bonus?:string,dc?:number,condition?:string,push?:number},extra?:{count:number,sides:4|6|8},replacement?:Strike['components'][number]}
   diminished?:Strike['components'][number]

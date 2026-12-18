@@ -156,7 +156,9 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       }
     }
     const primary=swarm?hit.split(/, or |—or /)[0]+(hit.includes('—plus')?' plus '+hit.split('—plus ')[1]:hit.slice(hit.indexOf('.'))):hit
-    const [main,rider]=primary.slice(0,-1).replace('damage, and the target is grappled','damage. The target is grappled').split('. ')
+    const conditional=/, (?:plus|or) .+ if (?:the chimera had Advantage|the attack roll had Advantage|the target is Bloodied)/.test(primary)
+    assert.equal(Boolean(row.strike.alternateDamage),conditional)
+    const [main,rider]=(conditional?primary.split(', ')[0]+'.':primary).slice(0,-1).replace('damage, and the target is grappled','damage. The target is grappled').split('. ')
     const parts=main.replace(/—or .*?—plus /,' plus ').split(' plus ')
     if(edition==='2014'&&hit.includes('escape DC')){
       grips++
@@ -223,7 +225,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
           const [count,sides,delta]=body.match(/\d+/g)!.map(Number)
           const quantity=face===20?count*2:count
           damage.push({id:'a/damage/'+damage.length,edition,faces:Array(quantity).fill(sides)})
-          const modifier=(delta??0)*(/[−-]/.test(body)?-1:1)
+          const modifier=(delta??0)*(/[−–-]/.test(body)?-1:1)
           raw=quantity*sides+modifier
         }
         expected.push({type,raw})
@@ -261,8 +263,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
-  assert.deepEqual([simple,paired],edition==='2014'?[318,42]:[152,97])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[73,46,14,7,17]:[83,55,14,35,14])
+  assert.deepEqual([simple,paired],edition==='2014'?[319,42]:[157,97])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[73,46,14,7,17]:[84,59,15,35,14])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }
