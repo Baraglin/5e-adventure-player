@@ -13,7 +13,7 @@ import {verifyBags} from './bags.ts'
 import {verifyWeather} from './weather.ts'
 import {verifyObjects} from './objects.ts'
 import {verifyRays} from './rays.ts'
-import {verifyNeeds} from './needs.ts'
+import {verifyBerries,verifyNeeds} from './needs.ts'
 import {halveAttack} from '../../src/domain/srd/strikes.ts'
 import {layHands} from '../../src/domain/srd/paladin.ts'
 import {verifySorcery} from './sorcery.ts'
@@ -46,7 +46,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const beams=['Eldritch Blast','Scorching Ray','Guiding Bolt']
   names.push('Thunderwave','Shatter','Cone of Cold',...areas,...beams,'Vicious Mockery','Magic Missile')
   if(modern) names.push('Ray of Sickness')
-  names.push('Color Spray','Blindness/Deafness','Misty Step','Acid Splash','Inflict Wounds')
+  names.push('Goodberry','Color Spray','Blindness/Deafness','Misty Step','Acid Splash','Inflict Wounds')
   names.push('Mass Healing Word','Mass Cure Wounds',...offensive)
   const ready=names.map(name=>{
     const row=spell(name)
@@ -1917,6 +1917,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   verifyMasteries(c,player,sight,next,verified)
   verifyNet(c,player,sight,next)
   verifyRanged(c,player,sight)
+  verifyBerries(c,base,player,cmd('Goodberry'))
   verifyNeeds(c,player)
   for(const key of ['food','water',...modern?['foodTable','waterTable']:['food and water']]){
     const ids=index.progression['needs:'+key]
@@ -2535,7 +2536,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
 
   assert.deepEqual(base,before)
   for(const n of names.filter(n=>n!=='Chill Touch')) verified.set(spell(n).id,
-    n==='Color Spray'?'colorSpray':n==='Blindness/Deafness'?'sensoryLoss':n==='Misty Step'?'mistyStep':n==='Ray of Sickness'?'rays':n==='Acid Splash'?'acidSplash':n==='Inflict Wounds'?modern?'inflictWounds':'rays':n==='Magic Missile'?'missiles':beams.includes(n)?'rays':n==='Vicious Mockery'?'mockery':boosts.includes(n)?'augment':n==='Revivify'?'revivify':n==='Spare the Dying'?'stabilize':n.startsWith('Power Word')?'powerWord':n==='Feather Fall'?'descend':areas.includes(n)?'areaSpell':offensive.includes(n)?'castCantrip':n==='Shield'?'incoming':
+    n==='Goodberry'?'goodberry':n==='Color Spray'?'colorSpray':n==='Blindness/Deafness'?'sensoryLoss':n==='Misty Step'?'mistyStep':n==='Ray of Sickness'?'rays':n==='Acid Splash'?'acidSplash':n==='Inflict Wounds'?modern?'inflictWounds':'rays':n==='Magic Missile'?'missiles':beams.includes(n)?'rays':n==='Vicious Mockery'?'mockery':boosts.includes(n)?'augment':n==='Revivify'?'revivify':n==='Spare the Dying'?'stabilize':n.startsWith('Power Word')?'powerWord':n==='Feather Fall'?'descend':areas.includes(n)?'areaSpell':offensive.includes(n)?'castCantrip':n==='Shield'?'incoming':
       ['Mass Healing Word','Mass Cure Wounds'].includes(n)?'groupHealing':'resolveSpell')
   return verified
 }

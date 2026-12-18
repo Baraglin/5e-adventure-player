@@ -163,7 +163,8 @@
     "saving-throw-poison-riders",
     "acid-splash-and-inflict-wounds",
     "misty-step-and-ray-of-sickness",
-    "blindness-deafness-and-color-spray"
+    "blindness-deafness-and-color-spray",
+    "goodberry-and-daily-food"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -264,14 +265,14 @@
           "table": 2,
           "multiclassSlots": 20,
           "section": 14,
-          "spell": 45,
+          "spell": 46,
           "magicItem": 26,
           "resistanceOption": 30,
           "creaturePart": 983,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1442,
+        "verifiedRows": 1443,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -330,7 +331,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "481a639393212dd952b97016780ed25828bd145178fdf68632d56b66684330e5"
+        "sourceCoverage": "e5cf464c700ca09f12d8d8f7e2157be89e64ae985238631feb3ca9e5af6ac56c"
       },
       "pages": 403,
       "differingPages": [
@@ -397,7 +398,7 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1442,
+      "verifiedCompleteEntries": 1443,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
@@ -500,7 +501,7 @@
           "table": 4,
           "inlineDefinition": 1,
           "feat": 4,
-          "spell": 47,
+          "spell": 48,
           "creaturePart": 790,
           "condition": 5,
           "glossary": 10,
@@ -508,7 +509,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1375,
+        "verifiedRows": 1376,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -646,7 +647,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "0d3113d0ac938d1b6373c27454f9e96e79f97589c07f8778a121cd0bd44d3ed2"
+        "sourceCoverage": "674bebd0f55797d08aeb867e4a89351d085caa3771b2c41f1d2c552bbeebf222"
       },
       "pages": 364,
       "differingPages": [],
@@ -715,7 +716,7 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1375,
+      "verifiedCompleteEntries": 1376,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {

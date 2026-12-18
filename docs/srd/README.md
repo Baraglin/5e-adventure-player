@@ -152,3 +152,5 @@ For legacy venom, a save that negates damage precedes the poison dice. Some atta
 Acid Splash uses one or two nearby targets in 2014 and a five-foot sphere in 2024. Inflict Wounds uses the single melee attack path in `rays` for 2014 and the Constitution save path in `inflictWounds` for 2024. The world supplies touch reach and unobstructed paths.
 
 For Color Spray in 2014, supply the eligible creatures in increasing HP order, explicitly breaking ties. One round expires at the start of the caster’s next turn. The 2024 version requests Constitution saves and ends at the end of that turn. Blindness/Deafness tracks repeat saves per affected target, optional in 2014 and mandatory in 2024.
+
+Goodberry consumption requires world-confirmed access to the holder’s batch. Interpret one day of nourishment as full food for the declared daily intake interval. Water remains separate. Report the matching day to `provision` before advancing to another intake interval. Legacy expiry leaves inert berries, while modern expiry removes them.

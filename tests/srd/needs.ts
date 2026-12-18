@@ -1,9 +1,45 @@
 import assert from 'node:assert/strict'
-import {dailyNeeds,provision} from '../../src/domain/srd/needs.ts'
+import {goodberry,eatBerry,dailyNeeds,provision} from '../../src/domain/srd/needs.ts'
 import {finishRest} from '../../src/domain/srd/rest.ts'
-import {project} from '../../src/domain/srd/effects.ts'
+import {project,Transition,pay} from '../../src/domain/srd/effects.ts'
 import type {Frame,Catalog} from '../../src/domain/srd/effects.ts'
 import {sizes} from '../../src/domain/srd/registry.ts'
+
+export function verifyBerries(c:Catalog,base:Frame,player:Frame,cmd:Parameters<typeof pay>[1]){
+  const modern=c.index.edition==='2024'
+  const cast=(count:number)=>goodberry(c,base,0,cmd,count)
+  assert.throws(()=>cast(11))
+  if(modern) assert.throws(()=>cast(9))
+  else assert.equal(cast(1).units.a.berries![0].count,1)
+  const before=structuredClone(base)
+  const t=new Transition(c,base,0)
+  t.advance(0,true)
+  const start=goodberry(c,t.frame,1,{...cmd,actor:'b'},10)
+  assert.equal(start.units.b.resources.spent.spell[0],1)
+  const turn=new Transition(c,start,2)
+  turn.advance(6,true)
+  turn.get('a').hero=structuredClone(player.units.a.hero)
+  turn.get('a').size='Medium'
+  const eat=(access:boolean)=>eatBerry(c,turn.frame,3,'a','b',0,1,()=>access)
+  assert.throws(()=>eat(false),/BERRY_ACCESS/)
+  const fed=eat(true)
+  assert.equal(fed.units.a.health.hp,31)
+  assert.equal(fed.units.b.berries![0].count,9)
+  assert.equal(fed.battle.action,modern)
+  assert.equal(fed.battle.bonus,!modern)
+  assert.throws(()=>eatBerry(c,fed,4,'a','b',0,1,()=>true),/ACTION/)
+  const day=provision(c,fed,4,'a',{day:1,foodOunces:0,waterFluidOunces:128,hot:false,first:'food'})
+  assert.equal(day.kind,'resolved')
+  assert.equal(day.frame.units.a.nutrition!.missedHalves,0)
+  assert.equal(day.frame.units.a.nourishedDay,undefined)
+  const expire=new Transition(c,day.frame,5)
+  expire.advance(86399,false)
+  assert.equal(expire.get('b').berries!.length,1)
+  expire.advance(86400,false)
+  assert.equal(expire.get('b').berries!.length,0)
+  assert.equal(expire.get('b').inertBerries,modern?undefined:9)
+  assert.deepEqual(base,before)
+}
 
 export function verifyNeeds(c:Catalog,player:Frame){
   const {edition}=c.index

@@ -43,6 +43,7 @@ export type Ammunition=Partial<Record<import('./registry.ts').Missile,number>>
 export type Unit={
   frozenStatue?:{spell:string,at:number},
   ammunition?:Ammunition,expended?:Ammunition,throwables?:Record<string,number>,
+  berries?:{source:string,count:number,expires:number}[],inertBerries?:number,nourishedDay?:number,
   nutrition?:Nutrition,exhaustionLoss?:number,regenerationBlocked?:boolean,insideObject?:boolean,
   burstSpent?:true,wakeAt?:number,diedAt?:number,diamonds?:Record<string,number>,deathModifier?:number,
   falling?:{feet:number,remaining:number,round?:number,slow?:boolean,expires?:number},
@@ -202,6 +203,11 @@ export class Transition {
     for(const a of previous.battle.actors){
       const u=unit(previous,a.id)
       bounded(u.effects.length,0,128)
+      bounded(u.berries?.length??0,0,128)
+      for(const batch of u.berries??[]){
+        bounded(batch.count,1,10)
+        bounded(batch.expires,previous.time+1,Number.MAX_SAFE_INTEGER)
+      }
       bounded(u.ready.length,0,1024)
       bounded(Object.keys(u.diamonds??{}).length,0,512)
       if(u.resources.spent.created!==undefined){
@@ -474,6 +480,11 @@ export class Transition {
       if(bounded(recharge.faces[0],1,6)>=threshold) delete active.discharged
     }else if(recharge) throw Error('UNREQUESTED')
     for(const [key,u] of Object.entries(f.units)){
+      if(u.berries){
+        if(this.catalog.index.edition==='2014') for(const batch of u.berries)
+          if(batch.expires<=to) u.inertBerries=bounded((u.inertBerries??0)+batch.count,1,2147483647)
+        u.berries=u.berries.filter(batch=>batch.expires>to)
+      }
       if(u.hero) u.hero.doses=u.hero.doses.filter(d=>doseActive(this.catalog,d,to))
       if(u.focus) this.focus(key,{kind:'time'})
       if(u.effects.some(e=>e.kind==='falseLife'&&e.until.kind==='time'&&e.until.at<=to))
