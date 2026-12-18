@@ -307,6 +307,15 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       const text=lines.slice(...row.span).join(' ')
       const legacy=edition==='2014'&&/^Teleport(?: \(Costs 2 Actions\))?\. The (?:solar|balor|marilith|nalfeshnee|sphinx) magically teleports, along with any equipment it is wearing or carrying, up to 120 feet to an unoccupied space it can see\.$/.test(text)
       const modern=edition==='2024'&&/^Teleport(?: \(Recharge ([45])–6\))?\. The (?:dog|marilith|nalfeshnee) teleports up to (40|120) feet to an unoccupied space it can see\.$/.exec(text)
+      if(edition==='2014'&&text==='Teleport (Recharge 4–6). The dog magically teleports, along with any equipment it is wearing or carrying, up to 40 feet to an unoccupied space it can see. Before or after teleporting, the dog can make one bite attack.'){
+        const parent=rows.get(String(row.data.parent))!
+        const hits=(parent.data.parts as string[]).map(k=>compiled(rows.get(k)!)).filter(p=>p.name==='Bite'&&p.strike)
+        assert(hits.length===1&&row.data.section==='Actions')
+        const bite=hits[0].id
+        compiled(row).teleport={range:40,cost:'action',recharge:4,bite}
+        put(index.dependencies,row.id,bite)
+        put(index.reverse,bite,row.id)
+      }
       if(legacy||modern){
         assert(['Actions','Bonus Actions','Legendary Actions'].includes(String(row.data.section)))
         compiled(row).teleport={range:modern?Number(modern[2]):120,

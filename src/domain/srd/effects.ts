@@ -1244,23 +1244,45 @@ export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest
 export function teleport(c:Catalog,f:Frame,revision:number,actor:string,action:string,destination:Point,
   space:Pick<Sight,'visible'>&{vacant:(actor:string,point:Point)=>boolean}){
   const t=new Transition(c,f,revision)
+  teleportIn(t,actor,action,destination,space)
+  return t.frame
+}
+
+function teleportIn(t:Transition,actor:string,action:string,destination:Point,
+  space:Pick<Sight,'visible'>&{vacant:(actor:string,point:Point)=>boolean}){
+  const c=t.catalog
   const u=t.get(actor)
   const row=resolveSource(c.index,c.index.edition,action,c.load)
   const spec=row.teleport
-  const {status,speed}=t.view(actor)
+  const {status}=t.view(actor)
   if(!spec||!u.statblock||row.data.parent!==u.statblock||status.incapacitated||
     distance(u.position,destination)>spec.range||status.has('Blinded')||
     space.visible(actor,destination)!==true||space.vacant(actor,destination)!==true||
     Object.values(t.frame.units).some(other=>distance(other.position,destination)===0)) throw Error('TELEPORT')
   if(spec.cost==='legendary') legendaryCost(t,actor,action,false)
-  else t.frame.battle=turn(c,f.battle,{actor,speed,incapacitated:status.incapacitated},{kind:'spend',cost:spec.cost})
+  else t.action(actor,spec.cost)
   if(spec.recharge){
     if(u.discharged) throw Error('RECHARGE')
     u.discharged=action
   }
   u.position=[...destination]
   releaseBeyondReach(t,actor)
-  return t.frame
+}
+
+export function blinkBite(c:Catalog,f:Frame,revision:number,space:Sight&{vacant:(actor:string,point:Point)=>boolean},
+  action:string,destination:Point,timing:'before'|'after',cmd:Omit<StrikeCommand,'start'>,
+  proof?:Parameters<typeof nextStrike>[4],reaction?:DefenseReaction,focus?:Evidence){
+  const t=new Transition(c,f,revision)
+  const row=resolveSource(c.index,c.index.edition,action,c.load)
+  if(!row.teleport?.bite||row.teleport.bite!==cmd.action||row.data.parent!==t.get(cmd.actor).statblock||
+    !['before','after'].includes(timing)) throw Error('BLINK_BITE')
+  if(timing==='after') teleportIn(t,cmd.actor,action,destination,space)
+  t.countAttacks(cmd.actor)
+  const result=attackTarget(t,space,cmd,proof,reaction,focus)
+  if(timing==='before'){
+    teleportIn(t,cmd.actor,action,destination,space)
+  }
+  return result
 }
 
 export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,

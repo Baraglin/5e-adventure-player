@@ -25,7 +25,7 @@ import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
-import {stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
+import {stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 import {initiative} from '../../src/domain/srd/combat.ts'
 
@@ -957,6 +957,25 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
           const repeat=()=>teleport(c,tx.frame,3,actor,row.id,[1,0,0],space)
           if(face<threshold) assert.throws(repeat,/RECHARGE/)
           else assert.equal(repeat().units.a.position[0],1)
+        }
+      }
+      if(!modern&&text.includes('dog')){
+        const action=row.teleport.bite!
+        assert.equal(get(action).name,'Bite')
+        const proof={attack:{edition,id:'event/0/attack',faces:[15]},
+          damage:[{edition,id:'event/0/damage/0',faces:[6]}]}
+        for(const timing of ['before','after'] as const){
+          const state=structuredClone(start)
+          state.units.b.position=[timing==='before'?5:35,0,0]
+          const bite=(when:'before'|'after')=>blinkBite(c,state,0,space,row.id,[40,0,0],when,{...move,action},proof)
+          assert.throws(()=>bite(timing==='before'?'after':'before'))
+          const hit=bite(timing)
+          assert.equal(hit.kind,'hit')
+          assert.equal(hit.frame.units.b.health.hp,23)
+          assert.equal(hit.frame.units.a.position[0],40)
+          assert.equal(hit.frame.battle.action,false)
+          assert.equal(hit.frame.units.a.discharged,row.id)
+          assert.equal(state.units.b.health.hp,30)
         }
       }
       verified.set(row.id,'teleport')

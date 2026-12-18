@@ -161,7 +161,7 @@ export type SourceRow = {
   casting?:Casting
   chargeAttack?:string
   strike?:Strike
-  teleport?:{range:number,cost:'action'|'bonus'|'legendary',recharge?:4|5}
+  teleport?:{bite?:string,range:number,cost:'action'|'bonus'|'legendary',recharge?:4|5}
   legendary?:{cost:number,wing?:{radius:number,dc:number,bonus:number,prone:string},skill?:string,attack?:string,move:boolean}
   openingPresence?:string
   presence?:{dc:number,radius:number,condition:string,sightPenalty:boolean}
