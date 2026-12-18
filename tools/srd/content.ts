@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto'
 import {existsSync, readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {compileCasting} from './casting.ts'
-import {compileControl,compileBreath,compileStats,compileTrait,compileStrike,compileMulti} from './creatures.ts'
+import {compileBurst,compileControl,compileBreath,compileStats,compileTrait,compileStrike,compileMulti} from './creatures.ts'
 import {abilities} from '../../src/domain/srd/character.ts'
 import {editions,sizes,masteries} from '../../src/domain/srd/registry.ts'
 import type {SourceIndex,SourceRow,Edition,Index} from '../../src/domain/srd/registry.ts'
@@ -189,7 +189,11 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,strike}
       continue
     }
-    const trait=compileTrait(row,lines,edition)
+    const trait=row.name==='Death Burst'?compileBurst(row,lines,edition,conditionIds):compileTrait(row,lines,edition)
+    if(trait?.kind==='burst'&&trait.effect.kind==='blind'){
+      put(index.dependencies,row.id,trait.effect.condition)
+      put(index.reverse,trait.effect.condition,row.id)
+    }
     if(!trait) continue
     const owner=rows.get(String(row.data.parent))
     assert(owner?.category==='statblock')

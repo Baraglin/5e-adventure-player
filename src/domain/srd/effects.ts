@@ -27,7 +27,7 @@ type Deadline={kind:'time',at:number}|{kind:'start'|'end',actor:string,round:num
 const energies=['Acid','Cold','Fire','Lightning','Thunder'] as const
 type Energy=typeof energies[number]
 type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:string}&(
-  | {kind:'condition',id:string,breathStage?:'initial'|'sleep'|'paralysis',presence?:true,net?:{key:string,hp:number,armor:10},endSave?:number,hold?:{escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
+  | {kind:'condition',id:string,dustRound?:number,breathStage?:'initial'|'sleep'|'paralysis',presence?:true,net?:{key:string,hp:number,armor:10},endSave?:number,hold?:{escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
   | {kind:'invulnerability'|'vitality'|'falseLife'|'retreat'|'seeInvisible'}
   | {kind:'marked'|'mocked'|'sapped'}
   | {kind:'vex',target:string}
@@ -44,7 +44,7 @@ export type Unit={
   frozenStatue?:{spell:string,at:number},
   ammunition?:Ammunition,expended?:Ammunition,throwables?:Record<string,number>,
   nutrition?:Nutrition,exhaustionLoss?:number,regenerationBlocked?:boolean,insideObject?:boolean,
-  wakeAt?:number,diedAt?:number,diamonds?:Record<string,number>,deathModifier?:number,
+  burstSpent?:true,wakeAt?:number,diedAt?:number,diamonds?:Record<string,number>,deathModifier?:number,
   falling?:{feet:number,remaining:number,round?:number,slow?:boolean,expires?:number},
   size?:typeof sizes[number],strengthSave?:number,hero?:Hero,discharged?:string,relentlessSpent?:true,spikesSpent?:number,legendary?:{spent:number,round:number,turn:number},
   statblock?:string,form?:string,health:Health,type:'undead'|'construct'|'other',position:Point,speed:number,armor:number,
@@ -186,7 +186,7 @@ export class Transition {
   readonly catalog:Catalog
   readonly id:string
   readonly run?:Frame['run']
-  constructor(c:Catalog,previous:Frame,revision:number){
+  constructor(c:Catalog,previous:Frame,revision:number,burstActor?:string){
     if(previous.revision!==revision) throw Error('STALE')
     bounded(revision,0,Number.MAX_SAFE_INTEGER-1)
     if(c.index.edition!==c.rules.edition||c.index.source!==c.rules.source||previous.battle.source!==c.index.source)
@@ -198,6 +198,7 @@ export class Transition {
     bounded(keys.length,1,256)
     if(previous.battle.actors.length!==keys.length||new Set(previous.battle.actors.map(x=>x.id)).size!==keys.length)
       throw Error('ROSTER')
+    let pending:string|undefined
     for(const a of previous.battle.actors){
       const u=unit(previous,a.id)
       bounded(u.effects.length,0,128)
@@ -220,7 +221,11 @@ export class Transition {
         bounded(u.hero.doses.length,0,256)
       }
       validateHealth(u.health)
+      // Initiative order breaks simultaneous ties. A chain consumes at most one event per corpse.
+      if(!pending&&u.health.status==='dead'&&u.diedAt!==undefined&&!u.burstSpent&&u.statblock&&
+        resolveSource(c.index,c.index.edition,u.statblock,c.load).creature?.traits.burst) pending=a.id
     }
+    if(pending!==burstActor) throw Error(pending?'BURST_PENDING:'+pending:'NO_BURST')
     this.catalog=c
     this.frame=structuredClone(previous)
     this.run=this.frame.run
@@ -263,7 +268,7 @@ export class Transition {
   refresh(actor:string){
     const u=this.get(actor)
     if(u.health.status!=='stable') delete u.wakeAt
-    if(u.health.status!=='dead') delete u.diedAt
+    if(u.health.status!=='dead'){delete u.diedAt;delete u.burstSpent}
     const {status,speed,slowed}=this.view(actor)
     if(status.incapacitated) releaseBeyondReach(this,actor,true)
     if(status.incapacitated&&this.get(actor).focus) this.focus(actor,{kind:'incapacitated'})

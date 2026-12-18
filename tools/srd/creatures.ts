@@ -169,6 +169,29 @@ function mobility(data:SourceRow['data']){
   return {movement,ac}
 }
 
+export function compileBurst(row:SourceRow,lines:string[],edition:Edition,conditions:Map<string,string>):Trait{
+  const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
+  const base={kind:'burst'} as const
+  if(edition==='2014'&&text==='Death Burst. When the mephit dies, it explodes in a burst of dust. Each creature within 5 feet of it must then succeed on a DC 10 Constitution saving throw or be blinded for 1 minute. A blinded creature can repeat the saving throw on each of its turns, ending the effect on itself on a success.'){
+    const condition=conditions.get('Blinded')
+    assert(condition)
+    return {...base,radius:5,dc:10,ability:'Con',effect:{kind:'blind',condition}}
+  }
+  if(edition==='2014'&&text==='Death Burst. When the mephit dies, it explodes in a cloud of steam. Each creature within 5 feet of the mephit must succeed on a DC 10 Dexterity saving throw or take 4 (1d8) fire damage.')
+    return {...base,radius:5,dc:10,ability:'Dex',effect:{kind:'damage',count:1,sides:8,damage:'Fire',ignite:false,negate:true}}
+  const modern=edition==='2024'
+  const m=modern?
+    /^Death Burst\. The (?:magmin|mephit) explodes when it dies\. (Dexterity|Constitution) Saving Throw: DC (\d+), each creature in a (\d+)-foot Emanation originating from the (?:magmin|mephit)\. Failure: (\d+) \((\d+)d([46])\) (Fire|Cold|Bludgeoning) damage\. Success: Half damage\.$/.exec(text):
+    /^Death Burst\. When the (?:magmin|mephit) dies, it explodes in a burst of (?:fire and magma|jagged ice|lava)\. Each creature within (\d+) feet of it must make a DC (\d+) (Dexterity) saving throw, taking (\d+) \((\d+)d([68])\) (fire|slashing) damage on a failed save, or half as much damage on a successful one\.( Flammable objects that aren’t being worn or carried in that area are ignited\.)?$/.exec(text)
+  assert(m,text)
+  const count=Number(m[5]),sides=Number(m[6]) as 4|6|8
+  assert.equal(Math.floor(count*(sides+1)/2),Number(m[4]))
+  const damage=damageTypes.find(d=>d.toLowerCase()===m[7].toLowerCase())
+  assert(damage)
+  return {...base,radius:Number(m[modern?3:1]),dc:Number(m[2]),ability:m[1]==='Constitution'?'Con':'Dex',
+    effect:{kind:'damage',count,sides,damage,ignite:!!m[8],negate:false}}
+}
+
 export function compileTrait(row:SourceRow,lines:string[],edition:Edition):Trait|undefined{
   const {name}=row
   if(name==='Leap'||name==='Running Leap'||name==='Evasion'){

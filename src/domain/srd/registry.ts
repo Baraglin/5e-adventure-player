@@ -61,6 +61,8 @@ export type Trait=
   | {kind:'saveEdge',against:'brave'|'devotion'|'footing'|'cunning'|'resilience'}
   | {kind:'jump',mode:'running'|'bonus',range:number,cost:number}
   | {kind:'evasion',requiresCapacity:boolean}
+  | {kind:'burst',radius:number,dc:number,ability:'Dex'|'Con',effect:
+      {kind:'blind',condition:string}|{kind:'damage',count:number,sides:4|6|8,damage:Damage,ignite:boolean,negate:boolean}}
   | {kind:'relentless',threshold:number}
   | {kind:'regeneration',mode:'living'|'troll'|'vampire',points:number}
   | {kind:'incorporeal'}

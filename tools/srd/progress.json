@@ -146,7 +146,8 @@
     "assassin-evasion",
     "self-teleport-and-recharge",
     "legacy-blink-bite",
-    "balor-willing-demon-teleport"
+    "balor-willing-demon-teleport",
+    "death-bursts-and-dust-recovery"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -199,6 +200,7 @@
           "stone": 5,
           "pack": 16,
           "relentless": 3,
+          "burst": 5,
           "regeneration": 5,
           "amorphous": 4,
           "frenzy": 5,
@@ -234,7 +236,7 @@
           "magicItem": 26,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 961,
+          "creaturePart": 966,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -248,11 +250,11 @@
           "spell": 40,
           "magicItem": 26,
           "resistanceOption": 30,
-          "creaturePart": 961,
+          "creaturePart": 966,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1415,
+        "verifiedRows": 1420,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -311,7 +313,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "89dcbed206ab48dad5d653e36456c7f5e934c73990c8992c01d804441f2768da"
+        "sourceCoverage": "ecca99c26abefabf44a025e589d082c5977613f9592c102f8255a55ee1fdc65d"
       },
       "pages": 403,
       "differingPages": [
@@ -378,13 +380,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1415,
+      "verifiedCompleteEntries": 1420,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "96c3fe39a78d333caeaf794e0da3e08d21bfb08ee1e85e38a54fc40a969003e6",
-          "indexBytes": 1514216,
-          "partitionBytes": 3539091
+          "digest": "a177aa9300ec1006bcb083411ca1fac88c91cb8e04fbb0ef7546fe704007f3ce",
+          "indexBytes": 1514270,
+          "partitionBytes": 3540003
         },
         "bytes": 7899,
         "normalized": 4370,
@@ -430,6 +432,7 @@
           "flyby": 7,
           "pack": 18,
           "breath": 6,
+          "burst": 5,
           "reactive": 1,
           "regeneration": 4,
           "frenzy": 1,
@@ -463,7 +466,7 @@
           "gear": 1,
           "spell": 336,
           "statblock": 336,
-          "creaturePart": 735,
+          "creaturePart": 740,
           "condition": 14,
           "glossary": 14,
           "magicItem": 29,
@@ -479,14 +482,14 @@
           "inlineDefinition": 1,
           "feat": 4,
           "spell": 41,
-          "creaturePart": 735,
+          "creaturePart": 740,
           "condition": 5,
           "glossary": 10,
           "magicItem": 29,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1314,
+        "verifiedRows": 1319,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -624,7 +627,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "bdc31a5ef8467dcbcf34f825c9fa88a3fe5022341b5dd3d7e91fa037059d4791"
+        "sourceCoverage": "256223ba77c18302186d96401884c1d6d4c2e136be4f1ef09c2d98332a588f71"
       },
       "pages": 364,
       "differingPages": [],
@@ -693,13 +696,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1314,
+      "verifiedCompleteEntries": 1319,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "fde1b3dca16e8dca74d36a403cafccd0f3e8fdcc3bd7fdfface0f55ccda1b112",
+          "digest": "78ddd3b1c65d07a4bdbcd5c7f450c2bd1175d2a5e513dc588cdb053684065c77",
           "indexBytes": 1696471,
-          "partitionBytes": 3766330
+          "partitionBytes": 3767273
         },
         "bytes": 7922,
         "normalized": 4396,

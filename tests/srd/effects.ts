@@ -22,7 +22,7 @@ import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
 import {stillness,augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
 import {beginFall,descend} from '../../src/domain/srd/falling.ts'
-import {controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
+import {clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
 import {stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
@@ -1133,6 +1133,69 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         const web={...segment,web:'blocked' as const}
         assert.throws(()=>locomotion(c,base,0,'a',web),/WEB/)
         assert.equal(locomotion(c,creature,0,'a',web).battle.spent,5)
+      }
+      if(row.trait.kind==='burst'){
+        const monster=get(String(row.data.parent)).name
+        const large=monster==='Magmin'
+        const fire=large||monster==='Magma Mephit'
+        const blind=!modern&&monster==='Dust Mephit'
+        const negate=!modern&&monster==='Steam Mephit'
+        const radius=large?10:5
+        const dc=fire?11:10
+        const dice=fire?[5,2]:modern?[2,3]:[5]
+        const raw=fire?7:5
+        const start=structuredClone(base)
+        start.units.b.statblock=String(row.data.parent)
+        start.units.b.position=[radius,0,0]
+        const wood={position:[0,0,0] as const,armor:12,hp:20,threshold:0,flammable:true,carriedOrWorn:false,burning:false}
+        start.objects={wood,worn:{...wood,carriedOrWorn:true}}
+        const tx=new Transition(c,start,0)
+        tx.hit('b',900,false)
+        const f=tx.frame
+        assert.throws(()=>advance(f,1),/BURST_PENDING:b/)
+        const response={modifier:0,cover:0 as const,advantage:false,disadvantage:false,
+          defenses:{resistant:false,immune:false,vulnerable:false}}
+        const save=(face:number,n=1)=>({...response,save:{edition,id:'event/'+n+'/save/0',faces:[face]}})
+        const damage={edition,id:'event/1/damage',faces:dice}
+        const use=(face:number,hurt=false)=>deathBurst(c,f,1,'b',sight.clear,new Map([['a',save(face)]]),hurt?damage:undefined)
+        assert.throws(()=>deathBurst(c,f,1,'b',sight.clear,new Map()),/RESPONSES/)
+        assert.equal(deathBurst(c,f,1,'b',()=>false,new Map()).kind,'resolved')
+        assert.equal(deathBurst(c,f,1,'b',sight.clear,new Map([['a',response]])).kind,'saves')
+        if(!blind) assert.equal(use(dc-1).kind,'damage')
+        for(const pass of [true,false]){
+          const done=use(pass?dc:dc-1,!blind&&!(pass&&negate))
+          assert.equal(done.kind,'resolved')
+          const state=done.frame
+          assert.equal(state.units.a.health.hp,30-(blind||pass&&negate?0:pass?Math.floor(raw/2):raw))
+          assert.equal(state.objects!.wood.burning,!modern&&large)
+          assert(!state.objects!.worn.burning)
+          assert.equal(project(c,state,'a').status.has('Blinded'),blind&&!pass)
+          assert.throws(()=>deathBurst(c,state,2,'b',sight.clear,new Map()),/NO_BURST/)
+          if(blind&&!pass){
+            const retry=clearDust(c,state,2,'a','b',save(9,2))
+            assert.equal(retry.kind,'resolved')
+            assert.throws(()=>clearDust(c,retry.frame,3,'a','b',response),/DUST_WINDOW/)
+            const later=next(retry.frame)
+            const clear=clearDust(c,later,5,'a','b',save(10,5))
+            assert.equal(clear.kind,'resolved')
+            assert(!project(c,clear.frame,'a').status.has('Blinded'))
+            assert(!project(c,advance(state,60),'a').status.has('Blinded'))
+          }
+        }
+        assert(!f.units.b.burstSpent)
+        assert(!f.objects!.wood.burning)
+        if(monster==='Ice Mephit'){
+          const chain=structuredClone(f)
+          chain.units.a.statblock=index.category.statblock.find(k=>get(k).name==='Magmin')!
+          chain.units.a.health.hp=chain.units.a.health.maximum=1
+          const first=deathBurst(c,chain,1,'b',sight.clear,new Map([['a',save(1)]]),damage)
+          assert.equal(first.kind,'resolved')
+          assert.throws(()=>advance(first.frame,0),/BURST_PENDING:a/)
+          const second=deathBurst(c,first.frame,2,'a',sight.clear,new Map())
+          assert.equal(second.kind,'resolved')
+          assert(second.frame.units.a.burstSpent&&second.frame.units.b.burstSpent)
+        }
+        verified.set(row.id,'deathBurst')
       }
       if(row.trait.kind==='jump'){
         const bonus=row.name==='Leap'

@@ -163,7 +163,51 @@ function areaSaves(t:Transition,spec:{ability:'Str'|'Dex'|'Con',dc:number,agains
   return {kind:'saved',results} as const
 }
 
-function impact(t:Transition,spec:Omit<Breath,'length'|'width'>&{wingBonus?:number,steam?:boolean},spell:boolean,inside:(id:string,p:Point)=>boolean,
+export function deathBurst(c:Catalog,f:Frame,revision:number,actor:string,clear:Sight['clear'],
+  responses:ReadonlyMap<string,Response>,damage?:Evidence){
+  const t=new Transition(c,f,revision,actor)
+  const u=t.get(actor)
+  const key=resolveSource(c.index,c.index.edition,u.statblock!,c.load).creature!.traits.burst!
+  const spec=resolveSource(c.index,c.index.edition,key,c.load).trait
+  if(spec?.kind!=='burst') throw Error('BURST')
+  u.burstSpent=true
+  const inside=(_:string,p:Point)=>distance(u.position,p)<=spec.radius&&clear(u.position,p)
+  const effect=spec.effect
+  if(effect.kind==='damage'){
+    if(effect.ignite) for(const obj of Object.values(t.frame.objects??{}))
+      if(obj.flammable&&!obj.carriedOrWorn&&inside('',obj.position)) obj.burning=true
+    return impact(t,{...effect,ability:spec.ability,dc:spec.dc},false,inside,responses,damage)
+  }
+  if(damage) throw Error('UNREQUESTED')
+  const targets=f.battle.actors.filter(({id})=>t.get(id).health.status!=='dead'&&inside(id,t.get(id).position))
+  if(targets.length!==responses.size) throw Error('RESPONSES')
+  const outcome=areaSaves(t,spec,false,targets,responses)
+  if(outcome.kind==='saves') return outcome
+  for(const {id,saved} of outcome.results){
+    const block=t.get(id).statblock
+    if(!saved&&(!block||!conditionImmune(c,block,effect.condition,{})))
+      t.add(id,{kind:'condition',owner:actor,source:key,id:effect.condition,dustRound:0,until:{kind:'time',at:f.time+60}})
+  }
+  return {kind:'resolved',frame:t.frame} as const
+}
+
+export function clearDust(c:Catalog,f:Frame,revision:number,actor:string,owner:string,response:Response){
+  const t=new Transition(c,f,revision)
+  const b=f.battle
+  const slot=b.actors[b.current]
+  const u=t.get(actor)
+  const e=u.effects.find(e=>e.kind==='condition'&&e.owner===owner&&e.dustRound!==undefined)
+  if(slot.id!==actor||e?.kind!=='condition'||e.dustRound===b.round||u.health.status==='dead') throw Error('DUST_WINDOW')
+  const spec=resolveSource(c.index,'2014',e.source,c.load).trait
+  if(spec?.kind!=='burst'||spec.effect.kind!=='blind') throw Error('DUST')
+  const result=areaSaves(t,spec,false,[slot],new Map([[actor,response]]))
+  if(result.kind==='saves') return result
+  if(result.results[0].saved) u.effects=u.effects.filter(x=>x!==e)
+  else e.dustRound=b.round
+  return {kind:'resolved',frame:t.frame} as const
+}
+
+function impact(t:Transition,spec:Omit<Breath,'length'|'width'>&{wingBonus?:number,steam?:boolean,negate?:boolean},spell:boolean,inside:(id:string,p:Point)=>boolean,
   responses:ReadonlyMap<string,Response>,damage?:Evidence,objects:Parameters<typeof hurtObject>[0][]=[],failed?:string[]){
   const {frame:f,catalog:c}=t
   const targets=f.battle.actors.filter(({id})=>{
@@ -178,8 +222,8 @@ function impact(t:Transition,spec:Omit<Breath,'length'|'width'>&{wingBonus?:numb
   const outcome=areaSaves(t,{...spec,against:spec.wingBonus!==undefined?'Prone':spec.damage==='Poison'?'Poison':undefined},spell,targets,responses)
   if(outcome.kind==='saves') return outcome
   const {results}=outcome
-  const wing=spec.wingBonus!==undefined
-  if(wing&&results.every(r=>r.saved)){
+  const negate=spec.wingBonus!==undefined||spec.negate
+  if(negate&&results.every(r=>r.saved)){
     if(damage) throw Error('UNREQUESTED')
     return {kind:'resolved',frame:t.frame} as const
   }
@@ -188,9 +232,9 @@ function impact(t:Transition,spec:Omit<Breath,'length'|'width'>&{wingBonus?:numb
   if(typeof total!=='number') return {kind:'damage',roll:total} as const
   for(const obj of objects) hurtObject(obj,total)
   for(const [i,{id,response,saved,evasion}] of results.entries()){
-    if(wing&&saved) continue
+    if(negate&&saved) continue
     if(!saved) failed?.push(id)
-    const amount=wing?total:saved&&evasion?0:saved||evasion?Math.floor(total/2):total
+    const amount=negate?total:saved&&evasion?0:saved||evasion?Math.floor(total/2):total
     const defenses={...response.defenses,immune:response.defenses.immune||spec.damage==='Poison'&&pure(c,t.get(id)),
       resistant:response.defenses.resistant||!!response.submerged&&spec.damage==='Fire'&&!spec.steam||protectedFrom(t.get(id),spec.damage)||t.view(id).status.resistant}
     const block=t.get(id).statblock
