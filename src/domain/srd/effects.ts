@@ -27,7 +27,7 @@ type Deadline={kind:'time',at:number}|{kind:'start'|'end',actor:string,round:num
 const energies=['Acid','Cold','Fire','Lightning','Thunder'] as const
 type Energy=typeof energies[number]
 type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:string}&(
-  | {kind:'condition',id:string,dustRound?:number,breathStage?:'initial'|'sleep'|'paralysis',presence?:true,net?:{key:string,hp:number,armor:10},endSave?:number,hold?:{escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
+  | {kind:'condition',id:string,blocksHealing?:true,dustRound?:number,breathStage?:'initial'|'sleep'|'paralysis',presence?:true,net?:{key:string,hp:number,armor:10},endSave?:number,hold?:{escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
   | {kind:'invulnerability'|'vitality'|'falseLife'|'retreat'|'seeInvisible'}
   | {kind:'marked'|'mocked'|'sapped'}
   | {kind:'vex',target:string}
@@ -105,7 +105,7 @@ export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'='walk'){
   let shield=false,noHealing=!!swarm,noReaction=false,noOpportunity=false
   for(const e of u.effects){
     switch(e.kind){
-      case 'condition':ids.add(e.id);break
+      case 'condition':ids.add(e.id);if(e.blocksHealing) noHealing=true;break
       case 'speed':case 'armor':{
         const k=e.kind+':'+e.source
         if(!bonuses.has(k)||Math.abs(bonuses.get(k)!)<=Math.abs(e.amount)) bonuses.set(k,e.amount)
@@ -1051,7 +1051,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
         if(timed.kind==='condition'){
           for(const id of timed.ids){
             if(!victim.statblock||!conditionImmune(c,victim.statblock,id,{}))
-              t.add(target,{...effect,kind:'condition',id})
+              t.add(target,{...effect,kind:'condition',id,...(timed.blocksHealing?{blocksHealing:true as const}:{})})
           }
         }else if(timed.kind==='slow') t.add(target,{...effect,kind:'speed',amount:-10})
         else t.add(target,{...effect,kind:timed.kind})

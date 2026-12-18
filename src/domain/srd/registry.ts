@@ -105,7 +105,7 @@ export type Strike={
   spellAttack?:true
   ignite?:true
   timed?:{phase:'start'|'end',turn:'attacker'|'target'}&(
-    {kind:'condition',ids:string[]}|{kind:'immobile'|'noReaction'|'slow'})
+    {kind:'condition',ids:string[],blocksHealing?:true}|{kind:'marked'|'sapped'|'immobile'|'noReaction'|'slow'})
   spikes?:{capacity:number,source:string}
   recharge?:5|6
   alternateDamage?:{when:'advantage'|'bloodied',extra:boolean,component:Strike['components'][number]}

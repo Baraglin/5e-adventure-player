@@ -79,11 +79,11 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     const versatile=printed.includes('if used with two hands')
     assert.equal(!!row.strike.twoHanded,versatile)
     const single=versatile?printed.split(', or ')[0]+(printed.includes(', plus ')?' plus '+printed.split(', plus ')[1]:'.'):printed
-    const timed=printed.includes(' next turn.')
+    const timed=printed.includes(' next turn.')||printed.includes('next turn has Advantage')
     assert.equal(!!row.strike.timed,timed)
     const moving=printed.includes('straight toward')
     assert.equal(!!row.strike.charge&&!row.strike.charge.legacy,moving)
-    const hit=moving&&printed.includes(', or ')?printed.split(', or ')[0]+'.':timed?printed.split(/, and the target|\. If the target is a creature, /)[0]+'.':poison?printed.split(/, and the target must make|\. The target must make/)[0]+'.':single
+    const hit=moving&&printed.includes(', or ')?printed.split(', or ')[0]+'.':timed?printed.split(/, and the next attack roll|, and the target|\. If the target is a creature, /)[0]+'.':poison?printed.split(/, and the target must make|\. The target must make/)[0]+'.':single
     assert.equal(!!row.strike.venom,poison)
     const [dc,average,nDice,die]=poison?printed.split('DC ')[1].match(/\d+/g)!.map(Number):[0,0,0,0]
     const extra=poison?{poisonSave:{id:'a/poison-save',edition,faces:[dc-1]},
@@ -263,8 +263,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
-  assert.deepEqual([simple,paired],edition==='2014'?[319,42]:[157,97])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[73,46,14,7,17]:[84,59,15,35,14])
+  assert.deepEqual([simple,paired],edition==='2014'?[319,42]:[160,98])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[73,46,14,7,17]:[86,61,15,35,14])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }

@@ -25,7 +25,7 @@ import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {saveHit,deathGlare,teleportBurst,holyBurst,clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
-import {deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
+import {nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 import {initiative} from '../../src/domain/srd/combat.ts'
 
@@ -1595,12 +1595,28 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       if(spec.timed&&!row.multi){
         const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
         const view=project(c,landed.frame,'b')
-        const names=text.match(/Poisoned|Paralyzed|Incapacitated|Blinded|Deafened/g)??[]
+        const names=text.match(/Poisoned|Frightened|Charmed|Paralyzed|Incapacitated|Blinded|Deafened/g)??[]
         for(const name of names) assert.ok(view.status.has(name))
         if(text.includes('Reactions')) assert.ok(view.noReaction)
         if(text.includes('Speed')) assert.equal(view.speed,text.includes('10 feet until')?20:0)
         const owner=text.includes('of its next turn')?'b':'a'
-        const phase=text.includes('until the start')?'start':'end'
+        const phase=text.includes('the start')?'start':'end'
+        if(text.includes('can’t regain')){
+          const trial=new Transition(c,landed.frame,landed.frame.revision)
+          const hp=trial.get('b').health.hp
+          trial.heal('b',1)
+          assert.equal(trial.get('b').health.hp,hp)
+          trial.get('b').effects=trial.get('b').effects.filter(e=>e.source!==action)
+          trial.heal('b',1)
+          assert.equal(trial.get('b').health.hp,hp+1)
+        }
+        if(text.includes('next attack roll')){
+          const {a,b}=structuredClone(landed.frame.units)
+          const marked=text.includes('made against')
+          const consume=()=>marked?nextAttack(a,b,'b'):nextAttack(b,a,'a')
+          assert.deepEqual(consume(),{advantage:marked,disadvantage:!marked})
+          assert.deepEqual(consume(),{advantage:false,disadvantage:false})
+        }
         const active=(f:Frame)=>f.units.b.effects.some(e=>e.source===action)
         const targetTurn=advance(landed.frame,0,true)
         assert.ok(active(targetTurn))

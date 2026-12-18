@@ -406,7 +406,21 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   const components:Strike['components']=[]
   let printed=match.at(-1)!
   let timed:Strike['timed']
-  const duration=edition==='2024'?/(?:, and |\. If the target is a creature, )(the target has the (Poisoned|Incapacitated|Paralyzed|Blinded and Deafened) conditions?|the target can’t take Reactions|the target’s Speed is reduced to 0|(?:the target’s|its) Speed decreases by 10 feet) until the (start|end) of (its|the [a-z]+’s) next turn$/.exec(printed):null
+  if(edition==='2024'){
+    const mark=', and the next attack roll made against the target before the start of the worg’s next turn has Advantage'
+    const sap=', and the target has Disadvantage on the next attack roll it makes before the end of its next turn'
+    if(printed.endsWith(mark)){
+      timed={kind:'marked',phase:'start',turn:'attacker'}
+      printed=printed.slice(0,-mark.length)
+    }else if(printed.endsWith(sap)){
+      timed={kind:'sapped',phase:'end',turn:'target'}
+      printed=printed.slice(0,-sap.length)
+    }
+  }
+  const lock=edition==='2024'&&printed.match(/\. (?:Until this poison ends|While Poisoned), the target can’t regain Hit Points$/)
+  if(lock) printed=printed.slice(0,-lock[0].length)
+  const duration=edition==='2024'?/(?:, and |\. If the target is a creature, )(the target has the (Poisoned|Charmed|Frightened|Incapacitated|Paralyzed|Blinded and Deafened) conditions?|the target can’t take Reactions|the target’s Speed is reduced to 0|(?:the target’s|its) Speed decreases by 10 feet) until the (start|end) of (its|the [a-z]+’s) next turn$/.exec(printed):null
+  if(lock) assert(duration?.[2]==='Poisoned')
   if(duration){
     const phase=duration[3]==='start'?'start':'end'
     const turn=duration[4]==='its'?'target':'attacker'
@@ -416,7 +430,7 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
         assert(id)
         return id
       })
-      timed={kind:'condition',ids,phase,turn}
+      timed={kind:'condition',ids,phase,turn,...(lock?{blocksHealing:true as const}:{})}
     }else{
       const kind=duration[1].includes('Reactions')?'noReaction':duration[1].includes('reduced to 0')?'immobile':'slow'
       timed={kind,phase,turn}
