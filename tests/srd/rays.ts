@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {acidSplash,inflictWounds} from '../../src/domain/srd/area.ts'
+import {sensoryLoss,colorSpray,acidSplash,inflictWounds} from '../../src/domain/srd/area.ts'
 import {missiles,mockery,rays} from '../../src/domain/srd/rays.ts'
 import {mistyStep,project,Transition} from '../../src/domain/srd/effects.ts'
 import type {Catalog,Frame,Sight,pay} from '../../src/domain/srd/effects.ts'
@@ -65,6 +65,68 @@ export function verifyRays(c:Catalog,f:Frame,sight:Sight,cmd:(name:string,rank?:
       }
       assert.throws(()=>inflictWounds(c,f,0,{...cast,dc:15},'b',sight,response),/WOUNDS/)
     }
+  }
+  const sense=structuredClone(f)
+  const limit=modern?120:30
+  sense.units.b.position=[limit,0,0]
+  for(const condition of ['Blinded','Deafened'] as const){
+    const cast={...cmd('Blindness/Deafness'),dc:14}
+    const one=new Map([['b',{condition,...save(13)}]])
+    const done=sensoryLoss(c,sense,0,cast,sight,one)
+    assert.equal(done.kind,'resolved')
+    assert(project(c,done.frame,'b').status.has(condition))
+    const turn=new Transition(c,done.frame,1)
+    turn.advance(0,true)
+    for(const n of [null,13,14]){
+      const tx=new Transition(c,turn.frame,2)
+      const end=()=>tx.advance(6,true,undefined,[n===null?null:evidence('event/2/end/0',[n])])
+      if(n===null&&modern) assert.throws(end,/END_SAVE/)
+      else{
+        end()
+        assert.equal(tx.view('b').status.has(condition),n!==14)
+      }
+    }
+    const expired=new Transition(c,turn.frame,2)
+    expired.advance(60,true)
+    assert(!expired.view('b').status.has(condition))
+    const pair=new Map([['a',{condition,...save(14)}],['b',{condition,...save(13,1)}]])
+    assert.throws(()=>sensoryLoss(c,sense,0,cast,sight,pair),/SENSE_TARGETS/)
+    const two=sensoryLoss(c,sense,0,{...cmd('Blindness/Deafness',3),dc:14},sight,pair)
+    assert.equal(two.kind,'resolved')
+    assert(!project(c,two.frame,'a').status.has(condition))
+    assert(project(c,two.frame,'b').status.has(condition))
+    assert.throws(()=>sensoryLoss(c,sense,0,cast,{...sight,visible:()=>false},one),/SENSE_TARGETS/)
+  }
+  sense.units.b.position=[15,0,0]
+  sense.units.b.health.hp=30
+  for(let rank=1;rank<=9;rank++){
+    const spray=cmd('Color Spray',rank)
+    const use=(pass:boolean)=>colorSpray(c,sense,0,spray,[1,0,0],sight.clear,modern?
+      {edition:'2024',dc:15,responses:new Map([['b',save(pass?15:14)]])}:
+      {edition:'2014',order:['b'],dice:evidence('event/0/color',Array(4+rank*2).fill(pass?1:5))})
+    for(const pass of [true,false]){
+      const result=use(pass)
+      assert.equal(result.kind,'resolved')
+      assert.equal(project(c,result.frame,'b').status.has('Blinded'),!pass)
+      const again=next(result.frame)
+      assert.equal(project(c,again,'b').status.has('Blinded'),modern&&!pass)
+      const end=new Transition(c,again,again.revision)
+      end.advance(6,true)
+      assert(!end.view('b').status.has('Blinded'))
+    }
+  }
+  if(!modern){
+    const pair=structuredClone(sense)
+    pair.units.c=structuredClone(pair.units.b)
+    pair.battle.actors.push({...pair.battle.actors[1],id:'c'})
+    pair.units.c.health.hp=12
+    const order=(ids:string[])=>colorSpray(c,pair,0,cmd('Color Spray'),[1,0,0],sight.clear,
+      {edition:'2014',order:ids,dice:evidence('event/0/color',[5,5,5,5,5,5])})
+    assert.throws(()=>order(['b','c']),/COLOR_ORDER/)
+    const result=order(['c','b'])
+    assert.equal(result.kind,'resolved')
+    assert(project(c,result.frame,'c').status.has('Blinded'))
+    assert(!project(c,result.frame,'b').status.has('Blinded'))
   }
   const step=cmd('Misty Step')
   const space={...sight,vacant:()=>true}

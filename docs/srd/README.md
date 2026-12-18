@@ -147,6 +147,8 @@ Legacy creature grapples bind printed escape DCs, size limits, restraint and gri
 
 Resolve pending magmin and mephit deaths through `deathBurst` before advancing the frame. The transition guard reports `BURST_PENDING:<actor>`. Simultaneous deaths use initiative order as a deterministic tie-break. Retry pending evidence against the same revision. A resolved burst consumes that death and can trigger another. Legacy Dust Mephit blindness permits one optional `clearDust` attempt on each affected turn.
 
-For legacy venom, a save that negates damage precedes the poison dice. Some attacks instead deal their full damage and use the save only for the Poisoned condition. At turn end, supply one entry per unexpired repeat save in effect order. Only optional poison saves accept `null` to decline. Removing the source condition also removes any healing restriction bound to it.
+For legacy venom, a save that negates damage precedes the poison dice. Some attacks instead deal their full damage and use the save only for the Poisoned condition. At turn end, supply one entry per unexpired repeat save in effect order. Optional poison and legacy Blindness/Deafness saves accept `null` to decline. Removing the source condition also removes any healing restriction bound to it.
 
 Acid Splash uses one or two nearby targets in 2014 and a five-foot sphere in 2024. Inflict Wounds uses the single melee attack path in `rays` for 2014 and the Constitution save path in `inflictWounds` for 2024. The world supplies touch reach and unobstructed paths.
+
+For Color Spray in 2014, supply the eligible creatures in increasing HP order, explicitly breaking ties. One round expires at the start of the caster’s next turn. The 2024 version requests Constitution saves and ends at the end of that turn. Blindness/Deafness tracks repeat saves per affected target, optional in 2014 and mandatory in 2024.

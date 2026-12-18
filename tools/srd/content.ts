@@ -1092,6 +1092,13 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         break
       }
       case 'spell':
+        if(name==='Color Spray'||name==='Blindness/Deafness'){
+          const labels=name==='Color Spray'?['Blinded']:['Blinded','Deafened']
+          for(const label of labels){
+            edge('condition',conditionIds.get(label),['condition'])
+            put(index.progression,'sense:'+label,conditionIds.get(label)!)
+          }
+        }
         if(name==='Ray of Sickness'&&edition==='2024'){
           const body=lines.slice(Number(data.description),row.span[1]).join(' ').replaceAll('- ','')
           assert(body.includes('2d8 Poison damage')&&body.includes('Poisoned condition until the end of your next turn')&&body.includes('1d8 for each spell slot level above 1'))

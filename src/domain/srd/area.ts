@@ -82,6 +82,79 @@ function directional(origin:Point,aim:Point,spec:Pick<Breath,'width'|'length'>,c
   }
 }
 
+function sensoryCondition(t:Transition,actor:string,source:string,target:string,label:'Blinded'|'Deafened',
+  until:Parameters<Transition['add']>[1]['until'],dc?:number){
+  const c=t.catalog
+  const id=c.index.progression['sense:'+label]?.[0]
+  if(!id) throw Error('SENSE_CONDITION')
+  const block=t.get(target).statblock
+  if(!block||!conditionImmune(c,block,id,{}))
+    t.add(target,{owner:actor,kind:'condition',source,id,until,...(dc?{endSave:dc,repeat:'sensory' as const}:{})})
+}
+
+export function sensoryLoss(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeof pay>[1]&{dc:number},sight:Sight,
+  choices:ReadonlyMap<string,Response&{condition:'Blinded'|'Deafened'}>){
+  const t=new Transition(c,f,revision)
+  const {name,level}=pay(t,cmd)
+  const {actor,spell}=cmd
+  const dc=bounded(cmd.dc,1,99)
+  if(name!=='Blindness/Deafness'||choices.size<1||choices.size>level-1||!t.view(actor).status.canSee)
+    throw Error('SENSE_TARGETS')
+  const from=t.get(actor).position
+  const targets=f.battle.actors.filter(({id})=>choices.has(id))
+  if(targets.length!==choices.size) throw Error('SENSE_TARGETS')
+  for(const {id} of targets){
+    const u=t.get(id)
+    if(!['Blinded','Deafened'].includes(choices.get(id)!.condition)||u.health.status==='dead'||
+      distance(from,u.position)>(c.index.edition==='2014'?30:120)||!sight.visible(actor,u.position,id)||
+      !sight.clear(from,u.position)) throw Error('SENSE_TARGETS')
+  }
+  const outcome=areaSaves(t,{ability:'Con',dc},true,targets,choices)
+  if(outcome.kind==='saves') return outcome
+  for(const {id,saved} of outcome.results)
+    if(!saved) sensoryCondition(t,actor,spell,id,choices.get(id)!.condition,{kind:'time',at:f.time+60},dc)
+  return {kind:'resolved',frame:t.frame} as const
+}
+
+export function colorSpray(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeof pay>[1],aim:Point,
+  clear:Sight['clear'],input:{edition:'2014',order:string[],dice?:Evidence}|{edition:'2024',dc:number,responses:ReadonlyMap<string,Response>}){
+  const t=new Transition(c,f,revision)
+  const {name,level}=pay(t,cmd)
+  const {actor,spell}=cmd
+  if(name!=='Color Spray'||c.index.edition!==input.edition) throw Error('COLOR_SPRAY')
+  const inside=directional(t.get(actor).position,aim,{length:15,width:null},clear)
+  const targets=f.battle.actors.filter(({id})=>id!==actor&&t.get(id).health.status!=='dead'&&inside(t.get(id).position))
+  if(input.edition==='2024'){
+    if(input.responses.size!==targets.length) throw Error('RESPONSES')
+    const outcome=areaSaves(t,{ability:'Con',dc:bounded(input.dc,1,99)},true,targets,input.responses)
+    if(outcome.kind==='saves') return outcome
+    for(const {id,saved} of outcome.results)
+      if(!saved) sensoryCondition(t,actor,spell,id,'Blinded',t.until(actor,'end'))
+  }else{
+    // Require an explicit tie order. Only equal-HP peers may be reordered.
+    const eligible=new Set(targets.filter(({id})=>{
+      const s=t.view(id).status
+      return s.canSee&&!s.has('Unconscious')
+    }).map(x=>x.id))
+    if(input.order.length!==eligible.size) throw Error('COLOR_ORDER')
+    let last=0
+    for(const id of input.order){
+      if(!eligible.delete(id)||t.get(id).health.hp<last) throw Error('COLOR_ORDER')
+      last=t.get(id).health.hp
+    }
+    const pool=execute(c.rules,'2014',{op:'damageDice',id:t.id+'/color',modifier:0,critical:false,
+      pool:[{count:4+2*level,sides:10}]},input.dice)
+    if(typeof pool!=='number') return {kind:'pool',request:pool} as const
+    let remaining=pool
+    for(const id of input.order){
+      remaining-=t.get(id).health.hp
+      if(remaining<0) break
+      sensoryCondition(t,actor,spell,id,'Blinded',t.until(actor,'start'))
+    }
+  }
+  return {kind:'resolved',frame:t.frame} as const
+}
+
 export function acidSplash(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeof freeCast>[1]&{dc:number},
   aim:{edition:'2014',targets:string[]}|{edition:'2024',center:Point},clear:Sight['clear'],
   responses:ReadonlyMap<string,Response>,damage?:Evidence){

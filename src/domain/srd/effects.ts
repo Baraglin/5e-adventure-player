@@ -27,7 +27,7 @@ type Deadline={kind:'time',at:number}|{kind:'start'|'end',actor:string,round:num
 const energies=['Acid','Cold','Fire','Lightning','Thunder'] as const
 type Energy=typeof energies[number]
 type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:string}&(
-  | {kind:'condition',id:string,blocksHealing?:true,dustRound?:number,breathStage?:'initial'|'sleep'|'paralysis',presence?:true,net?:{key:string,hp:number,armor:10},endSave?:number,venomSave?:true,hold?:{exclusion?:'tail'|'teleport',escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
+  | {kind:'condition',id:string,blocksHealing?:true,dustRound?:number,breathStage?:'initial'|'sleep'|'paralysis',presence?:true,net?:{key:string,hp:number,armor:10},endSave?:number,repeat?:'venom'|'sensory',hold?:{exclusion?:'tail'|'teleport',escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
   | {kind:'invulnerability'|'vitality'|'falseLife'|'retreat'|'seeInvisible'}
   | {kind:'marked'|'mocked'|'sapped'}
   | {kind:'vex',target:string}
@@ -432,11 +432,11 @@ export class Transition {
     if(saves.length!==ending.length) throw Error('END_SAVES')
     for(const [i,e] of ending.entries()){
       if(e.kind!=='condition'||e.endSave===undefined) throw Error('END_SAVE')
-      if(e.venomSave!==undefined&&saves[i]===null) continue
+      if(e.repeat&&this.catalog.index.edition==='2014'&&saves[i]===null) continue
       if(!saves[i]) throw Error('END_SAVE')
       const test={id:this.id+'/end/'+i,target:e.endSave,advantage:u.saveAdvantage,
         disadvantage:u.saveDisadvantage,exhaustion:u.exhaustion}
-      const roll=u.statblock?creatureSave(this.catalog,u.statblock,'Con',{...test,health:u.health,magical:e.venomSave===undefined,against:e.venomSave===undefined?undefined:'Poison'},saves[i]):
+      const roll=u.statblock?creatureSave(this.catalog,u.statblock,'Con',{...test,health:u.health,magical:e.repeat!=='venom',spell:e.repeat!=='venom',against:e.repeat==='venom'?'Poison':undefined},saves[i]):
         execute(this.catalog.rules,this.catalog.index.edition,{...test,op:'d20',purpose:'save',modifier:u.constitutionSave},saves[i])
       if(typeof roll!=='object'||!('success' in roll)) throw Error('END_SAVE')
       if(roll.success) u.effects=u.effects.filter(x=>x!==e)
@@ -1063,7 +1063,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
         const base={owner:actor,source:cmd.action,kind:'condition' as const,id:result.poisoned}
         if(spec?.poisonRider&&!spec.poisonRider.repeat) t.add(target,{...base,until:{kind:'permanent'}})
         else t.add(target,{...base,until:{kind:'time',at:state.time+60},
-          endSave:(spec!.venom??spec!.poisonRider)!.dc,venomSave:true})
+          endSave:(spec!.venom??spec!.poisonRider)!.dc,repeat:'venom'})
       }
       const timed=spec?.timed
       if(timed&&victim&&victim.health.status!=='dead'){
