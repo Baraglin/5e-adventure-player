@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {acidSplash,inflictWounds} from '../../src/domain/srd/area.ts'
 import {missiles,mockery,rays} from '../../src/domain/srd/rays.ts'
-import {Transition} from '../../src/domain/srd/effects.ts'
+import {mistyStep,project,Transition} from '../../src/domain/srd/effects.ts'
 import type {Catalog,Frame,Sight,pay} from '../../src/domain/srd/effects.ts'
 
 export function verifyRays(c:Catalog,f:Frame,sight:Sight,cmd:(name:string,rank?:number)=>Parameters<typeof pay>[1],
@@ -64,6 +64,36 @@ export function verifyRays(c:Catalog,f:Frame,sight:Sight,cmd:(name:string,rank?:
         assert.equal(done.frame.units.a.resources.spent.spell[rank-1],1)
       }
       assert.throws(()=>inflictWounds(c,f,0,{...cast,dc:15},'b',sight,response),/WOUNDS/)
+    }
+  }
+  const step=cmd('Misty Step')
+  const space={...sight,vacant:()=>true}
+  const moved=mistyStep(c,f,0,step,[30,0,0],space)
+  assert.deepEqual(moved.units.a.position,[30,0,0])
+  assert.equal(moved.units.a.resources.spent.spell[1],1)
+  assert(!moved.battle.bonus&&moved.battle.action)
+  assert.equal(moved.battle.spent,0)
+  assert.throws(()=>mistyStep(c,f,0,step,[31,0,0],space),/TELEPORT/)
+  assert.throws(()=>mistyStep(c,f,0,step,[3,4,0],space),/TELEPORT/)
+  assert.throws(()=>mistyStep(c,f,0,step,[20,0,0],{...space,visible:()=>false}),/TELEPORT/)
+  assert.equal(f.units.a.resources.spent.spell[1],0)
+  if(modern) for(let rank=1;rank<=9;rank++){
+    const state=structuredClone(f)
+    const cast=cmd('Ray of Sickness',rank)
+    state.units.b.position=[61,0,0]
+    assert.throws(()=>rays(c,state,0,sight,cast,[ray(0,[10])]),/TARGET/)
+    state.units.b.position=[60,0,0]
+    for(const face of [1,10,20]){
+      const amount=(rank+1)*(face===20?2:1)
+      const done=rays(c,state,0,sight,cast,[ray(0,[face],face===1?undefined:Array(amount).fill(1))])
+      assert.equal(done.kind,'resolved')
+      assert.equal(done.frame.units.b.health.hp,face===1?30:30-amount)
+      assert.equal(project(c,done.frame,'b').status.has('Poisoned'),face!==1)
+      const again=next(done.frame)
+      assert.equal(project(c,again,'b').status.has('Poisoned'),face!==1)
+      const end=new Transition(c,again,again.revision)
+      end.advance(6,true)
+      assert(!end.view('b').status.has('Poisoned'))
     }
   }
   const volleys=[group]

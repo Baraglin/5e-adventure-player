@@ -1274,6 +1274,16 @@ export function deathlessAgility(c:Catalog,f:Frame,revision:number,actor:string,
   return t.frame
 }
 
+export function mistyStep(c:Catalog,f:Frame,revision:number,cmd:Casting,destination:Point,
+  space:Pick<Sight,'visible'>&{vacant:(actor:string,point:Point)=>boolean}){
+  const t=new Transition(c,f,revision)
+  if(pay(t,cmd).name!=='Misty Step') throw Error('MISTY_STEP')
+  checkDestination(t,cmd.actor,cmd.actor,destination,30,space)
+  t.get(cmd.actor).position=[...destination]
+  releaseBeyondReach(t,cmd.actor)
+  return t.frame
+}
+
 export function teleport(c:Catalog,f:Frame,revision:number,actor:string,action:string,destination:Point,
   space:Pick<Sight,'visible'>&{vacant:(actor:string,point:Point)=>boolean},ally?:{target:string,willing:boolean}){
   const t=new Transition(c,f,revision)

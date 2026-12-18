@@ -1092,6 +1092,12 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         break
       }
       case 'spell':
+        if(name==='Ray of Sickness'&&edition==='2024'){
+          const body=lines.slice(Number(data.description),row.span[1]).join(' ').replaceAll('- ','')
+          assert(body.includes('2d8 Poison damage')&&body.includes('Poisoned condition until the end of your next turn')&&body.includes('1d8 for each spell slot level above 1'))
+          edge('condition',conditionIds.get('Poisoned'),['condition'])
+          put(index.progression,'sickness:poisoned',conditionIds.get('Poisoned')!)
+        }
         if(name==='Power Word Stun'){
           edge('condition',conditionIds.get('Stunned'),['condition'])
           put(index.progression,'power:stunned',conditionIds.get('Stunned')!)

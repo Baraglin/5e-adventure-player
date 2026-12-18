@@ -1,6 +1,6 @@
 import {attack,conditions} from './conditions.ts'
 import {character} from './character.ts'
-import {bloodFrenzy,creatureDamage,creatureSave,sunPenalty} from './creatures.ts'
+import {conditionImmune,bloodFrenzy,creatureDamage,creatureSave,sunPenalty} from './creatures.ts'
 import {planCast} from './casting.ts'
 import {Transition,blurred,cover,distance,elusive,grappler,hurtObject,interrupt,nextAttack,
   objectHealth,pay,protectedFrom,repertoire,uncanny} from './effects.ts'
@@ -46,10 +46,11 @@ export function rays(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast|Cant
   const name=resolveSource(c.index,edition,spell,c.load).name
   const blast=name==='Eldritch Blast',bolt=name==='Guiding Bolt'
   const touch=edition==='2014'&&name==='Inflict Wounds'
-  if(!blast&&!bolt&&!touch&&name!=='Scorching Ray'||blast!==!('slot' in cmd)) throw Error('RAY')
+  const sickness=edition==='2024'&&name==='Ray of Sickness'
+  if(!blast&&!bolt&&!touch&&!sickness&&name!=='Scorching Ray'||blast!==!('slot' in cmd)) throw Error('RAY')
   const rank='slot' in cmd?pay(t,cmd).level:freeCast(t,cmd)
-  const quantity=blast?rank:bolt||touch?1:rank+1
-  const type=touch?'Necrotic':blast?'Force':bolt?'Radiant':'Fire'
+  const quantity=blast?rank:bolt||touch||sickness?1:rank+1
+  const type=sickness?'Poison':touch?'Necrotic':blast?'Force':bolt?'Radiant':'Fire'
   if(shots.length!==quantity) throw Error('RAY_COUNT')
   t.countAttacks(actor,quantity)
   const hits:boolean[]=[]
@@ -57,12 +58,12 @@ export function rays(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast|Cant
     const {target,roll,damage,focus,reaction}=shot
     const id=t.id+'/ray/'+i
     const obj=t.frame.objects&&Object.hasOwn(t.frame.objects,target)?t.frame.objects[target]:undefined
-    if(obj&&(touch||bolt||blast&&edition==='2014'||reaction||focus||Object.hasOwn(f.units,target))) throw Error('OBJECT')
+    if(obj&&(sickness||touch||bolt||blast&&edition==='2014'||reaction||focus||Object.hasOwn(f.units,target))) throw Error('OBJECT')
     const u=obj?undefined:t.get(target)
     const hp=u?.health??objectHealth(obj!)
     const point=u?.position??obj!.position
     const feet=Math.ceil(distance(caster.position,point))
-    if(hp.status==='dead'||(touch?!sight.touch(actor,target):feet>120)||!sight.clear(caster.position,point)) throw Error('TARGET')
+    if(hp.status==='dead'||(touch?!sight.touch(actor,target):feet>(sickness?60:120))||!sight.clear(caster.position,point)) throw Error('TARGET')
     const a=t.view(actor),b=u?t.view(target):undefined
     const extra=nextAttack(caster,u,target)
     const visible=!!obj||sight.visible(target,caster.position,actor)
@@ -100,7 +101,7 @@ export function rays(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast|Cant
       continue
     }
     const raw=execute(c.rules,edition,{op:'damageDice',id:id+'/damage',critical:!!result.critical,
-      modifier:0,pool:[{count:touch?rank+2:blast?1:bolt?rank+3:2,sides:blast||touch?10:6}]},damage)
+      modifier:0,pool:[{count:sickness?rank+1:touch?rank+2:blast?1:bolt?rank+3:2,sides:sickness?8:blast||touch?10:6}]},damage)
     if(typeof raw!=='number') return {kind:'damage',request:raw} as const
     const amount=half?Math.floor(raw/2):raw
     const flags={...shot.defenses,resistant:shot.defenses.resistant||!!b?.status.resistant||protectedFrom(u,type)}
@@ -110,6 +111,11 @@ export function rays(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast|Cant
     if(obj) hurtObject(obj,value)
     else{
       t.hit(target,value,!!result.critical,focus,id+'/focus',{types:[type]})
+      if(sickness&&u?.health.status!=='dead'){
+        const id=c.index.progression['sickness:poisoned'][0]
+        if(!u?.statblock||!conditionImmune(c,u.statblock,id,{}))
+          t.add(target,{owner:actor,source:spell,kind:'condition',id,until:t.until(actor,'end')})
+      }
       if(bolt) t.add(target,{owner:actor,source:spell,kind:'marked',until:t.until(actor,'end')})
     }
   }

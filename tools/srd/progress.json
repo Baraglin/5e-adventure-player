@@ -161,7 +161,8 @@
     "legacy-scout-bugbear-and-djinni-attacks",
     "spider-and-quasit-venom",
     "saving-throw-poison-riders",
-    "acid-splash-and-inflict-wounds"
+    "acid-splash-and-inflict-wounds",
+    "misty-step-and-ray-of-sickness"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -262,14 +263,14 @@
           "table": 2,
           "multiclassSlots": 20,
           "section": 14,
-          "spell": 42,
+          "spell": 43,
           "magicItem": 26,
           "resistanceOption": 30,
           "creaturePart": 983,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1439,
+        "verifiedRows": 1440,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -328,7 +329,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "b78401410020d7b9d2c5c890c122b96c03dfed92aba4895956f3c17a651da351"
+        "sourceCoverage": "b564c588cb19a20cd35c55790beebacbceeae94e83eebeeb2eba321bfccfb659"
       },
       "pages": 403,
       "differingPages": [
@@ -395,7 +396,7 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1439,
+      "verifiedCompleteEntries": 1440,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
@@ -498,7 +499,7 @@
           "table": 4,
           "inlineDefinition": 1,
           "feat": 4,
-          "spell": 43,
+          "spell": 45,
           "creaturePart": 790,
           "condition": 5,
           "glossary": 10,
@@ -506,7 +507,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1371,
+        "verifiedRows": 1373,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -644,7 +645,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "01d93d909850ac2d51165ca0f59d51f20c1aabcb1155f32cbd6ab3e652c947a9"
+        "sourceCoverage": "d6c53a2f8ef9f94aa7a4300997db83f226822c20570e7ebf96c9905030d288a0"
       },
       "pages": 364,
       "differingPages": [],
@@ -713,12 +714,12 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1371,
+      "verifiedCompleteEntries": 1373,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "b047b65f8095f02fd93c3512bae2024b467e331dd673fafb36839ce7a2e0706e",
-          "indexBytes": 1698846,
+          "digest": "2b99acdb7ab61a8556e4500602c78a50ccdfae6d1977584ce0ca8fe097c3d6a9",
+          "indexBytes": 1698949,
           "partitionBytes": 3775886
         },
         "bytes": 7922,
