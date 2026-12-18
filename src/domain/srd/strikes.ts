@@ -102,19 +102,25 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
     else pending.push(result)
   }
   // The secondary damage is determined by a Constitution save, not the attack die.
+  let poisoned:string|undefined
   if(spec.venom&&target.kind==='creature'){
     const {dc,count,sides}=spec.venom
     if(!target.con) throw Error('POISON_CONTEXT')
     const test={...target.con,id:id+'/poison-save',target:dc}
     const save=target.statblock?creatureSave(catalog,target.statblock,'Con',{...test,health:target.health,magical:false,against:'Poison'},proof?.poisonSave):
       execute(rules,index.edition,{...test,op:'d20',purpose:'save'},proof?.poisonSave)
-    const poison=execute(rules,index.edition,{op:'damageDice',id:id+'/poison-damage',critical:false,
-      modifier:0,pool:[{count,sides}]},proof?.poisonDamage)
     if(typeof save!=='object') throw Error('SAVE')
     if(!('success' in save)) pending.push(save)
-    if(typeof poison!=='number') pending.push(poison)
-    if('success' in save&&typeof poison==='number'){
-      damageSpec=[...damageSpec,{damage:'Poison',amount:save.success?Math.floor(poison/2):poison,dice:null}]
+    if(spec.venom.negate&&(!('success' in save)||save.success)){
+      if(proof?.poisonDamage) throw Error('UNREQUESTED')
+    }else{
+      const poison=execute(rules,index.edition,{op:'damageDice',id:id+'/poison-damage',critical:false,
+        modifier:0,pool:[{count,sides}]},proof?.poisonDamage)
+      if(typeof poison!=='number') pending.push(poison)
+      if('success' in save&&typeof poison==='number'){
+        if(!save.success) poisoned=spec.venom.condition
+        damageSpec=[...damageSpec,{damage:'Poison',amount:save.success?Math.floor(poison/2):poison,dice:null}]
+      }
     }
   }else if(proof?.poisonSave||proof?.poisonDamage) throw Error('UNREQUESTED')
   if(pending.length) return {kind:'damage',roll,pending} as const
@@ -139,7 +145,7 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   const health=target.kind==='creature'?changeHealth(target.health,{kind:'hit',amount,critical:roll.critical}):undefined
   const prone=charge?.legacy?.condition?{kind:'save' as const,condition:charge.legacy.condition,dc:charge.legacy.dc!}:
     spec.charge&&!charge?undefined:spec.prone
-  return {kind:'hit',roll,components,amount,health,prone} as const
+  return {kind:'hit',roll,components,amount,health,prone,poisoned} as const
 }
 
 type Battle=Parameters<typeof turn>[1]

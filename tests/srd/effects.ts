@@ -1518,9 +1518,9 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       if(venom){
         assert.equal(creatureAttack(c,state,i,sight,swing,{attack,damage}).kind,'damage')
         const saved=creatureAttack(c,state,i,sight,swing,{...proof,
-          poisonSave:{...poison.poisonSave!,faces:[venom.dc]}})
+          poisonDamage:venom.negate?undefined:poison.poisonDamage,poisonSave:{...poison.poisonSave!,faces:[venom.dc]}})
         assert.equal(saved.kind,'hit')
-        assert.equal(saved.frame.units.b.health.hp,hp-expected+venom.count*venom.sides/2)
+        assert.equal(saved.frame.units.b.health.hp,hp-expected+venom.count*venom.sides/(venom.negate?1:2))
       }
       if(get(action).name==='Tail Spike'&&!row.multi){
         const shot=structuredClone(state)
@@ -1637,6 +1637,16 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const landed=creatureAttack(c,state,i,sight,swing,{...proof,
         save:spec.prone?.kind==='save'?{edition,id:'event/'+i+'/strength',faces:[spec.prone.dc-1]}:undefined})
       assert.equal(landed.kind,'hit')
+      if(spec.venom?.condition){
+        assert(project(c,landed.frame,'b').status.has('Poisoned'))
+        const turn=advance(landed.frame,0,true)
+        for(const n of [null,9,10]){
+          const tx=new Transition(c,turn,2)
+          tx.advance(6,true,undefined,[n===null?null:{edition,id:'event/2/end/0',faces:[n]}])
+          assert.equal(tx.view('b').status.has('Poisoned'),n!==10)
+        }
+        assert(!project(c,advance(turn,60),'b').status.has('Poisoned'))
+      }
       if(spec.timed&&!row.multi){
         const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
         const view=project(c,landed.frame,'b')

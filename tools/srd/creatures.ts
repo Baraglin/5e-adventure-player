@@ -414,7 +414,7 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   if(range) assert(range.normal>0&&range.long>=range.normal)
   const restriction=/\(([A-Za-z]+(?: or [A-Za-z]+)?) Form Only\)$/.exec(row.name)
   // The imp's Bite is the same attack renamed in beast form, not a form restriction.
-  const renamed=edition==='2014'&&row.name==='Sting (Bite in Beast Form)'
+  const renamed=edition==='2014'&&['Sting (Bite in Beast Form)','Claws (Bite in Beast Form)'].includes(row.name)
   const gore=edition==='2024'&&row.name==='Gore (Recharge 5–6)'
   const rock=edition==='2024'&&row.name==='Rock (Recharge 6)'
   if(row.name.includes('(')&&!restriction&&!renamed&&!gore&&!rock) return
@@ -460,8 +460,16 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   const ignite=printed.endsWith(ignition)
   if(ignite) printed=printed.slice(0,-ignition.length)
   const poison=edition==='2014'?/(?:, and the|\. The) target must make (?:on )?a DC (\d+) Constitution saving throw, taking (\d+) \((\d+)d(4|6|8|10|12)\) poison damage on a failed save, or half as much damage on a successful one$/.exec(printed):null
+  const negate=edition==='2014'?/, and the target must succeed on a DC (\d+) Constitution saving throw or take (\d+) \((\d+)d4\) poison damage( and become poisoned for 1 minute\. The target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success)?$/.exec(printed):null
   let venom:Strike['venom']
-  if(poison){
+  if(negate){
+    const count=Number(negate[3])
+    assert.equal(Math.floor(count*2.5),Number(negate[2]))
+    const condition=negate[4]?conditionIds.get('Poisoned'):undefined
+    assert(!negate[4]||condition)
+    venom={dc:Number(negate[1]),count,sides:4,negate:true,condition}
+    printed=printed.slice(0,negate.index)
+  }else if(poison){
     const dc=Number(poison[1]),count=Number(poison[3]),sides=Number(poison[4]) as 4|6|8|10|12
     assert(dc>0&&dc<=30&&count>0&&count<=256)
     assert.equal(Math.floor(count*(sides+1)/2),Number(poison[2]))

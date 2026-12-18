@@ -78,7 +78,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     const choice=printed.includes('djinni’s choice')
     assert.equal(!!row.strike.energyChoice,choice)
     assert.equal(!!row.strike.rangedDamage,printed.includes(' in melee or '))
-    const poison=printed.includes('Constitution saving throw, taking')
+    const negate=printed.includes('Constitution saving throw or take')
+    const poison=negate||printed.includes('Constitution saving throw, taking')
     assert.equal(!!row.strike.spellAttack,header.includes(' Spell Attack: '))
     assert.equal(!!row.strike.ignite,printed.includes('flammable object'))
     const versatile=printed.includes('if used with two hands')
@@ -89,7 +90,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     const moving=printed.includes('straight toward')
     assert.equal(!!row.strike.charge&&!row.strike.charge.legacy,moving)
     const hit=choice?printed.replace(' or thunder damage (djinni’s choice)',' damage'):
-      printed.includes(' in melee or ')?printed.split(' in melee or ')[0]+'.':moving&&printed.includes(', or ')?printed.split(', or ')[0]+'.':timed?printed.split(/, and the next attack roll|, and the target|\. If the target is a creature, /)[0]+'.':poison?printed.split(/, and the target must make|\. The target must make/)[0]+'.':single
+      printed.includes(' in melee or ')?printed.split(' in melee or ')[0]+'.':moving&&printed.includes(', or ')?printed.split(', or ')[0]+'.':timed?printed.split(/, and the next attack roll|, and the target|\. If the target is a creature, /)[0]+'.':poison?printed.split(/, and the target must (?:make|succeed)|\. The target must make/)[0]+'.':single
     assert.equal(!!row.strike.venom,poison)
     const [dc,average,nDice,die]=poison?printed.split('DC ')[1].match(/\d+/g)!.map(Number):[0,0,0,0]
     const extra=poison?{poisonSave:{id:'a/poison-save',edition,faces:[dc-1]},
@@ -256,16 +257,17 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       if(poison){
         assert.throws(()=>strike(catalog,intent,{attack,damage,...extra,
           poisonSave:{id:'wrong',edition,faces:[dc]}}),/ROLL_BINDING/)
-        if(header.includes('Bite in Beast Form')){
+        if(header.includes('Sting (Bite in Beast Form)')){
           const bite=strike(catalog,{...intent,form:'Beast'},{attack,damage,...extra})
           assert.equal(bite.kind,'hit')
           assert.equal(bite.components[1].value,18)
         }
         const saved=strike(catalog,intent,{attack,damage,...extra,
           poisonSave:{id:'a/poison-save',edition,faces:[dc]},
-          poisonDamage:{id:'a/poison-damage',edition,faces:[1,...Array(nDice-1).fill(die)]}})
+          poisonDamage:negate?undefined:{id:'a/poison-damage',edition,faces:[1,...Array(nDice-1).fill(die)]}})
         assert.equal(saved.kind,'hit')
-        assert.equal(saved.components.at(-1)!.value,Math.floor((1+(nDice-1)*die)/2))
+        if(negate) assert.equal(saved.components.length,1)
+        else assert.equal(saved.components.at(-1)!.value,Math.floor((1+(nDice-1)*die)/2))
         expected.push({type:'poison',raw:nDice*die})
       }
       const result=strike(catalog,intent,{attack,damage,...extra})
@@ -277,7 +279,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
-  assert.deepEqual([simple,paired],edition==='2014'?[319,43]:[160,98])
+  assert.deepEqual([simple,paired],edition==='2014'?[321,43]:[160,98])
   assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[75,48,15,7,17]:[90,61,15,35,26])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}

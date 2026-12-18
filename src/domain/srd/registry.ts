@@ -102,7 +102,7 @@ export type CreatureStats={
 export const sizes=['Tiny','Small','Medium','Large','Huge','Gargantuan'] as const
 export type Strike={
   sameSpace?:true
-  venom?:{dc:number,count:number,sides:4|6|8|10|12}
+  venom?:{negate?:true,condition?:string,dc:number,count:number,sides:4|6|8|10|12}
   twoHanded?:Strike['components'][number]
   spellAttack?:true
   ignite?:true
