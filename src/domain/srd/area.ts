@@ -1,3 +1,4 @@
+import {freeCast} from './rays.ts'
 import {character} from './character.ts'
 import type {Breath} from './registry.ts'
 import {checkDestination,project,legendaryCost,releaseBeyondReach,hurtObject,pure,disciplineSave,protectedFrom,Transition,distance,pay} from './effects.ts'
@@ -79,6 +80,42 @@ function directional(origin:Point,aim:Point,spec:Pick<Breath,'width'|'length'>,c
     return forward>=0&&forward<=spec.length&&
       Math.hypot(...d.map((v,i)=>v-forward*axis[i]))<=radius&&clear(origin,position)
   }
+}
+
+export function acidSplash(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeof freeCast>[1]&{dc:number},
+  aim:{edition:'2014',targets:string[]}|{edition:'2024',center:Point},clear:Sight['clear'],
+  responses:ReadonlyMap<string,Response>,damage?:Evidence){
+  const t=new Transition(c,f,revision)
+  if(aim.edition!==c.index.edition||resolveSource(c.index,aim.edition,cmd.spell,c.load).name!=='Acid Splash')
+    throw Error('ACID_SPLASH')
+  const count=freeCast(t,cmd)
+  const origin=t.get(cmd.actor).position
+  let contains:(id:string,p:Point)=>boolean
+  if(aim.edition==='2014'){
+    const ids=aim.targets
+    if(!Array.isArray(ids)||ids.length<1||ids.length>2||new Set(ids).size!==ids.length) throw Error('ACID_TARGETS')
+    for(const id of ids){
+      const u=t.get(id)
+      if(u.health.status==='dead'||distance(origin,u.position)>60||!clear(origin,u.position)||
+        distance(t.get(ids[0]).position,u.position)>5) throw Error('ACID_TARGETS')
+    }
+    contains=id=>ids.includes(id)
+  }else{
+    const center=aim.center
+    if(distance(origin,center)>60||!clear(origin,center)) throw Error('CENTER')
+    contains=(_,p)=>distance(center,p)<=5&&clear(center,p)
+  }
+  return impact(t,{dc:bounded(cmd.dc,1,99),ability:'Dex',damage:'Acid',count,sides:6,negate:true},true,contains,responses,damage)
+}
+
+export function inflictWounds(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeof pay>[1]&{dc:number},
+  target:string,sight:Sight,response:Response,damage?:Evidence){
+  const t=new Transition(c,f,revision)
+  const {name,level}=pay(t,cmd)
+  if(c.index.edition!=='2024'||name!=='Inflict Wounds'||t.get(target).health.status==='dead'||
+    !sight.touch(cmd.actor,target)||!sight.clear(t.get(cmd.actor).position,t.get(target).position)) throw Error('WOUNDS')
+  return impact(t,{dc:bounded(cmd.dc,1,99),ability:'Con',damage:'Necrotic',count:level+1,sides:10},
+    true,id=>target===id,new Map([[target,response]]),damage)
 }
 
 export function areaSpell(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeof pay>[1]&{

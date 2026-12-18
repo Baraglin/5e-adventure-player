@@ -160,7 +160,8 @@
     "bloodied-fury-and-frenzy",
     "legacy-scout-bugbear-and-djinni-attacks",
     "spider-and-quasit-venom",
-    "saving-throw-poison-riders"
+    "saving-throw-poison-riders",
+    "acid-splash-and-inflict-wounds"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -261,14 +262,14 @@
           "table": 2,
           "multiclassSlots": 20,
           "section": 14,
-          "spell": 40,
+          "spell": 42,
           "magicItem": 26,
           "resistanceOption": 30,
           "creaturePart": 983,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1437,
+        "verifiedRows": 1439,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -327,7 +328,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "f97adcd94fdb4fcde526017340ad001fbfd16cde01352f5af02f81e5eb871928"
+        "sourceCoverage": "b78401410020d7b9d2c5c890c122b96c03dfed92aba4895956f3c17a651da351"
       },
       "pages": 403,
       "differingPages": [
@@ -394,7 +395,7 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1437,
+      "verifiedCompleteEntries": 1439,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
@@ -497,7 +498,7 @@
           "table": 4,
           "inlineDefinition": 1,
           "feat": 4,
-          "spell": 41,
+          "spell": 43,
           "creaturePart": 790,
           "condition": 5,
           "glossary": 10,
@@ -505,7 +506,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1369,
+        "verifiedRows": 1371,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -643,7 +644,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "8ee3694820b15687729841a12f52c92e57c4735cffb134ca18ce392e5828a421"
+        "sourceCoverage": "01d93d909850ac2d51165ca0f59d51f20c1aabcb1155f32cbd6ab3e652c947a9"
       },
       "pages": 364,
       "differingPages": [],
@@ -712,7 +713,7 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1369,
+      "verifiedCompleteEntries": 1371,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {

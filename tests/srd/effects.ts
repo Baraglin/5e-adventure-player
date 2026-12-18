@@ -45,6 +45,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const areas=['Burning Hands','Lightning Bolt','Fireball','Circle of Death']
   const beams=['Eldritch Blast','Scorching Ray','Guiding Bolt']
   names.push('Thunderwave','Shatter','Cone of Cold',...areas,...beams,'Vicious Mockery','Magic Missile')
+  names.push('Acid Splash','Inflict Wounds')
   names.push('Mass Healing Word','Mass Cure Wounds',...offensive)
   const ready=names.map(name=>{
     const row=spell(name)
@@ -2533,7 +2534,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
 
   assert.deepEqual(base,before)
   for(const n of names.filter(n=>n!=='Chill Touch')) verified.set(spell(n).id,
-    n==='Magic Missile'?'missiles':beams.includes(n)?'rays':n==='Vicious Mockery'?'mockery':boosts.includes(n)?'augment':n==='Revivify'?'revivify':n==='Spare the Dying'?'stabilize':n.startsWith('Power Word')?'powerWord':n==='Feather Fall'?'descend':areas.includes(n)?'areaSpell':offensive.includes(n)?'castCantrip':n==='Shield'?'incoming':
+    n==='Acid Splash'?'acidSplash':n==='Inflict Wounds'?modern?'inflictWounds':'rays':n==='Magic Missile'?'missiles':beams.includes(n)?'rays':n==='Vicious Mockery'?'mockery':boosts.includes(n)?'augment':n==='Revivify'?'revivify':n==='Spare the Dying'?'stabilize':n.startsWith('Power Word')?'powerWord':n==='Feather Fall'?'descend':areas.includes(n)?'areaSpell':offensive.includes(n)?'castCantrip':n==='Shield'?'incoming':
       ['Mass Healing Word','Mass Cure Wounds'].includes(n)?'groupHealing':'resolveSpell')
   return verified
 }

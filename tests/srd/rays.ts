@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {acidSplash,inflictWounds} from '../../src/domain/srd/area.ts'
 import {missiles,mockery,rays} from '../../src/domain/srd/rays.ts'
 import {Transition} from '../../src/domain/srd/effects.ts'
 import type {Catalog,Frame,Sight,pay} from '../../src/domain/srd/effects.ts'
@@ -20,6 +21,51 @@ export function verifyRays(c:Catalog,f:Frame,sight:Sight,cmd:(name:string,rank?:
     damage:damage?evidence('event/'+rev+'/ray/'+i+'/damage',damage):undefined})
   const missile=cmd('Magic Missile')
   const group={target:'b',count:3,defenses}
+  const response={modifier:0,advantage:false,disadvantage:false,cover:0 as const,defenses}
+  const save=(n:number,i=0)=>({...response,save:evidence('event/0/save/'+i,[n])})
+  const aim=modern?{edition:'2024' as const,center:[6,8,0] as const}:{edition:'2014' as const,targets:['b']}
+  for(const [level,dice] of [[1,1],[4,1],[5,2],[10,2],[11,3],[16,3],[17,4],[20,4]]){
+    const splash={...cantrip('Acid Splash',level),dc:15}
+    for(const face of [14,15]){
+      const done=acidSplash(c,f,0,splash,aim,sight.clear,new Map([['b',save(face)]]),
+        face===15?undefined:evidence('event/0/damage',Array(dice).fill(5)))
+      assert.equal(done.kind,'resolved')
+      assert.equal(done.frame.units.b.health.hp,face===15?30:30-5*dice)
+      assert(!done.frame.battle.action)
+      assert.deepEqual(done.frame.units.a.resources.spent,f.units.a.resources.spent)
+    }
+  }
+  const acid={...cantrip('Acid Splash'),dc:15}
+  const pair=modern?{edition:'2024' as const,center:[0,0,0] as const}:{edition:'2014' as const,targets:['b','a']}
+  const both=acidSplash(c,f,0,acid,pair,sight.clear,new Map([['a',save(14)],['b',save(15,1)]]),evidence('event/0/damage',[6]))
+  assert.equal(both.kind,'resolved')
+  assert.equal(both.frame.units.a.health.hp,24)
+  assert.equal(both.frame.units.b.health.hp,30)
+  const remote=structuredClone(f)
+  remote.units.b.position=[61,0,0]
+  assert.throws(()=>acidSplash(c,remote,0,acid,modern?{edition,center:[61,0,0]}:pair,sight.clear,new Map()),/CENTER|ACID_TARGETS/)
+  assert.throws(()=>acidSplash(c,f,0,acid,modern?{edition:'2014',targets:['b']}:{edition:'2024',center:[0,0,0]},sight.clear,new Map()),/ACID_SPLASH/)
+  for(let rank=1;rank<=9;rank++){
+    const cast=cmd('Inflict Wounds',rank)
+    if(modern){
+      for(const face of [14,15]){
+        const done=inflictWounds(c,f,0,{...cast,dc:15},'b',sight,save(face),evidence('event/0/damage',Array(rank+1).fill(1)))
+        assert.equal(done.kind,'resolved')
+        assert.equal(done.frame.units.b.health.hp,30-Math.floor((rank+1)/(face===15?2:1)))
+        assert.equal(done.frame.units.a.resources.spent.spell[rank-1],1)
+      }
+      assert.throws(()=>rays(c,f,0,sight,cast,[ray(0,[10])]),/RAY/)
+    }else{
+      for(const face of [1,10,20]){
+        const count=(rank+2)*(face===20?2:1)
+        const done=rays(c,f,0,sight,cast,[{...ray(0,[face],face===1?undefined:Array(count).fill(1)),threatened:true}])
+        assert.equal(done.kind,'resolved')
+        assert.equal(done.frame.units.b.health.hp,face===1?30:30-count)
+        assert.equal(done.frame.units.a.resources.spent.spell[rank-1],1)
+      }
+      assert.throws(()=>inflictWounds(c,f,0,{...cast,dc:15},'b',sight,response),/WOUNDS/)
+    }
+  }
   const volleys=[group]
   assert.equal(missiles(c,f,0,sight,missile,volleys).kind,'adjudication')
   assert.throws(()=>missiles(c,f,0,sight,missile,[{...group,count:2}]),/DARTS/)

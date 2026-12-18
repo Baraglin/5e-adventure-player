@@ -19,7 +19,7 @@ type Ray={
   reaction?:DodgeChoice|Omit<Cast,'actor'>
 }
 
-function freeCast(t:Transition,cmd:Cantrip){
+export function freeCast(t:Transition,cmd:Cantrip){
   const {actor,spell,classId,level}=cmd
   const caster=t.get(actor)
   const c=t.catalog
@@ -45,10 +45,11 @@ export function rays(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast|Cant
   const {edition}=c.index
   const name=resolveSource(c.index,edition,spell,c.load).name
   const blast=name==='Eldritch Blast',bolt=name==='Guiding Bolt'
-  if(!blast&&!bolt&&name!=='Scorching Ray'||blast!==!('slot' in cmd)) throw Error('RAY')
+  const touch=edition==='2014'&&name==='Inflict Wounds'
+  if(!blast&&!bolt&&!touch&&name!=='Scorching Ray'||blast!==!('slot' in cmd)) throw Error('RAY')
   const rank='slot' in cmd?pay(t,cmd).level:freeCast(t,cmd)
-  const quantity=blast?rank:bolt?1:rank+1
-  const type=blast?'Force':bolt?'Radiant':'Fire'
+  const quantity=blast?rank:bolt||touch?1:rank+1
+  const type=touch?'Necrotic':blast?'Force':bolt?'Radiant':'Fire'
   if(shots.length!==quantity) throw Error('RAY_COUNT')
   t.countAttacks(actor,quantity)
   const hits:boolean[]=[]
@@ -56,12 +57,12 @@ export function rays(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast|Cant
     const {target,roll,damage,focus,reaction}=shot
     const id=t.id+'/ray/'+i
     const obj=t.frame.objects&&Object.hasOwn(t.frame.objects,target)?t.frame.objects[target]:undefined
-    if(obj&&(bolt||blast&&edition==='2014'||reaction||focus||Object.hasOwn(f.units,target))) throw Error('OBJECT')
+    if(obj&&(touch||bolt||blast&&edition==='2014'||reaction||focus||Object.hasOwn(f.units,target))) throw Error('OBJECT')
     const u=obj?undefined:t.get(target)
     const hp=u?.health??objectHealth(obj!)
     const point=u?.position??obj!.position
     const feet=Math.ceil(distance(caster.position,point))
-    if(hp.status==='dead'||feet>120||!sight.clear(caster.position,point)) throw Error('TARGET')
+    if(hp.status==='dead'||(touch?!sight.touch(actor,target):feet>120)||!sight.clear(caster.position,point)) throw Error('TARGET')
     const a=t.view(actor),b=u?t.view(target):undefined
     const extra=nextAttack(caster,u,target)
     const visible=!!obj||sight.visible(target,caster.position,actor)
@@ -73,8 +74,8 @@ export function rays(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast|Cant
       againstGrappler:grappler(caster,target,shot.againstGrappler)},
       {id:id+'/attack',target:(obj?.armor??t.view(target).armor)+cover(shot.cover),
         modifier:shot.modifier,exhaustion:caster.exhaustion,
-        advantage:extra.advantage||shot.advantage||!!(caster.statblock&&u&&bloodFrenzy(c,caster.statblock,true,hp.hp,hp.maximum)),
-        disadvantage:extra.disadvantage||shot.disadvantage||shot.threatened||blurred(c,sight,actor,target,u)||
+        advantage:extra.advantage||shot.advantage||!!(caster.statblock&&u&&bloodFrenzy(c,caster.statblock,!touch,hp.hp,hp.maximum)),
+        disadvantage:extra.disadvantage||shot.disadvantage||!touch&&shot.threatened||blurred(c,sight,actor,target,u)||
           !!(caster.statblock&&sunPenalty(c,caster.statblock,sight.sunlit?.(caster.position),'attack'))||
           caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target)},roll)
     let result=resolve()
@@ -99,7 +100,7 @@ export function rays(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast|Cant
       continue
     }
     const raw=execute(c.rules,edition,{op:'damageDice',id:id+'/damage',critical:!!result.critical,
-      modifier:0,pool:[{count:blast?1:bolt?rank+3:2,sides:blast?10:6}]},damage)
+      modifier:0,pool:[{count:touch?rank+2:blast?1:bolt?rank+3:2,sides:blast||touch?10:6}]},damage)
     if(typeof raw!=='number') return {kind:'damage',request:raw} as const
     const amount=half?Math.floor(raw/2):raw
     const flags={...shot.defenses,resistant:shot.defenses.resistant||!!b?.status.resistant||protectedFrom(u,type)}
