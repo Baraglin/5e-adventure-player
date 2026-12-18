@@ -453,7 +453,7 @@ export class Transition {
     if(endTurn) delete active.legendary
     if(endTurn&&active.discharged){
       const spec=resolveSource(this.catalog.index,this.catalog.index.edition,active.discharged,this.catalog.load)
-      const threshold=spec.breath?.recharge??spec.strike?.recharge
+      const threshold=spec.breath?.recharge??spec.strike?.recharge??spec.teleport?.recharge
       if(!threshold||spec.data.parent!==active.statblock||!recharge||recharge.edition!==this.catalog.index.edition||
         recharge.id!==this.id+'/recharge'||recharge.faces.length!==1) throw Error('RECHARGE')
       if(bounded(recharge.faces[0],1,6)>=threshold) delete active.discharged
@@ -1240,6 +1240,29 @@ export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest
 
 // A segment has one terrain cost. The world owner splits paths at changes
 // in terrain, occupancy and interruption boundaries before applying them.
+// The scene supplies visibility and full footprint occupancy, including terrain.
+export function teleport(c:Catalog,f:Frame,revision:number,actor:string,action:string,destination:Point,
+  space:Pick<Sight,'visible'>&{vacant:(actor:string,point:Point)=>boolean}){
+  const t=new Transition(c,f,revision)
+  const u=t.get(actor)
+  const row=resolveSource(c.index,c.index.edition,action,c.load)
+  const spec=row.teleport
+  const {status,speed}=t.view(actor)
+  if(!spec||!u.statblock||row.data.parent!==u.statblock||status.incapacitated||
+    distance(u.position,destination)>spec.range||status.has('Blinded')||
+    space.visible(actor,destination)!==true||space.vacant(actor,destination)!==true||
+    Object.values(t.frame.units).some(other=>distance(other.position,destination)===0)) throw Error('TELEPORT')
+  if(spec.cost==='legendary') legendaryCost(t,actor,action,false)
+  else t.frame.battle=turn(c,f.battle,{actor,speed,incapacitated:status.incapacitated},{kind:'spend',cost:spec.cost})
+  if(spec.recharge){
+    if(u.discharged) throw Error('RECHARGE')
+    u.discharged=action
+  }
+  u.position=[...destination]
+  releaseBeyondReach(t,actor)
+  return t.frame
+}
+
 export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
   event:{kind:'stand'}|{kind:'segment',destination:Point,feet:number,difficult:boolean,drag?:string,
     surface?:{kind:'vertical'|'liquid',equipment:Parameters<ReturnType<typeof character>['defense']>[2]},

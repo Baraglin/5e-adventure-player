@@ -303,6 +303,17 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       }
       continue
     }
+    if(row.name.startsWith('Teleport')){
+      const text=lines.slice(...row.span).join(' ')
+      const legacy=edition==='2014'&&/^Teleport(?: \(Costs 2 Actions\))?\. The (?:solar|balor|marilith|nalfeshnee|sphinx) magically teleports, along with any equipment it is wearing or carrying, up to 120 feet to an unoccupied space it can see\.$/.test(text)
+      const modern=edition==='2024'&&/^Teleport(?: \(Recharge ([45])–6\))?\. The (?:dog|marilith|nalfeshnee) teleports up to (40|120) feet to an unoccupied space it can see\.$/.exec(text)
+      if(legacy||modern){
+        assert(['Actions','Bonus Actions','Legendary Actions'].includes(String(row.data.section)))
+        compiled(row).teleport={range:modern?Number(modern[2]):120,
+          cost:row.data.section==='Actions'?'action':row.data.section==='Bonus Actions'?'bonus':'legendary',
+          ...(modern&&modern[1]?{recharge:modern[1]==='4'?4 as const:5 as const}:{})}
+      }
+    }
     if(row.data.section==='Legendary Actions'){
       const cost=Number(/Costs (\d+) Actions/.exec(row.name)?.[1]??1)
       const text=lines.slice(...row.span).join(' ')
@@ -327,7 +338,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         put(index.dependencies,row.id,attack)
         put(index.reverse,attack,row.id)
       }
-      groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,legendary:{cost,move,attack,skill,...(wing?{wing}:{})}}
+      groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...compiled(row),legendary:{cost,move,attack,skill,...(wing?{wing}:{})}}
       continue
     }
     if(row.name!=='Multiattack') continue

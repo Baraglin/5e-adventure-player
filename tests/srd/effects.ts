@@ -25,7 +25,7 @@ import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
-import {stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
+import {stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 import {initiative} from '../../src/domain/srd/combat.ts'
 
@@ -924,6 +924,42 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       }
       verified.set(id,'creatureAttack')
       charges++
+    }
+    if(row.teleport){
+      const text=lines.slice(...row.span).join(' ')
+      const range=text.includes('40 feet')?40:120
+      const legendary=row.data.section==='Legendary Actions'
+      const actor=legendary?'b':'a'
+      const start=structuredClone(base)
+      start.units[actor].statblock=String(row.data.parent)
+      start.units[actor].position=[0,0,0]
+      start.units[legendary?'a':'b'].position=[5,0,0]
+      const space={...sight,vacant:()=>true}
+      const use=(feet:number,visible=true,vacant=true)=>teleport(c,start,0,actor,row.id,[feet,0,0],
+        {...space,visible:()=>visible,vacant:()=>vacant})
+      assert.throws(()=>use(range+1),/TELEPORT/)
+      assert.throws(()=>use(5),/TELEPORT/)
+      assert.throws(()=>use(range,false),/TELEPORT/)
+      assert.throws(()=>use(range,true,false),/TELEPORT/)
+      const done=use(range)
+      assert.deepEqual(done.units[actor].position,[range,0,0])
+      assert.deepEqual(start.units[actor].position,[0,0,0])
+      assert.equal(done.battle.spent,0)
+      if(legendary) assert.equal(done.units.b.legendary!.spent,text.includes('Costs 2')?2:1)
+      else assert.equal(done.battle[row.data.section==='Actions'?'action':'bonus'],false)
+      assert.throws(()=>teleport(c,done,1,actor,row.id,[1,0,0],space),/ACTION|WINDOW/)
+      if(text.includes('Recharge')){
+        const threshold=text.includes('4–6')?4:5
+        const other=advance(done,0,true)
+        for(const face of [threshold-1,threshold]){
+          const tx=new Transition(c,other,2)
+          tx.advance(6,true,{edition,id:'event/2/recharge',faces:[face]})
+          const repeat=()=>teleport(c,tx.frame,3,actor,row.id,[1,0,0],space)
+          if(face<threshold) assert.throws(repeat,/RECHARGE/)
+          else assert.equal(repeat().units.a.position[0],1)
+        }
+      }
+      verified.set(row.id,'teleport')
     }
     if(row.trait){
       const creature=structuredClone(base)
