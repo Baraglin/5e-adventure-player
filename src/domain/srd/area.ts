@@ -1,6 +1,6 @@
 import {character} from './character.ts'
 import type {Breath} from './registry.ts'
-import {project,legendaryCost,releaseBeyondReach,hurtObject,pure,disciplineSave,protectedFrom,Transition,distance,pay} from './effects.ts'
+import {checkDestination,project,legendaryCost,releaseBeyondReach,hurtObject,pure,disciplineSave,protectedFrom,Transition,distance,pay} from './effects.ts'
 import type {Frame,Catalog,Sight} from './effects.ts'
 import {bounded,resolveSource,damageTypes,type Damage} from './registry.ts'
 import {execute} from './rules.ts'
@@ -207,7 +207,36 @@ export function clearDust(c:Catalog,f:Frame,revision:number,actor:string,owner:s
   return {kind:'resolved',frame:t.frame} as const
 }
 
-function impact(t:Transition,spec:Omit<Breath,'length'|'width'>&{wingBonus?:number,steam?:boolean,negate?:boolean},spell:boolean,inside:(id:string,p:Point)=>boolean,
+export function holyBurst(c:Catalog,f:Frame,revision:number,actor:string,action:string,center:Point,
+  world:Pick<Sight,'visible'|'clear'>&{enemy:(actor:string,target:string)=>boolean},responses:ReadonlyMap<string,Response>,damage?:Evidence){
+  const t=new Transition(c,f,revision)
+  const row=resolveSource(c.index,'2024',action,c.load)
+  const spec=row.holyBurst
+  const u=t.get(actor)
+  if(!spec||row.data.parent!==u.statblock||distance(u.position,center)>spec.range||
+    t.view(actor).status.has('Blinded')||!world.visible(actor,center)) throw Error('HOLY_BURST')
+  t.action(actor,'action')
+  return impact(t,{ability:'Dex',dc:spec.dc,count:7,sides:6,damage:'Radiant'},false,
+    (id,p)=>actor!==id&&distance(center,p)<=spec.radius&&world.clear(center,p)&&world.enemy(actor,id),responses,damage)
+}
+
+export function teleportBurst(c:Catalog,f:Frame,revision:number,actor:string,option:string,inLair:boolean,destination:Point,
+  world:Pick<Sight,'visible'|'clear'>&{vacant:(actor:string,point:Point)=>boolean},responses:ReadonlyMap<string,Response>,damage?:Evidence){
+  const t=new Transition(c,f,revision)
+  const {flash}=legendaryCost(t,actor,option,inLair)
+  if(!flash) throw Error('FLASH')
+  checkDestination(t,actor,actor,destination,60,world)
+  const owner=t.get(actor)
+  const arrival=flash==='arrival'
+  const center=arrival?destination:owner.position
+  owner.position=[...destination]
+  releaseBeyondReach(t,actor)
+  return impact(t,arrival?{ability:'Dex',dc:25,count:2,sides:10,damage:'Radiant'}:
+    {ability:null,count:2,sides:10,damage:'Necrotic'},false,
+    (id,p)=>(!arrival||id!==actor)&&distance(center,p)<=10&&world.clear(center,p),responses,damage)
+}
+
+function impact(t:Transition,spec:(Omit<Breath,'length'|'width'>|{ability:null,count:2,sides:10,damage:'Necrotic'})&{wingBonus?:number,steam?:boolean,negate?:boolean},spell:boolean,inside:(id:string,p:Point)=>boolean,
   responses:ReadonlyMap<string,Response>,damage?:Evidence,objects:Parameters<typeof hurtObject>[0][]=[],failed?:string[]){
   const {frame:f,catalog:c}=t
   const targets=f.battle.actors.filter(({id})=>{
@@ -219,7 +248,11 @@ function impact(t:Transition,spec:Omit<Breath,'length'|'width'>&{wingBonus?:numb
     if(damage) throw Error('UNREQUESTED')
     return {kind:'resolved',frame:t.frame} as const
   }
-  const outcome=areaSaves(t,{...spec,against:spec.wingBonus!==undefined?'Prone':spec.damage==='Poison'?'Poison':undefined},spell,targets,responses)
+  const outcome=spec.ability===null?{kind:'saved' as const,results:targets.map(({id})=>{
+    const response=responses.get(id)
+    if(!response||response.save||response.discipline) throw Error('RESPONSES')
+    return {id,response,saved:false,evasion:false}
+  })}:areaSaves(t,{...spec,against:spec.wingBonus!==undefined?'Prone':spec.damage==='Poison'?'Poison':undefined},spell,targets,responses)
   if(outcome.kind==='saves') return outcome
   const {results}=outcome
   const negate=spec.wingBonus!==undefined||spec.negate

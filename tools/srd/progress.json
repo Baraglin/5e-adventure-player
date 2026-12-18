@@ -147,7 +147,9 @@
     "self-teleport-and-recharge",
     "legacy-blink-bite",
     "balor-willing-demon-teleport",
-    "death-bursts-and-dust-recovery"
+    "death-bursts-and-dust-recovery",
+    "holy-and-teleport-bursts",
+    "deathless-agility"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -466,7 +468,7 @@
           "gear": 1,
           "spell": 336,
           "statblock": 336,
-          "creaturePart": 740,
+          "creaturePart": 745,
           "condition": 14,
           "glossary": 14,
           "magicItem": 29,
@@ -482,14 +484,14 @@
           "inlineDefinition": 1,
           "feat": 4,
           "spell": 41,
-          "creaturePart": 740,
+          "creaturePart": 745,
           "condition": 5,
           "glossary": 10,
           "magicItem": 29,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1319,
+        "verifiedRows": 1324,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -627,7 +629,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "256223ba77c18302186d96401884c1d6d4c2e136be4f1ef09c2d98332a588f71"
+        "sourceCoverage": "0dabe8bcf16657b9f6febbea13ee32c4bf1a92339087d7feeba15114b1c2e896"
       },
       "pages": 364,
       "differingPages": [],
@@ -696,13 +698,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1319,
+      "verifiedCompleteEntries": 1324,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "78ddd3b1c65d07a4bdbcd5c7f450c2bd1175d2a5e513dc588cdb053684065c77",
+          "digest": "6eaed859197f683b3fd72d88421bf45903e14cf11ee7a832db8887a82869e87e",
           "indexBytes": 1696471,
-          "partitionBytes": 3767273
+          "partitionBytes": 3767387
         },
         "bytes": 7922,
         "normalized": 4396,

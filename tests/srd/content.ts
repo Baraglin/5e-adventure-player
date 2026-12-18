@@ -119,7 +119,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const verifiedByCategory:Record<string,number>={}
   const coverage=records.map(r=>{
     const row=resolveSource(index,edition,r.id,load)
-    const {shot,ranged,melee,recipe,scroll,tariff,transport,trap,severity,copper,capacity,durability,quarters,creation,creature,trait,chargeAttack,strike,multi,alternateSeries,openingPresence,presence,repulsion,slowing,controlBreath,breath,legendary,teleport,casting,...sourceRow}=row
+    const {shot,ranged,melee,recipe,scroll,tariff,transport,trap,severity,copper,capacity,durability,quarters,creation,creature,trait,chargeAttack,strike,multi,alternateSeries,openingPresence,presence,repulsion,slowing,controlBreath,breath,legendary,teleport,agility,holyBurst,casting,...sourceRow}=row
     assert.deepEqual(sourceRow,r)
     assert.equal(Boolean(casting),r.category==='spell')
     assert.equal(Boolean(creature),r.category==='statblock')
@@ -169,7 +169,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
       primaryEffect&&r.category!=='condition'?primaryEffect:
       casts.tested.has(r.id)?'planCast':feature?(['Second Wind','Tactical Mind','Tactical Shift'].includes(feature)?'wind':
       feature==='Action Surge'?'surge':feature==='Studied Attacks'?'study':feature==='Indomitable'?'indomitable':'attacks'):
-      teleport?'teleport':legendary?.wing?'wingAttack':legendary?.skill?'detect':legendary?.attack?'legendaryAttack':r.category==='legendaryBudget'?'legendaryCost':breath?'exhale':multi?'beginSeries':strike?'strike':trait?traitHandlers[trait.kind]:r.category==='resistanceOption'?'resistanceOption':
+      legendary?.flash?'teleportBurst':teleport?'teleport':legendary?.wing?'wingAttack':legendary?.skill?'detect':legendary?.attack?'legendaryAttack':r.category==='legendaryBudget'?'legendaryCost':breath?'exhale':multi?'beginSeries':strike?'strike':trait?traitHandlers[trait.kind]:r.category==='resistanceOption'?'resistanceOption':
       r.id===index.progression['casting:concentration'][0]?'concentrate':
       r.category==='condition'&&name!=='Exhaustion'?'conditions':
       action?(['Initiative','Surprise'].includes(action)?'initiative':action==='Opportunity Attacks'?'opportunity':'turn'):

@@ -165,7 +165,9 @@ export type SourceRow = {
   chargeAttack?:string
   strike?:Strike
   teleport?:{willingDemonReach?:10,bite?:string,range:number,cost:'action'|'bonus'|'legendary',recharge?:4|5}
-  legendary?:{cost:number,wing?:{radius:number,dc:number,bonus:number,prone:string},skill?:string,attack?:string,move:boolean}
+  agility?:true
+  holyBurst?:{range:120,radius:20,dc:20}
+  legendary?:{cost:number,flash?:'arrival'|'departure',wing?:{radius:number,dc:number,bonus:number,prone:string},skill?:string,attack?:string,move:boolean}
   openingPresence?:string
   presence?:{dc:number,radius:number,condition:string,sightPenalty:boolean}
   slowing?:{dc:number,length:number}

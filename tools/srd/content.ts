@@ -331,9 +331,21 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
           ...(modern&&modern[1]?{recharge:modern[1]==='4'?4 as const:5 as const}:{})}
       }
     }
+    if(edition==='2024'&&row.name==='Deathless Agility'){
+      assert(row.data.section==='Bonus Actions'&&/^Deathless Agility\. The (?:vampire|familiar) takes the Dash or Disengage action\.$/.test(lines.slice(...row.span).join(' ').replaceAll('- ','')))
+      compiled(row).agility=true
+    }
+    if(edition==='2024'&&row.name==='Holy Burst'){
+      assert(row.data.section==='Actions'&&lines.slice(...row.span).join(' ').replaceAll('- ','')===
+        'Holy Burst. Dexterity Saving Throw: DC 20, each enemy in a 20-foot-radius Sphere centered on a point the planetar can see within 120 feet. Failure: 24 (7d6) Radiant damage. Success: Half damage.')
+      compiled(row).holyBurst={range:120,radius:20,dc:20}
+    }
     if(row.data.section==='Legendary Actions'){
       const cost=Number(/Costs (\d+) Actions/.exec(row.name)?.[1]??1)
       const text=lines.slice(...row.span).join(' ')
+      const flash=edition!=='2024'?undefined:
+        text.replaceAll('- ','')==='Deathly Teleport. The lich teleports up to 60 feet to an unoccupied space it can see, and each creature within 10 feet of the space it left takes 11 (2d10) Necrotic damage.'?'departure':
+        text.replaceAll('- ','')==='Radiant Teleport. The solar teleports up to 60 feet to an unoccupied space it can see. Dexterity Saving Throw: DC 25, each creature in a 10-foot Emanation originating from the solar at its destination space. Failure: 11 (2d10) Radiant damage. Success: Half damage.'?'arrival':undefined
       const beat=edition==='2014'&&/^Wing Attack \(Costs 2 Actions\)\. The dragon beats its wings\. Each creature within (\d+) feet of the dragon must succeed on a DC (\d+) Dexterity saving throw or take (\d+) \(2d6 \+ (\d+)\) bludgeoning damage and be knocked prone\. The dragon can then fly up to half its flying speed\.$/.exec(text)
       const wing=beat?{radius:Number(beat[1]),dc:Number(beat[2]),bonus:Number(beat[4]),prone:conditionIds.get('Prone')!}:undefined
       if(wing&&beat){
@@ -355,7 +367,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         put(index.dependencies,row.id,attack)
         put(index.reverse,attack,row.id)
       }
-      groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...compiled(row),legendary:{cost,move,attack,skill,...(wing?{wing}:{})}}
+      groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...compiled(row),legendary:{cost,move,attack,skill,...(flash?{flash}:{}),...(wing?{wing}:{})}}
       continue
     }
     if(row.name!=='Multiattack') continue

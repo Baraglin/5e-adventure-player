@@ -22,10 +22,10 @@ import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
 import {stillness,augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
 import {beginFall,descend} from '../../src/domain/srd/falling.ts'
-import {clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
+import {teleportBurst,holyBurst,clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
-import {stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
+import {deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 import {initiative} from '../../src/domain/srd/combat.ts'
 
@@ -924,6 +924,53 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       }
       verified.set(id,'creatureAttack')
       charges++
+    }
+    if(['Deathly Teleport','Radiant Teleport'].includes(row.name)) assert(row.legendary?.flash)
+    if(row.agility){
+      const start=structuredClone(base)
+      start.units.a.statblock=String(row.data.parent)
+      const dash=deathlessAgility(c,start,0,'a',id,'Dash')
+      assert.deepEqual(dash.battle.dashes,[30])
+      assert(!dash.battle.bonus&&dash.battle.action)
+      assert.throws(()=>deathlessAgility(c,dash,1,'a',id,'Disengage'),/ACTION/)
+      assert(deathlessAgility(c,start,0,'a',id,'Disengage').battle.disengaged)
+      verified.set(id,'deathlessAgility')
+    }
+    if(row.holyBurst||row.legendary?.flash){
+      const start=structuredClone(base)
+      const holy=row.name==='Holy Burst'
+      const deathly=row.name==='Deathly Teleport'
+      const actor=holy?'a':'b'
+      const target=holy?'b':'a'
+      const range=holy?120:60
+      start.units[actor].statblock=String(row.data.parent)
+      start.units[actor].position=[0,0,0]
+      start.units[target].position=[deathly?10:holy?140:70,0,0]
+      const world={...sight,vacant:()=>true,enemy:()=>true}
+      const roll={edition,id:'event/0/damage',faces:holy?[1,2,3,4,5,6,6]:[3,8]}
+      const use=(face?:number,distance=range)=>{
+        const targets=new Map([[target,{modifier:5,advantage:false,disadvantage:false,cover:0 as const,
+          defenses:{immune:false,resistant:false,vulnerable:false},save:face?{edition,id:'event/0/save/0',faces:[face]}:undefined}]])
+        return holy?holyBurst(c,start,0,actor,id,[distance,0,0],world,targets,roll):
+          teleportBurst(c,start,0,actor,id,false,[distance,0,0],world,targets,roll)
+      }
+      assert.throws(()=>use(undefined,range+1),/TELEPORT|HOLY_BURST/)
+      if(deathly) assert.throws(()=>use(10),/RESPONSES/)
+      else assert.equal(use().kind,'saves')
+      for(const saved of deathly?[false]:[false,true]){
+        const done=use(deathly?undefined:(holy?15:20)-Number(!saved))
+        assert.equal(done.kind,'resolved')
+        assert.equal(done.frame.units[target].health.hp,30-(holy?saved?13:27:saved?5:11))
+        if(holy) assert(!done.frame.battle.action)
+        else{
+          assert.equal(done.frame.units.b.legendary!.spent,1)
+          assert.deepEqual(done.frame.units.b.position,[60,0,0])
+        }
+      }
+      world.enemy=()=>false
+      world.vacant=()=>false
+      assert.throws(()=>use(),/RESPONSES|TELEPORT/)
+      verified.set(id,holy?'holyBurst':'teleportBurst')
     }
     if(row.teleport){
       const text=lines.slice(...row.span).join(' ')

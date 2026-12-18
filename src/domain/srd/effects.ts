@@ -1245,12 +1245,28 @@ export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest
 
 // A segment has one terrain cost. The world owner splits paths at changes
 // in terrain, occupancy and interruption boundaries before applying them.
-// The scene supplies visibility and full footprint occupancy, including terrain.
+export function deathlessAgility(c:Catalog,f:Frame,revision:number,actor:string,action:string,effect:'Dash'|'Disengage'){
+  const t=new Transition(c,f,revision)
+  const row=resolveSource(c.index,'2024',action,c.load)
+  if(!row.agility||row.data.parent!==t.get(actor).statblock||!['Dash','Disengage'].includes(effect)) throw Error('AGILITY')
+  const {status,speed}=t.view(actor)
+  t.frame.battle=turn(c,f.battle,{actor,speed,incapacitated:status.incapacitated},{kind:'act',effect,cost:'bonus',bonusGranted:true})
+  return t.frame
+}
+
 export function teleport(c:Catalog,f:Frame,revision:number,actor:string,action:string,destination:Point,
   space:Pick<Sight,'visible'>&{vacant:(actor:string,point:Point)=>boolean},ally?:{target:string,willing:boolean}){
   const t=new Transition(c,f,revision)
   teleportIn(t,actor,action,destination,space,ally)
   return t.frame
+}
+
+// The scene supplies visibility and full footprint occupancy, including terrain.
+export function checkDestination(t:Transition,actor:string,target:string,destination:Point,range:number,
+  space:Pick<Sight,'visible'>&{vacant:(actor:string,point:Point)=>boolean}){
+  if(distance(t.get(target).position,destination)>range||t.view(actor).status.has('Blinded')||
+    space.visible(actor,destination)!==true||space.vacant(target,destination)!==true||
+    Object.values(t.frame.units).some(other=>distance(other.position,destination)===0)) throw Error('TELEPORT')
 }
 
 function teleportIn(t:Transition,actor:string,action:string,destination:Point,
@@ -1265,10 +1281,8 @@ function teleportIn(t:Transition,actor:string,action:string,destination:Point,
   if(ally&&(!spec?.willingDemonReach||ally.willing!==true||actor===target||!subject.statblock||
     subject.health.status==='dead'||distance(u.position,subject.position)>spec.willingDemonReach||
     !resolveSource(c.index,c.index.edition,subject.statblock,c.load).creature?.demon)) throw Error('TELEPORT_ALLY')
-  if(!spec||!u.statblock||row.data.parent!==u.statblock||status.incapacitated||
-    distance(subject.position,destination)>spec.range||status.has('Blinded')||
-    space.visible(actor,destination)!==true||space.vacant(target,destination)!==true||
-    Object.values(t.frame.units).some(other=>distance(other.position,destination)===0)) throw Error('TELEPORT')
+  if(!spec||!u.statblock||row.data.parent!==u.statblock||status.incapacitated) throw Error('TELEPORT')
+  checkDestination(t,actor,target,destination,spec.range,space)
   if(spec.cost==='legendary') legendaryCost(t,actor,action,false)
   else t.action(actor,spec.cost)
   if(spec.recharge){
