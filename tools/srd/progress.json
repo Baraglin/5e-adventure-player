@@ -157,7 +157,8 @@
     "timed-attack-and-poison-riders",
     "limb-grips-restraint-and-exclusions",
     "water-elemental-freeze",
-    "bloodied-fury-and-frenzy"
+    "bloodied-fury-and-frenzy",
+    "legacy-scout-bugbear-and-djinni-attacks"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -178,10 +179,10 @@
         },
         "strikeChecks": {
           "simple": 319,
-          "paired": 42,
-          "multi": 73,
-          "ranged": 46,
-          "dual": 14,
+          "paired": 43,
+          "multi": 75,
+          "ranged": 48,
+          "dual": 15,
           "knockdowns": 7,
           "grips": 17
         },
@@ -247,7 +248,7 @@
           "magicItem": 26,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 970,
+          "creaturePart": 975,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -261,11 +262,11 @@
           "spell": 40,
           "magicItem": 26,
           "resistanceOption": 30,
-          "creaturePart": 970,
+          "creaturePart": 975,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1424,
+        "verifiedRows": 1429,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -324,7 +325,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "da9ccafa84801832c07a7104a658dc25b4e93af5124ae6910794c802c9e340fc"
+        "sourceCoverage": "1e3f810b0ec548d9e9968b277ba8d439df5c690e6d4a606047b65822182ae3c0"
       },
       "pages": 403,
       "differingPages": [
@@ -391,13 +392,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1424,
+      "verifiedCompleteEntries": 1429,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "7999503e9eec3fbf56057042a6371d77105ccbda39dc74a8bbf38408ab964cb0",
-          "indexBytes": 1514270,
-          "partitionBytes": 3540410
+          "digest": "34d6e7f9cca3d5cc7a46329ce9d01cafebc8dd8a658b3fba09dfb08c390f1ffb",
+          "indexBytes": 1514519,
+          "partitionBytes": 3541328
         },
         "bytes": 7899,
         "normalized": 4370,

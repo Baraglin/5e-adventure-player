@@ -109,6 +109,8 @@ export type Strike={
   timed?:{phase:'start'|'end',turn:'attacker'|'target'}&(
     {kind:'condition',ids:string[],blocksHealing?:true}|{kind:'marked'|'sapped'|'immobile'|'noReaction'|'slow'})
   spikes?:{capacity:number,source:string}
+  rangedDamage?:Strike['components'][number]
+  energyChoice?:true
   recharge?:5|6
   alternateDamage?:{when:'advantage'|'bloodied',extra:boolean,component:Strike['components'][number]}
   followBite?:string

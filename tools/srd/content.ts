@@ -401,7 +401,8 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     const text=lines.slice(...row.span).join(' ').toLowerCase().replace(/- (?=[a-z])/g,'')
     const split=edition==='2014'&&/^multiattack\. the \w+ makes (two|three) attacks: one with its (\w+) and (one|two) with its (hooves|claws) or (two|three) with its (longbow|tail spikes)\.$/.exec(text)
     const efreeti=edition==='2014'&&text==='multiattack. the efreeti makes two scimitar attacks or uses its hurl flame twice.'
-    if(split||efreeti){
+    const scout=edition==='2014'&&text==='multiattack. the scout makes two melee attacks or two ranged attacks.'
+    if(split||efreeti||scout){
       const pick=(title:string)=>{
         const matches=parts.filter(p=>p.name.toLowerCase()===title&&p.strike)
         assert(matches.length===1)
@@ -410,8 +411,8 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       const count=split&&split[1]==='three'?3:2
       if(split) assert(split[1]===split[5]&&(split[3]==='two')===(count===3))
       multi=split?[pick(split[2]),...Array<string>(count-1).fill(pick(split[4]==='claws'?'claw':'hooves'))]:
-        Array<string>(2).fill(pick('scimitar'))
-      alternateSeries=Array<string>(count).fill(pick(split?(split[6]==='tail spikes'?'tail spike':split[6]):'hurl flame'))
+        Array<string>(2).fill(pick(scout?'shortsword':'scimitar'))
+      alternateSeries=Array<string>(count).fill(pick(split?(split[6]==='tail spikes'?'tail spike':split[6]):scout?'longbow':'hurl flame'))
       assert(!multi.includes(alternateSeries[0]))
     }else if(dragon){
       const fear=parts.filter(p=>p.presence)

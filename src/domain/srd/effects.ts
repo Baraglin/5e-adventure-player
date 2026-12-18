@@ -836,7 +836,7 @@ export function cover(value:number){
   return value
 }
 type StrikeIntent=Parameters<typeof nextStrike>[3]
-type StrikeCommand=Pick<StrikeIntent,'twoHanded'|'ranged'|'action'|'allies'|'advantage'|'disadvantage'|'source'>&
+type StrikeCommand=Pick<StrikeIntent,'energy'|'twoHanded'|'ranged'|'action'|'allies'|'advantage'|'disadvantage'|'source'>&
   Pick<Contest,'againstGrappler'|'againstCharmer'|'fearVisible'|'canSeeInvisible'|'coverAC'>&{
     // The world supplies an unobstructed endpoint, including any terrain restriction.
     pushTo?:Point,actor:string,start?:string,followBite?:boolean,target:string,defenses:StrikeIntent['target']['defenses']

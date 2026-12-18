@@ -18,7 +18,7 @@ type Target={
 type Intent={
   // The caller authorizes the free second hand before selecting this grip.
   twoHanded?:boolean
-  charging?:boolean,attackerHealth?:Health,round?:number,heldByAttacker?:boolean,
+  energy?:'Lightning'|'Thunder',charging?:boolean,attackerHealth?:Health,round?:number,heldByAttacker?:boolean,
   halve?:{roundUp:number[]},id:string,attacker:string,sunlight?:boolean,form?:string,ranged?:{threatened:boolean},action:string,actor:Parameters<typeof attack>[1],
   allies:Parameters<typeof packAdvantage>[2],context:Parameters<typeof attack>[3],
   advantage:boolean,disadvantage:boolean,exhaustion:number,source:Parameters<typeof creatureDamage>[4],
@@ -48,6 +48,11 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   if(intent.twoHanded!==undefined&&typeof intent.twoHanded!=='boolean') throw Error('GRIP')
   if(intent.twoHanded&&(!spec.twoHanded||ranged)) throw Error('GRIP')
   let damageSpec=intent.twoHanded?[spec.twoHanded!,...spec.components.slice(1)]:spec.components
+  if(ranged&&spec.rangedDamage) damageSpec=[spec.rangedDamage]
+  if(spec.energyChoice){
+    if(intent.energy!=='Lightning'&&intent.energy!=='Thunder') throw Error('ENERGY_CHOICE')
+    damageSpec=[damageSpec[0],{...damageSpec[1],damage:intent.energy}]
+  }else if(intent.energy!==undefined) throw Error('ENERGY_CHOICE')
   const charge=intent.charging?spec.charge:undefined
   if(charge?.replacement) damageSpec=[charge.replacement]
   if(spec.diminished){

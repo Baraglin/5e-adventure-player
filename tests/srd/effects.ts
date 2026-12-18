@@ -1449,11 +1449,12 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const baseDamage=maxima.get(action)!
       const expected=baseDamage+(critical?ordinary.flatMap(d=>d.faces).reduce((a,b)=>a+b,0):0)
       assert.ok(Number.isInteger(expected))
-      const swing={...move,action,start,ranged:spec.reach||!spec.range?undefined:{threatened:false}}
+      const swing={...move,energy:spec.energyChoice?'Lightning' as const:undefined,action,start,ranged:spec.reach||!spec.range?undefined:{threatened:false}}
       if(spec.range&&spec.reach){
-        const shot=creatureAttack(c,state,i,sight,{...swing,ranged:{threatened:false}},{attack,damage})
+        const thrown=spec.rangedDamage?[{...damage[0],faces:[6]}]:damage
+        const shot=creatureAttack(c,state,i,sight,{...swing,ranged:{threatened:false}},{attack,damage:thrown})
         assert.equal(shot.kind,'hit')
-        assert.equal(shot.frame.units.b.health.hp,state.units.b.health.hp-expected)
+        assert.equal(shot.frame.units.b.health.hp,state.units.b.health.hp-(spec.rangedDamage?8:expected))
       }
       if(i===1&&row.alternateSeries){
         const forbidden=sequence===row.alternateSeries?String(row.multi![0]):row.alternateSeries[0]

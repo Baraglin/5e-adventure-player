@@ -38,7 +38,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
         assert.equal(alternate.length,qty)
         for(const key of alternate){
           const part=load(index.primary[key]).values[key]
-          assert.ok(printed.split(' or ')[1].includes(part.name.toLowerCase()))
+          if(printed.includes('two ranged attacks')) assert(part.strike?.range&&!part.strike.reach)
+          else assert.ok(printed.split(' or ')[1].includes(part.name.toLowerCase()))
           assert.ok(index.dependencies[row.id].includes(key))
           assert.ok(index.reverse[key].includes(row.id))
         }
@@ -58,8 +59,9 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
         }
         const part=load(index.primary[key]).values[key]
         assert.equal(part.data.parent,row.data.parent)
-        assert(text.includes(part.name.toLowerCase()))
-        const event={...base,action:key,ranged:part.strike!.reach?undefined:{threatened:false}}
+        if(printed.includes('two melee attacks or two ranged attacks')) assert(part.strike!.reach&&!part.strike!.range)
+        else assert(text.includes(part.name.toLowerCase()))
+        const event={...base,action:key,energy:part.strike?.energyChoice?'Lightning' as const:undefined,ranged:part.strike!.reach?undefined:{threatened:false}}
         const pending=nextStrike(catalog,opened.state,series,event)
         assert.equal(pending.series,series)
         const done=nextStrike(catalog,opened.state,series,event,{attack:{edition,id:'series/'+step+'/attack',faces:[1]}})
@@ -72,7 +74,10 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     }
     if(!row.strike) continue
     const text=corpus.lines.slice(...row.span).join(' ').replaceAll('- ','')
-    const [header,printed]=text.split(' Hit: ')
+    const [header,printed]=text.replace(', ranged 150/600',', range 150/600').split(' Hit: ')
+    const choice=printed.includes('djinni’s choice')
+    assert.equal(!!row.strike.energyChoice,choice)
+    assert.equal(!!row.strike.rangedDamage,printed.includes(' in melee or '))
     const poison=printed.includes('Constitution saving throw, taking')
     assert.equal(!!row.strike.spellAttack,header.includes(' Spell Attack: '))
     assert.equal(!!row.strike.ignite,printed.includes('flammable object'))
@@ -83,7 +88,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     assert.equal(!!row.strike.timed,timed)
     const moving=printed.includes('straight toward')
     assert.equal(!!row.strike.charge&&!row.strike.charge.legacy,moving)
-    const hit=moving&&printed.includes(', or ')?printed.split(', or ')[0]+'.':timed?printed.split(/, and the next attack roll|, and the target|\. If the target is a creature, /)[0]+'.':poison?printed.split(/, and the target must make|\. The target must make/)[0]+'.':single
+    const hit=choice?printed.replace(' or thunder damage (djinni’s choice)',' damage'):
+      printed.includes(' in melee or ')?printed.split(' in melee or ')[0]+'.':moving&&printed.includes(', or ')?printed.split(', or ')[0]+'.':timed?printed.split(/, and the next attack roll|, and the target|\. If the target is a creature, /)[0]+'.':poison?printed.split(/, and the target must make|\. The target must make/)[0]+'.':single
     assert.equal(!!row.strike.venom,poison)
     const [dc,average,nDice,die]=poison?printed.split('DC ')[1].match(/\d+/g)!.map(Number):[0,0,0,0]
     const extra=poison?{poisonSave:{id:'a/poison-save',edition,faces:[dc-1]},
@@ -100,7 +106,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     const prone=header.includes('one prone creature.')
     assert.equal(!!row.strike.requiresProne,prone)
     const victim=prone?{...target,status:conditions(catalog,[row.strike.requiresProne!])}:target
-    const intent={...base,target:victim,form,ranged:reach||!normal?undefined:{threatened:false},attacker:String(row.data.parent),action,context:{...context,distance:header.includes('in the swarm’s space')?0:reach||normal}}
+    const intent={...base,energy:choice?'Lightning' as const:undefined,target:victim,form,ranged:reach||!normal?undefined:{threatened:false},attacker:String(row.data.parent),action,context:{...context,distance:header.includes('in the swarm’s space')?0:reach||normal}}
     assert.equal(!!row.strike.advantageAgainstWounded,header.includes('doesn’t have all its Hit Points'))
     assert.equal(!!row.strike.openingRound,header.includes('first round of each combat'))
     assert.equal(!!row.strike.advantageOnHold,header.includes('Grappled by the '))
@@ -187,6 +193,14 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       else paired++
     }
     const evidence=(face:number)=>({edition,id:'a/attack',faces:prone?[face,1]:[face]})
+    if(choice){
+      assert.throws(()=>strike(catalog,{...intent,energy:undefined}),/ENERGY_CHOICE/)
+      const thunder=strike(catalog,{...intent,energy:'Thunder'},{attack:evidence(15),damage:[
+        {edition,id:'a/damage/0',faces:[6,6]},{edition,id:'a/damage/1',faces:[6]}]})
+      assert.equal(thunder.kind,'hit')
+      assert.equal(thunder.components[1].damage,'Thunder')
+      assert.equal(thunder.amount,23)
+    }
     assert.equal(strike(catalog,intent).kind,'attack')
     const block=load(index.primary[intent.attacker]).values[intent.attacker]
     if(block.creature?.traits.sun){
@@ -263,8 +277,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
-  assert.deepEqual([simple,paired],edition==='2014'?[319,42]:[160,98])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[73,46,14,7,17]:[90,61,15,35,26])
+  assert.deepEqual([simple,paired],edition==='2014'?[319,43]:[160,98])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[75,48,15,7,17]:[90,61,15,35,26])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }
