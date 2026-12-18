@@ -25,7 +25,7 @@ import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {saveHit,deathGlare,teleportBurst,holyBurst,clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
-import {nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
+import {checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 import {initiative} from '../../src/domain/srd/combat.ts'
 
@@ -1371,6 +1371,10 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     state.units.b.armor=1
     state.units.b.health.hp=800
     state.units.b.position=[0,0,0]
+    if(row.multi&&get(sequence[0]).strike?.grapple?.exclusion==='tail'){
+      state.units.c=structuredClone(state.units.b)
+      state.battle.actors.push({...state.battle.actors[1],id:'c'})
+    }
     if(row.openingPresence){
       const fear=row.openingPresence
       assert.deepEqual(sequence.map(key=>get(key).name),['Bite','Claw','Claw'])
@@ -1396,6 +1400,19 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     }
     for(const [i,action] of sequence.entries()){
       const spec=get(action).strike!
+      if(i===1&&state.units.c&&get(action).name==='Tail'){
+        assert.throws(()=>creatureAttack(c,state,i,sight,{...move,action}),/HELD_TARGET/)
+        const attack={edition,id:'event/0/1/attack',faces:[15]}
+        const damage=spec.components.filter(x=>x.dice).map((x,j)=>({edition,id:'event/0/1/damage/'+j,
+          faces:Array(x.dice!.count).fill(x.dice!.sides)}))
+        const separate=creatureAttack(c,state,i,sight,{...move,action,target:'c'},{attack,damage})
+        assert.equal(separate.kind,'hit')
+        assert.equal(separate.frame.units.c.health.hp,800-maxima.get(action)!)
+        assert.equal(separate.frame.units.b.health.hp,state.units.b.health.hp)
+        assert.equal(separate.frame.series,undefined)
+        state=separate.frame
+        continue
+      }
       if(spec.diminished) state.units.a.health.hp=401
       if(spec.requiresProne) state.units.b.effects.push({kind:'condition',owner:'a',source:action,
         id:spec.requiresProne,until:{kind:'permanent'}})
@@ -1630,6 +1647,17 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         const held=landed.frame
         assert.equal(project(c,held,'b').speed,0)
         assert.equal(project(c,held,'b').status.has('Restrained'),!!spec.grapple.restrained)
+        const description=lines.slice(...get(action).span).join(' ').replaceAll('- ','')
+        if(description.includes('can’t teleport')){
+          assert.throws(()=>checkDestination(new Transition(c,held,1),'b','b',[10,0,0],30,
+            {...sight,vacant:()=>true}),/HELD_TARGET/)
+        }
+        if(description.includes('can’t be targeted')){
+          const parent=get(String(row.data.parent))
+          const tail=(parent.data.parts as string[]).find(k=>get(k).name==='Tail')!
+          const again=next(held)
+          assert.throws(()=>creatureAttack(c,again,again.revision,sight,{...move,start:tail,action:tail}),/HELD_TARGET/)
+        }
         const released=endHold(c,held,1,'a','b','event/0')
         assert.equal(released.kind,'released')
         assert.equal(project(c,released.frame,'b').speed,30)
@@ -1679,6 +1707,11 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       assert.equal(state.units.b.health.hp,hp)
       if(!spec.creatureOnly){
         const scenery={...state,objects:{wall:{flammable:false,burning:false,carriedOrWorn:false,hp:800,threshold:0,armor:1,position:[0,0,0] as const}}}
+        if(spec.grapple?.parts===1&&state.units.b.effects.some(e=>e.source===action&&e.kind==='condition'&&e.hold)){
+          assert.throws(()=>creatureAttack(c,scenery,i,sight,{...swing,target:'wall'}),/OCCUPIED_GRIP/)
+          state=landed.frame
+          continue
+        }
         const objectHit=creatureAttack(c,scenery,i,sight,{...swing,target:'wall'},{attack:{...attack,faces:spec.openingRound?[15,2]:[15]},damage:ordinary})
         assert.equal(objectHit.kind,'hit')
         const siege=get(String(row.data.parent)).creature!.traits.siege

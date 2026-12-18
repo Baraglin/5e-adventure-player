@@ -471,6 +471,14 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
     charge={feet:Number(rush[2]),extra}
     printed=printed.slice(0,rush.index)+'. If the target is a '+rush[1]+' or smaller creature, it has the Prone condition'
   }
+  const tail=edition==='2024'&&/ and can’t be targeted by the (?:crocodile|tyrannosaurus)’s Tail$/.test(printed)
+  const anchored=edition==='2024'&&printed.endsWith('. Until the grapple ends, the target has the Restrained condition and can’t teleport')
+  if(edition==='2024'){
+    if(tail) printed=printed.split(' and can’t be targeted by')[0]
+    if(anchored) printed=printed.replace(', and the target has the Grappled condition','. The target has the Grappled condition')
+      .replace('. Until the grapple ends, the target has the Restrained condition and can’t teleport',', and it has the Restrained condition until the grapple ends')
+    printed=printed.replace('. While Grappled, the target has the Restrained condition',', and it has the Restrained condition until the grapple ends')
+  }
   const [hit,rider,...other]=(legacy?legacy[1]:printed).split('. ')
   if(other.length) return
   let prone:Strike['prone'],grapple:Strike['grapple']
@@ -484,13 +492,13 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
     assert(condition&&(!end.includes('restrained')||restrained))
     grapple={condition,restrained,max,dc:Number(legacy[3]),parts:many?many[1]==='ten'?10:2:1}
   }else if(edition==='2024'&&rider?.includes('Grappled')){
-    const clause=/^If the target is a (\w+) or smaller creature, it has the Grappled condition \(escape DC (\d+)\)(?: from one of (two|four) (?:tentacles|claws|pincers)|(, and it has the Restrained condition until the grapple ends))?$/.exec(rider)
-    const max=sizes.find(s=>s===clause?.[1])
+    const clause=/^(?:If the target is a (\w+) or smaller creature, it|The target) has the Grappled condition \(escape DC (\d+)\)(?: from (?:one of (two|four|ten) (?:tentacles|claws|pincers|hands|chains)|both (?:claws|talons|of the griffon’s front claws)|all (?:four|eight) tentacles))?(, and it has the Restrained condition until the grapple ends)?$/.exec(rider)
+    const max=sizes.find(s=>s===(clause?.[1]??'Gargantuan'))
     if(!clause||!max||range) return
     const condition=conditionIds.get('Grappled')!
     const restrained=clause[4]?conditionIds.get('Restrained'):undefined
     assert(condition&&(!clause[4]||restrained))
-    grapple={...(difficult?{escapeDisadvantage:true as const}:{}),condition,restrained,max,dc:Number(clause[2]),parts:clause[3]==='four'?4:clause[3]?2:1}
+    grapple={...(tail?{exclusion:'tail' as const}:anchored?{exclusion:'teleport' as const}:{}),...(difficult?{escapeDisadvantage:true as const}:{}),condition,restrained,max,dc:Number(clause[2]),parts:clause[3]==='ten'?10:clause[3]==='four'?4:clause[3]?2:1}
   }else if(rider){
     const condition=conditionIds.get('Prone')
     assert(condition)

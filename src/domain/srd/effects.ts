@@ -27,7 +27,7 @@ type Deadline={kind:'time',at:number}|{kind:'start'|'end',actor:string,round:num
 const energies=['Acid','Cold','Fire','Lightning','Thunder'] as const
 type Energy=typeof energies[number]
 type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:string}&(
-  | {kind:'condition',id:string,blocksHealing?:true,dustRound?:number,breathStage?:'initial'|'sleep'|'paralysis',presence?:true,net?:{key:string,hp:number,armor:10},endSave?:number,hold?:{escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
+  | {kind:'condition',id:string,blocksHealing?:true,dustRound?:number,breathStage?:'initial'|'sleep'|'paralysis',presence?:true,net?:{key:string,hp:number,armor:10},endSave?:number,hold?:{exclusion?:'tail'|'teleport',escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
   | {kind:'invulnerability'|'vitality'|'falseLife'|'retreat'|'seeInvisible'}
   | {kind:'marked'|'mocked'|'sapped'}
   | {kind:'vex',target:string}
@@ -926,7 +926,10 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
   const context={...cmd,elusive:elusive(c,victim),canSeeInvisible:a.seeInvisible||cmd.canSeeInvisible,againstGrappler:grappler(caster,target,cmd.againstGrappler),distance:Math.ceil(distance(caster.position,position)),
     attackerCanSeeTarget:sight.visible(actor,position,target),attackerVisibleToTarget:!!obj||sight.visible(target,caster.position,actor),
     defenderDodging:state.battle.actors.find(x=>x.id===target)?.dodging??false}
-  const spec=resolveSource(c.index,c.index.edition,cmd.action,c.load).strike
+  const attackRow=resolveSource(c.index,c.index.edition,cmd.action,c.load)
+  const spec=attackRow.strike
+  if(attackRow.name==='Tail'&&victim?.effects.some(e=>e.kind==='condition'&&e.owner===actor&&e.hold?.exclusion==='tail'))
+    throw Error('HELD_TARGET')
   if(spec?.spikes){
     const used=bounded(caster.spikesSpent??0,0,spec.spikes.capacity)
     if(used===spec.spikes.capacity) throw Error('NO_SPIKES')
@@ -1039,7 +1042,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
         {types:[...new Set(result.components.filter(p=>p.value>0).map(p=>p.damage))]})
       if(grapple&&victim&&!held&&victim.health.status!=='dead'&&sizes.indexOf(victim.size!)<=sizes.indexOf(grapple.max)&&
         (!victim.statblock||!conditionImmune(c,victim.statblock,grapple.condition,{}))){
-        const hold={escapeDisadvantage:grapple.escapeDisadvantage,key:t.id,reach:spec!.reach,dc:grapple.dc}
+        const hold={exclusion:grapple.exclusion,escapeDisadvantage:grapple.escapeDisadvantage,key:t.id,reach:spec!.reach,dc:grapple.dc}
         for(const id of [grapple.condition,grapple.restrained]){
           if(!id||victim.statblock&&conditionImmune(c,victim.statblock,id,{})) continue
           t.add(target,{owner:actor,source:cmd.action,until:{kind:'permanent'},kind:'condition',id,hold})
@@ -1264,6 +1267,7 @@ export function teleport(c:Catalog,f:Frame,revision:number,actor:string,action:s
 // The scene supplies visibility and full footprint occupancy, including terrain.
 export function checkDestination(t:Transition,actor:string,target:string,destination:Point,range:number,
   space:Pick<Sight,'visible'>&{vacant:(actor:string,point:Point)=>boolean}){
+  if(t.get(target).effects.some(e=>e.kind==='condition'&&e.hold?.exclusion==='teleport')) throw Error('HELD_TARGET')
   if(distance(t.get(target).position,destination)>range||t.view(actor).status.has('Blinded')||
     space.visible(actor,destination)!==true||space.vacant(target,destination)!==true||
     Object.values(t.frame.units).some(other=>distance(other.position,destination)===0)) throw Error('TELEPORT')

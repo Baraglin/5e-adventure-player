@@ -116,7 +116,7 @@ export type Strike={
   advantageOnHold?:string
   advantageAgainstWounded?:true
   requiresProne?:string
-  grapple?:{escapeDisadvantage?:true,condition:string,restrained?:string,dc:number,max:typeof sizes[number],parts:number}
+  grapple?:{exclusion?:'tail'|'teleport',escapeDisadvantage?:true,condition:string,restrained?:string,dc:number,max:typeof sizes[number],parts:number}
   prone?:{condition:string}&({kind:'size',max:typeof sizes[number]}|{kind:'save',dc:number})
   modifier:number,reach:number,creatureOnly:boolean,forms?:string[],range?:{normal:number,long:number},
   components:{heldCount?:number,damage:Damage,amount:number,dice:null|{count:number,sides:4|6|8|10|12|20,modifier:number}}[]
