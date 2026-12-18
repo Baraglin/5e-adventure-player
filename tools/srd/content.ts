@@ -316,6 +316,10 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         put(index.dependencies,row.id,bite)
         put(index.reverse,bite,row.id)
       }
+      if(edition==='2024'&&text==='Teleport. The balor teleports itself or a willing demon within 10 feet of itself up to 60 feet to an unoccupied space the balor can see.'){
+        assert.equal(row.data.section,'Bonus Actions')
+        compiled(row).teleport={range:60,cost:'bonus',willingDemonReach:10}
+      }
       if(legacy||modern){
         assert(['Actions','Bonus Actions','Legendary Actions'].includes(String(row.data.section)))
         compiled(row).teleport={range:modern?Number(modern[2]):120,

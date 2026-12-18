@@ -927,7 +927,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     }
     if(row.teleport){
       const text=lines.slice(...row.span).join(' ')
-      const range=text.includes('40 feet')?40:120
+      const range=text.includes('40 feet')?40:text.includes('60 feet')?60:120
       const legendary=row.data.section==='Legendary Actions'
       const actor=legendary?'b':'a'
       const start=structuredClone(base)
@@ -958,6 +958,23 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
           if(face<threshold) assert.throws(repeat,/RECHARGE/)
           else assert.equal(repeat().units.a.position[0],1)
         }
+      }
+      if(text.includes('willing demon')){
+        const friend=start.units.b
+        const send=(willing=true)=>teleport(c,start,0,'a',row.id,[70,0,0],space,{target:'b',willing})
+        friend.position=[10,0,0]
+        friend.statblock=index.category.statblock.find(id=>get(id).name==='Assassin')!
+        assert.throws(send,/TELEPORT_ALLY/)
+        friend.statblock=index.category.statblock.find(id=>get(id).name==='Marilith')!
+        assert.throws(()=>send(false),/TELEPORT_ALLY/)
+        const sent=send()
+        assert.deepEqual(sent.units.a.position,[0,0,0])
+        assert.deepEqual(sent.units.b.position,[70,0,0])
+        assert(!sent.battle.bonus)
+        friend.position=[11,0,0]
+        assert.throws(send,/TELEPORT_ALLY/)
+        friend.position=[9,0,0]
+        assert.throws(send,/TELEPORT/)
       }
       if(!modern&&text.includes('dog')){
         const action=row.teleport.bite!

@@ -1242,22 +1242,27 @@ export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest
 // in terrain, occupancy and interruption boundaries before applying them.
 // The scene supplies visibility and full footprint occupancy, including terrain.
 export function teleport(c:Catalog,f:Frame,revision:number,actor:string,action:string,destination:Point,
-  space:Pick<Sight,'visible'>&{vacant:(actor:string,point:Point)=>boolean}){
+  space:Pick<Sight,'visible'>&{vacant:(actor:string,point:Point)=>boolean},ally?:{target:string,willing:boolean}){
   const t=new Transition(c,f,revision)
-  teleportIn(t,actor,action,destination,space)
+  teleportIn(t,actor,action,destination,space,ally)
   return t.frame
 }
 
 function teleportIn(t:Transition,actor:string,action:string,destination:Point,
-  space:Pick<Sight,'visible'>&{vacant:(actor:string,point:Point)=>boolean}){
+  space:Pick<Sight,'visible'>&{vacant:(actor:string,point:Point)=>boolean},ally?:{target:string,willing:boolean}){
   const c=t.catalog
   const u=t.get(actor)
   const row=resolveSource(c.index,c.index.edition,action,c.load)
   const spec=row.teleport
   const {status}=t.view(actor)
+  const target=ally?ally.target:actor
+  const subject=t.get(target)
+  if(ally&&(!spec?.willingDemonReach||ally.willing!==true||actor===target||!subject.statblock||
+    subject.health.status==='dead'||distance(u.position,subject.position)>spec.willingDemonReach||
+    !resolveSource(c.index,c.index.edition,subject.statblock,c.load).creature?.demon)) throw Error('TELEPORT_ALLY')
   if(!spec||!u.statblock||row.data.parent!==u.statblock||status.incapacitated||
-    distance(u.position,destination)>spec.range||status.has('Blinded')||
-    space.visible(actor,destination)!==true||space.vacant(actor,destination)!==true||
+    distance(subject.position,destination)>spec.range||status.has('Blinded')||
+    space.visible(actor,destination)!==true||space.vacant(target,destination)!==true||
     Object.values(t.frame.units).some(other=>distance(other.position,destination)===0)) throw Error('TELEPORT')
   if(spec.cost==='legendary') legendaryCost(t,actor,action,false)
   else t.action(actor,spec.cost)
@@ -1265,8 +1270,8 @@ function teleportIn(t:Transition,actor:string,action:string,destination:Point,
     if(u.discharged) throw Error('RECHARGE')
     u.discharged=action
   }
-  u.position=[...destination]
-  releaseBeyondReach(t,actor)
+  subject.position=[...destination]
+  releaseBeyondReach(t,target)
 }
 
 export function blinkBite(c:Catalog,f:Frame,revision:number,space:Sight&{vacant:(actor:string,point:Point)=>boolean},

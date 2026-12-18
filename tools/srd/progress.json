@@ -145,7 +145,8 @@
     "creature-running-and-bonus-leaps",
     "assassin-evasion",
     "self-teleport-and-recharge",
-    "legacy-blink-bite"
+    "legacy-blink-bite",
+    "balor-willing-demon-teleport"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -462,7 +463,7 @@
           "gear": 1,
           "spell": 336,
           "statblock": 336,
-          "creaturePart": 734,
+          "creaturePart": 735,
           "condition": 14,
           "glossary": 14,
           "magicItem": 29,
@@ -478,14 +479,14 @@
           "inlineDefinition": 1,
           "feat": 4,
           "spell": 41,
-          "creaturePart": 734,
+          "creaturePart": 735,
           "condition": 5,
           "glossary": 10,
           "magicItem": 29,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1313,
+        "verifiedRows": 1314,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -623,7 +624,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "e9452d930e466062f69723746a78c1b7673267c5e6147e939531b7e23666170e"
+        "sourceCoverage": "bdc31a5ef8467dcbcf34f825c9fa88a3fe5022341b5dd3d7e91fa037059d4791"
       },
       "pages": 364,
       "differingPages": [],
@@ -692,13 +693,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1313,
+      "verifiedCompleteEntries": 1314,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "a0b68484d86fd8da3d0836b65a4675c89f47171bfc2ea48c0547ea1f126454bb",
+          "digest": "fde1b3dca16e8dca74d36a403cafccd0f3e8fdcc3bd7fdfface0f55ccda1b112",
           "indexBytes": 1696471,
-          "partitionBytes": 3766164
+          "partitionBytes": 3766330
         },
         "bytes": 7922,
         "normalized": 4396,

@@ -80,6 +80,7 @@ export type Trait=
   | {kind:'legendary',daily:number,lair:number}
   | {kind:'keen',senses:string[]}
 export type CreatureStats={
+  demon?:true
   traits:Partial<Record<Trait['kind'],string>>
   ac:{base:number,spell:boolean,alternative?:{when:'prone'|'mage armor'|'barkskin'|'changed',value:number}}
   movement:{walk:number,fly:number,climb:number,swim:number,burrow:number,hover:boolean,
@@ -161,7 +162,7 @@ export type SourceRow = {
   casting?:Casting
   chargeAttack?:string
   strike?:Strike
-  teleport?:{bite?:string,range:number,cost:'action'|'bonus'|'legendary',recharge?:4|5}
+  teleport?:{willingDemonReach?:10,bite?:string,range:number,cost:'action'|'bonus'|'legendary',recharge?:4|5}
   legendary?:{cost:number,wing?:{radius:number,dc:number,bonus:number,prone:string},skill?:string,attack?:string,move:boolean}
   openingPresence?:string
   presence?:{dc:number,radius:number,condition:string,sightPenalty:boolean}

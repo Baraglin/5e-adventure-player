@@ -90,7 +90,8 @@ export function compileStats(row:SourceRow,edition:Edition,skillIds:Map<string,s
   }
   assert(senses.passive>0)
   const {defenses,conditionImmunity}=compileDefenses(attributes,conditionIds)
-  return {traits:{},hp,initiative,score,saves,skills,senses,defenses,conditionImmunity,...mobility(data)}
+  const demon=edition==='2024'&&String(data.identity).includes('Fiend (Demon)')
+  return {...(demon?{demon:true as const}:{}),traits:{},hp,initiative,score,saves,skills,senses,defenses,conditionImmunity,...mobility(data)}
 }
 
 function compileDefenses(attrs:Record<string,string>,conditionIds:Map<string,string>){
