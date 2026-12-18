@@ -132,7 +132,7 @@ export function areaSpell(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeo
   return result
 }
 
-function areaSaves(t:Transition,spec:{ability:'Str'|'Dex'|'Con',dc:number,knockdown?:boolean},spell:boolean,
+function areaSaves(t:Transition,spec:{ability:'Str'|'Dex'|'Con',dc:number,against?:'Prone'|'Poison'|'Paralyzed'},spell:boolean,
   targets:Frame['battle']['actors'],responses:ReadonlyMap<string,Response>){
   const c=t.catalog
   const pending=[]
@@ -153,7 +153,7 @@ function areaSaves(t:Transition,spec:{ability:'Str'|'Dex'|'Con',dc:number,knockd
     if(response.discipline&&(auto||u.statblock||!response.save)) throw Error('DISCIPLINE')
     const result=response.discipline?disciplineSave(t,id,{...test,op:'d20',purpose:'save',
       modifier:bounded(response.modifier,-100,100)},response.save!,response.discipline.replacement):auto?{success:false}:u.statblock?creatureSave(c,u.statblock,spec.ability,
-      {...test,magical:spell,against:spec.knockdown?'Prone':undefined},response.save):execute(c.rules,c.index.edition,
+      {...test,magical:spell,spell,against:spec.against},response.save):execute(c.rules,c.index.edition,
       {...test,op:'d20',purpose:'save',modifier:bounded(response.modifier,-100,100)},response.save)
     if(typeof result!=='object') throw Error('SAVE')
     if(!('success' in result)) pending.push({id,roll:result})
@@ -175,7 +175,7 @@ function impact(t:Transition,spec:Omit<Breath,'length'|'width'>&{wingBonus?:numb
     if(damage) throw Error('UNREQUESTED')
     return {kind:'resolved',frame:t.frame} as const
   }
-  const outcome=areaSaves(t,{...spec,knockdown:spec.wingBonus!==undefined},spell,targets,responses)
+  const outcome=areaSaves(t,{...spec,against:spec.wingBonus!==undefined?'Prone':spec.damage==='Poison'?'Poison':undefined},spell,targets,responses)
   if(outcome.kind==='saves') return outcome
   const {results}=outcome
   const wing=spec.wingBonus!==undefined
@@ -277,7 +277,7 @@ export function controlCone(c:Catalog,f:Frame,revision:number,actor:string,actio
   const contains=directional(owner.position,aim,{length:spec.length,width:null},clear)
   const targets=f.battle.actors.filter(({id})=>id!==actor&&t.get(id).health.status!=='dead'&&contains(t.get(id).position))
   if(targets.length!==responses.size) throw Error('RESPONSES')
-  const outcome=areaSaves(t,{ability:'Con',dc:spec.dc},false,targets,responses)
+  const outcome=areaSaves(t,{ability:'Con',dc:spec.dc,against:row.controlBreath&&!row.controlBreath.prone?'Paralyzed':undefined},false,targets,responses)
   if(outcome.kind==='saves') return outcome
   for(const {id,saved} of outcome.results) if(!saved) t.applyBreath(id,actor,action)
   return {kind:'resolved',frame:t.frame} as const
@@ -307,7 +307,7 @@ export function repel(c:Catalog,f:Frame,revision:number,actor:string,action:stri
   const contains=directional(owner.position,aim,{length:spec.length,width:null},world.clear)
   const targets=f.battle.actors.filter(({id})=>id!==actor&&t.get(id).health.status!=='dead'&&contains(t.get(id).position))
   if(targets.length!==responses.size) throw Error('RESPONSES')
-  const outcome=areaSaves(t,{ability:'Str',dc:spec.dc,knockdown:!!spec.prone},false,targets,responses)
+  const outcome=areaSaves(t,{ability:'Str',dc:spec.dc,against:spec.prone?'Prone':undefined},false,targets,responses)
   if(outcome.kind==='saves') return outcome
   const rulings:{id:string,reference:string}[]=[]
   for(const {id,saved} of outcome.results){

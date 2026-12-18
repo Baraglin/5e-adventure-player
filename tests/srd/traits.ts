@@ -20,6 +20,20 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
     switch(kind){
       case 'saveEdge':{
         assert.equal(index.edition,'2014')
+        if(source.startsWith('Duergar Resilience.')){
+          for(const against of ['Poison','Paralyzed','Charmed','Frightened','Prone',undefined] as const)
+            for(const cause of ['spell','illusion','otherMagic','mundane']){
+              const test={...input,against,magical:cause!=='mundane',spell:cause==='spell',illusion:cause==='illusion'}
+              const applies=['spell','illusion'].includes(cause)||['Poison','Paralyzed','Charmed'].includes(against??'')
+              const roll=creatureSave(catalog,id,'Con',test)
+              assert(typeof roll==='object'&&'select' in roll)
+              assert.equal(roll.select,applies?'higher':'single')
+              const result=creatureSave(catalog,id,'Con',test,{edition:'2014',id:'test',faces:applies?[1,19]:[1]})
+              assert(typeof result==='object'&&'success' in result)
+              assert.equal(result.success,applies)
+            }
+          break
+        }
         for(const ability of ['Str','Dex','Con','Int','Wis','Cha'] as const)
           for(const against of ['Frightened','Charmed','Prone',undefined] as const)
             for(const magical of [true,false]){
@@ -209,7 +223,7 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
     }
   }
   assert.deepEqual(counts,index.edition==='2014'?
-    {saveEdge:8,relentless:3,regeneration:5,incorporeal:5,swarm:6,stone:5,appearance:15,illumination:4,sun:7,reactive:1,parry:6,ice:3,devil:8,echo:5,webSense:4,amorphous:4,frenzy:5,leap:4,web:6,siege:4,enchanted:12,flyby:3,magic:31,pack:16,keen:48,spider:11,amphibious:30,water:9,breath:8,legendary:23}:
+    {saveEdge:9,relentless:3,regeneration:5,incorporeal:5,swarm:6,stone:5,appearance:15,illumination:4,sun:7,reactive:1,parry:6,ice:3,devil:8,echo:5,webSense:4,amorphous:4,frenzy:5,leap:4,web:6,siege:4,enchanted:12,flyby:3,magic:31,pack:16,keen:48,spider:11,amphibious:30,water:9,breath:8,legendary:23}:
     {regeneration:4,incorporeal:5,swarm:7,illumination:5,sun:5,reactive:1,parry:7,ice:4,amorphous:4,frenzy:1,leap:3,web:5,siege:4,flyby:7,magic:34,pack:18,spider:15,amphibious:31,water:9,breath:6,legendary:32})
   return counts
 }

@@ -140,7 +140,8 @@
     "exclusive-multiattack-sequences",
     "legacy-tail-spike-regrowth",
     "legacy-relentless",
-    "legacy-threat-specific-save-advantages"
+    "legacy-threat-specific-save-advantages",
+    "duergar-resilience"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -186,11 +187,11 @@
           "spider": 11,
           "sun": 7,
           "web": 6,
+          "saveEdge": 9,
           "siege": 4,
           "webSense": 4,
           "keen": 48,
           "stone": 5,
-          "saveEdge": 8,
           "pack": 16,
           "relentless": 3,
           "regeneration": 5,
@@ -226,7 +227,7 @@
           "magicItem": 26,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 951,
+          "creaturePart": 952,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -240,11 +241,11 @@
           "spell": 40,
           "magicItem": 26,
           "resistanceOption": 30,
-          "creaturePart": 951,
+          "creaturePart": 952,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1405,
+        "verifiedRows": 1406,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -303,7 +304,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "dfe7072471f570fd26926aa6c07f663e6ca4d7ded4fd76753f26642f9838f2f7"
+        "sourceCoverage": "e946d2c2d3f3572b62d2202bb69a6298d35d597697d608ca854913744328e87b"
       },
       "pages": 403,
       "differingPages": [
@@ -370,13 +371,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1405,
+      "verifiedCompleteEntries": 1406,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "fecc0778d890871cbfec258e64e50129dacf180b183aa3c4df45c2347ecd9fc6",
+          "digest": "0f8588104dee607613f498919153956da75e4a7ea2a2e25c31bda487f4a7fbab",
           "indexBytes": 1514133,
-          "partitionBytes": 3538476
+          "partitionBytes": 3538565
         },
         "bytes": 7899,
         "normalized": 4370,

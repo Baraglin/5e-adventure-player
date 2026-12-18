@@ -46,13 +46,16 @@ export function creatureInitiative(catalog:Catalog,id:string,mode:'modifier'|'sc
 }
 
 export function creatureSave(catalog:Catalog,id:string,ability:'Str'|'Dex'|'Con'|'Int'|'Wis'|'Cha',
-  test:Omit<Test,'op'|'purpose'|'modifier'>&{magical:boolean,against?:'Frightened'|'Charmed'|'Prone'},evidence?:Evidence){
+  test:Omit<Test,'op'|'purpose'|'modifier'>&{magical:boolean,spell?:boolean,illusion?:boolean,against?:'Frightened'|'Charmed'|'Prone'|'Poison'|'Paralyzed'},evidence?:Evidence){
   const modifier=stats(catalog,id).saves[ability]
   if(typeof modifier!=='number') throw Error('SAVE_REVIEW')
   const edge=trait(catalog,id,'saveEdge')
   const rule=edge?.kind==='saveEdge'?edge.against:undefined
-  const magical=required(test.magical)
+  const spell=required(test.spell??false)
+  const illusion=required(test.illusion??false)
+  const magical=required(test.magical)||spell
   const advantage=required(test.advantage)||magical&&Boolean(trait(catalog,id,'magic'))||
+    rule==='resilience'&&(spell||illusion||test.against==='Poison'||test.against==='Charmed'||test.against==='Paralyzed')||
     rule==='cunning'&&magical&&['Wis','Int','Cha'].includes(ability)||
     rule==='footing'&&test.against==='Prone'&&(ability==='Str'||ability==='Dex')||
     rule==='devotion'&&test.against==='Charmed'||

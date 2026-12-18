@@ -58,7 +58,7 @@ export type Defense={
 }
 export type Trait=
   | {kind:'magic'|'pack'|'amphibious'|'flyby'|'siege'|'enchanted'}
-  | {kind:'saveEdge',against:'brave'|'devotion'|'footing'|'cunning'}
+  | {kind:'saveEdge',against:'brave'|'devotion'|'footing'|'cunning'|'resilience'}
   | {kind:'relentless',threshold:number}
   | {kind:'regeneration',mode:'living'|'troll'|'vampire',points:number}
   | {kind:'incorporeal'}

@@ -178,6 +178,8 @@ export function compileTrait(row:SourceRow,lines:string[],edition:Edition):Trait
       return {kind:'saveEdge',against:'devotion'}
     if(/^Sure-Footed\. The (?:goat|mule) has advantage on Strength and Dexterity saving throws made against effects that would knock it prone\.$/.test(text))
       return {kind:'saveEdge',against:'footing'}
+    if(text==='Duergar Resilience. The duergar has advantage on saving throws against poison, spells, and illusions, as well as to resist being charmed or paralyzed.')
+      return {kind:'saveEdge',against:'resilience'}
     if(text==='Gnome Cunning. The gnome has advantage on Intelligence, Wisdom, and Charisma saving throws against magic.')
       return {kind:'saveEdge',against:'cunning'}
   }

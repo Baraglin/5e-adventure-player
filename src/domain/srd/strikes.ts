@@ -91,7 +91,7 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
     const {dc,count,sides}=spec.venom
     if(!target.con) throw Error('POISON_CONTEXT')
     const test={...target.con,id:id+'/poison-save',target:dc}
-    const save=target.statblock?creatureSave(catalog,target.statblock,'Con',{...test,magical:false},proof?.poisonSave):
+    const save=target.statblock?creatureSave(catalog,target.statblock,'Con',{...test,magical:false,against:'Poison'},proof?.poisonSave):
       execute(rules,index.edition,{...test,op:'d20',purpose:'save'},proof?.poisonSave)
     const poison=execute(rules,index.edition,{op:'damageDice',id:id+'/poison-damage',critical:false,
       modifier:0,pool:[{count,sides}]},proof?.poisonDamage)

@@ -392,7 +392,8 @@ export class Transition {
         const spec=(row.controlBreath??row.slowing)!
         const test={id:this.id+'/breath/'+i,target:spec.dc,advantage:u.saveAdvantage,
           disadvantage:u.saveDisadvantage,exhaustion:u.exhaustion}
-        const roll=u.statblock?creatureSave(c,u.statblock,'Con',{...test,magical:false},die):
+        const roll=u.statblock?creatureSave(c,u.statblock,'Con',{...test,magical:false,
+          against:row.controlBreath&&!row.controlBreath.prone?'Paralyzed':undefined},die):
           execute(c.rules,c.index.edition,{...test,op:'d20',purpose:'save',modifier:u.constitutionSave},die)
         if(typeof roll!=='object'||!('success' in roll)) throw Error('BREATH_SAVE')
         const initial=e.kind==='condition'&&e.breathStage==='initial'
