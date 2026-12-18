@@ -331,6 +331,14 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
           ...(modern&&modern[1]?{recharge:modern[1]==='4'?4 as const:5 as const}:{})}
       }
     }
+    if(row.name.startsWith('Death Glare')){
+      assert.equal(row.data.section,'Actions')
+      const legacy=edition==='2014'
+      assert.equal(lines.slice(...row.span).join(' ').replaceAll('- ',''),legacy?
+        'Death Glare. The hag targets one frightened creature she can see within 30 feet of her. If the target can see the hag, it must succeed on a DC 11 Wisdom saving throw against this magic or drop to 0 hit points.':
+        'Death Glare (Recharge 5–6). Wisdom Saving Throw: DC 11, one Frightened creature the hag can see within 30 feet. Failure: If the target has 20 Hit Points or fewer, it drops to 0 Hit Points. Otherwise, the target takes 13 (3d8) Psychic damage.')
+      compiled(row).glare=legacy?{dc:11,range:30,mutual:true}:{dc:11,range:30,mutual:false,recharge:5,threshold:20}
+    }
     if(edition==='2024'&&row.name==='Deathless Agility'){
       assert(row.data.section==='Bonus Actions'&&/^Deathless Agility\. The (?:vampire|familiar) takes the Dash or Disengage action\.$/.test(lines.slice(...row.span).join(' ').replaceAll('- ','')))
       compiled(row).agility=true

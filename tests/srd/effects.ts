@@ -22,7 +22,7 @@ import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
 import {stillness,augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
 import {beginFall,descend} from '../../src/domain/srd/falling.ts'
-import {teleportBurst,holyBurst,clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
+import {deathGlare,teleportBurst,holyBurst,clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
 import {deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
@@ -926,6 +926,50 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       charges++
     }
     if(['Deathly Teleport','Radiant Teleport'].includes(row.name)) assert(row.legendary?.flash)
+    if(row.glare){
+      const start=structuredClone(base)
+      start.units.a.statblock=String(row.data.parent)
+      const victim=start.units.b
+      const response={modifier:0,cover:0 as const,advantage:false,disadvantage:false,
+        defenses:{resistant:false,immune:false,vulnerable:false}}
+      const use=(face?:number,roll=false,mutual=true)=>deathGlare(c,start,0,'a',id,'b',
+        {...sight,visible:actor=>actor==='a'||mutual},
+        {...response,save:face?{id:'event/0/save/0',edition,faces:[face]}:undefined},
+        roll?{id:'event/0/damage',edition,faces:[2,4,7]}:undefined)
+      assert.throws(()=>use(),/GLARE_TARGET/)
+      victim.effects.push({kind:'condition',owner:'a',id:cond('Frightened'),source:id,until:{kind:'permanent'}})
+      victim.position=[31,0,0]
+      assert.throws(()=>use(),/GLARE_TARGET/)
+      victim.position=[30,0,0]
+      assert.equal(use(undefined,false,false).kind,modern?'saves':'resolved')
+      assert.equal(use().kind,'saves')
+      const pass=use(11)
+      assert.equal(pass.kind,'resolved')
+      assert.equal(pass.frame.units.b.health.hp,30)
+      assert(!pass.frame.battle.action)
+      if(modern){
+        const other=advance(pass.frame,0,true)
+        for(const face of [4,5]){
+          const tx=new Transition(c,other,2)
+          tx.advance(6,true,{edition,id:'event/2/recharge',faces:[face]})
+          assert.equal(tx.get('a').discharged,face===4?id:undefined)
+        }
+      }
+      for(const hp of [20,21]){
+        victim.health.hp=hp
+        victim.health.temporary=3
+        const hurt=modern&&hp>20
+        if(hurt) assert.equal(use(10).kind,'damage')
+        const fail=use(10,hurt)
+        assert.equal(fail.kind,'resolved')
+        const h=fail.frame.units.b.health
+        assert.equal(h.hp,hurt?11:0)
+        assert.equal(h.temporary,hurt?0:3)
+        assert.equal(h.status,hurt?'alive':'dying')
+        assert.equal(victim.health.hp,hp)
+      }
+      verified.set(id,'deathGlare')
+    }
     if(row.agility){
       const start=structuredClone(base)
       start.units.a.statblock=String(row.data.parent)

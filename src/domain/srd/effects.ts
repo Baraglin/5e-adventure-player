@@ -458,7 +458,7 @@ export class Transition {
     if(endTurn) delete active.legendary
     if(endTurn&&active.discharged){
       const spec=resolveSource(this.catalog.index,this.catalog.index.edition,active.discharged,this.catalog.load)
-      const threshold=spec.breath?.recharge??spec.strike?.recharge??spec.teleport?.recharge
+      const threshold=spec.breath?.recharge??spec.strike?.recharge??spec.teleport?.recharge??(spec.glare&&!spec.glare.mutual?spec.glare.recharge:undefined)
       if(!threshold||spec.data.parent!==active.statblock||!recharge||recharge.edition!==this.catalog.index.edition||
         recharge.id!==this.id+'/recharge'||recharge.faces.length!==1) throw Error('RECHARGE')
       if(bounded(recharge.faces[0],1,6)>=threshold) delete active.discharged

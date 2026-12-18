@@ -132,7 +132,7 @@ export function areaSpell(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeo
   return result
 }
 
-function areaSaves(t:Transition,spec:{ability:'Str'|'Dex'|'Con',dc:number,against?:'Prone'|'Poison'|'Paralyzed'},spell:boolean,
+function areaSaves(t:Transition,spec:{ability:'Str'|'Dex'|'Con'|'Wis',magic?:boolean,dc:number,against?:'Prone'|'Poison'|'Paralyzed'},spell:boolean,
   targets:Frame['battle']['actors'],responses:ReadonlyMap<string,Response>){
   const c=t.catalog
   const pending=[]
@@ -153,7 +153,7 @@ function areaSaves(t:Transition,spec:{ability:'Str'|'Dex'|'Con',dc:number,agains
     if(response.discipline&&(auto||u.statblock||!response.save)) throw Error('DISCIPLINE')
     const result=response.discipline?disciplineSave(t,id,{...test,op:'d20',purpose:'save',
       modifier:bounded(response.modifier,-100,100)},response.save!,response.discipline.replacement):auto?{success:false}:u.statblock?creatureSave(c,u.statblock,spec.ability,
-      {...test,magical:spell,spell,against:spec.against},response.save):execute(c.rules,c.index.edition,
+      {...test,magical:spell||!!spec.magic,spell,against:spec.against},response.save):execute(c.rules,c.index.edition,
       {...test,op:'d20',purpose:'save',modifier:bounded(response.modifier,-100,100)},response.save)
     if(typeof result!=='object') throw Error('SAVE')
     if(!('success' in result)) pending.push({id,roll:result})
@@ -205,6 +205,50 @@ export function clearDust(c:Catalog,f:Frame,revision:number,actor:string,owner:s
   if(result.results[0].saved) u.effects=u.effects.filter(x=>x!==e)
   else e.dustRound=b.round
   return {kind:'resolved',frame:t.frame} as const
+}
+
+export function deathGlare(c:Catalog,f:Frame,revision:number,actor:string,action:string,target:string,
+  sight:Sight,response:Response,damage?:Evidence){
+  const t=new Transition(c,f,revision)
+  const row=resolveSource(c.index,c.index.edition,action,c.load)
+  const spec=row.glare
+  const hag=t.get(actor),victim=t.get(target)
+  const slot=f.battle.actors.find(a=>a.id===target)
+  const status=t.view(target).status
+  if(!spec||!slot||row.data.parent!==hag.statblock||actor===target||victim.health.status==='dead'||
+    !status.has('Frightened')||distance(hag.position,victim.position)>spec.range||
+    t.view(actor).status.has('Blinded')||!sight.visible(actor,victim.position,target)||
+    !sight.clear(hag.position,victim.position)) throw Error('GLARE_TARGET')
+  t.action(actor,'action')
+  if(!spec.mutual){
+    if(hag.discharged) throw Error('RECHARGE')
+    hag.discharged=action
+  }
+  const done={kind:'resolved',frame:t.frame} as const
+  if(spec.mutual&&(status.has('Blinded')||!sight.visible(target,hag.position,actor))){
+    if(response.save||response.focus||response.discipline||damage) throw Error('UNREQUESTED')
+    return done
+  }
+  const outcome=areaSaves(t,{ability:'Wis',dc:spec.dc,magic:spec.mutual},false,[slot],new Map([[target,response]]))
+  if(outcome.kind==='saves') return outcome
+  if(outcome.results[0].saved||spec.mutual||victim.health.hp<=spec.threshold){
+    if(damage||response.focus) throw Error('UNREQUESTED')
+    if(!outcome.results[0].saved&&victim.health.hp){
+      // A direct drop to zero deals no damage and leaves temporary HP intact.
+      victim.health={...victim.health,hp:0,status:'dying',successes:0,failures:0}
+      t.refresh(target)
+    }
+    return done
+  }
+  const raw=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/damage',critical:false,
+    modifier:0,pool:[{count:3,sides:8}]},damage)
+  if(typeof raw!=='number') return {kind:'damage',roll:raw} as const
+  const flags={...response.defenses,resistant:response.defenses.resistant||status.resistant||protectedFrom(victim,'Psychic')}
+  const amount=victim.statblock?creatureDamage(c,victim.statblock,'Psychic',raw,
+    {attack:false,magic:false,weapon:false,spell:false,silvered:false,adamantine:false,good:false,blessed:false},flags):
+    execute(c.rules,c.index.edition,{op:'defenses',damage:raw,...flags}) as number
+  t.hit(target,amount,false,response.focus,undefined,{types:['Psychic']})
+  return done
 }
 
 export function holyBurst(c:Catalog,f:Frame,revision:number,actor:string,action:string,center:Point,
