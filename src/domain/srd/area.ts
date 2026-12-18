@@ -24,6 +24,8 @@ export function exhale(c:Catalog,f:Frame,revision:number,actor:string,action:str
   const row=resolveSource(c.index,c.index.edition,action,c.load)
   const spec=row.breath
   if(!spec||row.data.parent!==owner.statblock||owner.discharged) throw Error('BREATH')
+  if(spec.requiresFreeJaws&&Object.values(f.units).some(u=>u.effects.some(e=>
+    e.kind==='condition'&&e.owner===actor&&e.hold))) throw Error('GRAPPLING')
   t.action(actor,'action')
   owner.discharged=action
   const contains=directional(owner.position,aim,spec,clear)
@@ -207,6 +209,26 @@ export function clearDust(c:Catalog,f:Frame,revision:number,actor:string,owner:s
   return {kind:'resolved',frame:t.frame} as const
 }
 
+export function saveHit(c:Catalog,f:Frame,revision:number,actor:string,action:string,target:string,
+  sight:Sight,response:Response,damage?:Evidence){
+  const t=new Transition(c,f,revision)
+  const row=resolveSource(c.index,'2024',action,c.load)
+  const spec=row.saveHit
+  const caster=t.get(actor),victim=t.get(target)
+  const range=distance(caster.position,victim.position)
+  const status=t.view(target).status
+  if(!spec||row.data.parent!==caster.statblock||actor===target||victim.health.status==='dead'||
+    !sight.clear(caster.position,victim.position)) throw Error('SAVE_TARGET')
+  if(spec.kind==='trample'&&(range>5||!status.has('Prone'))||
+    spec.kind==='pummel'&&(!status.has('Grappled')||!victim.effects.some(e=>
+      e.kind==='condition'&&e.owner===actor&&e.hold&&range<=e.hold.reach))||
+    spec.kind==='lightning'&&(range>120||t.view(actor).status.has('Blinded')||!sight.visible(actor,victim.position,target)))
+    throw Error('SAVE_TARGET')
+  t.action(actor,spec.kind==='trample'?'bonus':'action')
+  return impact(t,{ability:'Dex',dc:spec.dc,count:spec.count,sides:spec.sides,bonus:spec.bonus,
+    damage:spec.kind==='lightning'?'Lightning':'Bludgeoning'},false,id=>id===target,new Map([[target,response]]),damage)
+}
+
 export function deathGlare(c:Catalog,f:Frame,revision:number,actor:string,action:string,target:string,
   sight:Sight,response:Response,damage?:Evidence){
   const t=new Transition(c,f,revision)
@@ -280,7 +302,7 @@ export function teleportBurst(c:Catalog,f:Frame,revision:number,actor:string,opt
     (id,p)=>(!arrival||id!==actor)&&distance(center,p)<=10&&world.clear(center,p),responses,damage)
 }
 
-function impact(t:Transition,spec:(Omit<Breath,'length'|'width'>|{ability:null,count:2,sides:10,damage:'Necrotic'})&{wingBonus?:number,steam?:boolean,negate?:boolean},spell:boolean,inside:(id:string,p:Point)=>boolean,
+function impact(t:Transition,spec:(Omit<Breath,'length'|'width'>|{ability:null,count:2,sides:10,damage:'Necrotic'})&{bonus?:number,wingBonus?:number,steam?:boolean,negate?:boolean},spell:boolean,inside:(id:string,p:Point)=>boolean,
   responses:ReadonlyMap<string,Response>,damage?:Evidence,objects:Parameters<typeof hurtObject>[0][]=[],failed?:string[]){
   const {frame:f,catalog:c}=t
   const targets=f.battle.actors.filter(({id})=>{
@@ -305,7 +327,7 @@ function impact(t:Transition,spec:(Omit<Breath,'length'|'width'>|{ability:null,c
     return {kind:'resolved',frame:t.frame} as const
   }
   const total=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/damage',
-    critical:false,modifier:spec.wingBonus??0,pool:[{count:spec.count,sides:spec.sides}]},damage)
+    critical:false,modifier:spec.wingBonus??spec.bonus??0,pool:[{count:spec.count,sides:spec.sides}]},damage)
   if(typeof total!=='number') return {kind:'damage',roll:total} as const
   for(const obj of objects) hurtObject(obj,total)
   for(const [i,{id,response,saved,evasion}] of results.entries()){

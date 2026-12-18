@@ -22,7 +22,7 @@ import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
 import {stillness,augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
 import {beginFall,descend} from '../../src/domain/srd/falling.ts'
-import {deathGlare,teleportBurst,holyBurst,clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
+import {saveHit,deathGlare,teleportBurst,holyBurst,clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
 import {deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
@@ -729,13 +729,20 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     }
     start.units.b.position=[length,(width??length)/2+1,0]
     assert.throws(()=>use(),/RESPONSES/)
+    if(row.name.startsWith('Acid Spray')){
+      start.units.b.position=[5,0,0]
+      start.units.b.effects.push({kind:'condition',owner:'a',source:id,id:cond('Grappled'),until:{kind:'permanent'},
+        hold:{key:'jaw',reach:5,dc:13}})
+      if(modern) assert.equal(use().kind,'saves')
+      else assert.throws(()=>use(),/GRAPPLING/)
+    }
     verified.set(id,'exhale')
     breaths++
   }
   assert.equal(repulsions,4)
   assert.equal(slows,4)
   assert.equal(controls,8)
-  assert.equal(breaths,modern?49:46)
+  assert.equal(breaths,modern?50:47)
   const defenses=Object.fromEntries(damageTypes.map(k=>[k,{resistant:false,immune:false,vulnerable:false}]))
   const source={magic:false,attack:true,weapon:true,silvered:false,adamantine:false,
     good:false,blessed:false,spell:false}
@@ -926,6 +933,37 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       charges++
     }
     if(['Deathly Teleport','Radiant Teleport'].includes(row.name)) assert(row.legendary?.flash)
+    if(row.saveHit){
+      const start=structuredClone(base)
+      const block=String(row.data.parent)
+      start.units.a.statblock=block
+      const victim=start.units.b
+      victim.health.hp=100
+      const trample=row.name==='Trample'
+      const lightning=row.name==='Lightning Strike'
+      const text=lines.slice(...row.span).join(' ')
+      const [dc,,count,sides,bonus=0]=text.match(/\d+/g)!.map(Number).filter((_,i)=>!(i===1&&(trample||lightning)))
+      const use=(face:number)=>saveHit(c,start,0,'a',id,'b',sight,{modifier:dc-10,cover:0,advantage:false,disadvantage:false,
+        defenses:{resistant:false,immune:false,vulnerable:false},save:{edition,id:'event/0/save/0',faces:[face]}},
+        {edition,id:'event/0/damage',faces:Array(count).fill(sides)})
+      if(!lightning){
+        assert.throws(()=>use(9),/SAVE_TARGET/)
+        victim.effects.push({kind:'condition',owner:'a',source:id,id:cond(trample?'Prone':'Grappled'),until:{kind:'permanent'},
+          ...(!trample?{hold:{key:'claw',reach:10,dc:17}}:{})})
+      }
+      const limit=lightning?120:trample?5:10
+      victim.position=[limit+1,0,0]
+      assert.throws(()=>use(9),/SAVE_TARGET/)
+      victim.position=[limit,0,0]
+      for(const face of [9,10]){
+        const done=use(face)
+        assert.equal(done.kind,'resolved')
+        assert.equal(done.frame.units.b.health.hp,100-Math.floor((count*sides+bonus)/(face===9?1:2)))
+        assert.equal(done.frame.battle.action,trample)
+        assert.equal(done.frame.battle.bonus,!trample)
+      }
+      verified.set(id,'saveHit')
+    }
     if(row.glare){
       const start=structuredClone(base)
       start.units.a.statblock=String(row.data.parent)

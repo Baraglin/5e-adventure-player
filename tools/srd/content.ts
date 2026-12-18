@@ -331,6 +331,19 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
           ...(modern&&modern[1]?{recharge:modern[1]==='4'?4 as const:5 as const}:{})}
       }
     }
+    if(edition==='2024'&&['Pummel','Trample','Lightning Strike'].includes(row.name)){
+      const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
+      const trample=/^Trample\. Dexterity Saving Throw: DC (\d+), one creature within 5 feet that has the Prone condition\. Failure: (\d+) \((\d+)d10 \+ (\d+)\) Bludgeoning damage\. Success: Half damage\.$/.exec(text)
+      if(trample&&row.data.section==='Bonus Actions'){
+        const [,dc,average,count,bonus]=trample.map(Number)
+        assert.equal(Math.floor(count*5.5)+bonus,average)
+        compiled(row).saveHit={kind:'trample',dc,count,sides:10,bonus}
+      }
+      if(row.data.section==='Actions'&&text==='Pummel. Dexterity Saving Throw: DC 17, one creature Grappled by the glabrezu. Failure: 15 (3d6 + 5) Bludgeoning damage. Success: Half damage.')
+        compiled(row).saveHit={kind:'pummel',dc:17,count:3,sides:6,bonus:5}
+      if(row.data.section==='Actions'&&text==='Lightning Strike. Dexterity Saving Throw: DC 23, one creature the kraken can see within 120 feet. Failure: 33 (6d10) Lightning damage. Success: Half damage.')
+        compiled(row).saveHit={kind:'lightning',dc:23,count:6,sides:10,bonus:0}
+    }
     if(row.name.startsWith('Death Glare')){
       assert.equal(row.data.section,'Actions')
       const legacy=edition==='2014'

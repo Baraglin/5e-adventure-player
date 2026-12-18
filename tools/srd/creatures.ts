@@ -608,7 +608,11 @@ export function compileControl(row:SourceRow,text:string,edition:Edition,ids:Map
 }
 
 export function compileBreath(row:SourceRow,lines:string[],edition:Edition):SourceRow['breath']{
-  if(row.data.section!=='Actions'||!/^\w+ Breath \(Recharge (?:5–)?6\)$/.test(row.name)) return
+  if(edition==='2014'&&row.data.section==='Actions'&&row.name==='Acid Spray (Recharge 6)'){
+    assert.equal(lines.slice(...row.span).join(' '),'Acid Spray (Recharge 6). The ankheg spits acid in a line that is 30 feet long and 5 feet wide, provided that it has no creature grappled. Each creature in that line must make a DC 13 Dexterity saving throw, taking 10 (3d6) acid damage on a failed save, or half as much damage on a successful one.')
+    return {requiresFreeJaws:true,steam:false,slow:false,recharge:6,ability:'Dex',dc:13,length:30,width:5,count:3,sides:6,damage:'Acid'}
+  }
+  if(row.data.section!=='Actions'||!/^(?:Acid Spray|\w+ Breath) \(Recharge (?:5–)?6\)$/.test(row.name)) return
   const body=lines.slice(...row.span).join(' ').replace(/[\u00ad\u2010\u2011]/g,'').replace(/- (?=[a-z])/g,'')
   if(!body.startsWith(row.name+'. ')) return
   const modern=edition==='2024'

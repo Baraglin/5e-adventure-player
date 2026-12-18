@@ -165,6 +165,8 @@ export type SourceRow = {
   chargeAttack?:string
   strike?:Strike
   teleport?:{willingDemonReach?:10,bite?:string,range:number,cost:'action'|'bonus'|'legendary',recharge?:4|5}
+  saveHit?:{dc:number,count:number,bonus:number}&(
+    {kind:'trample',sides:10}|{kind:'pummel',sides:6}|{kind:'lightning',sides:10})
   glare?:{dc:11,range:30}&({mutual:true}|{mutual:false,recharge:5,threshold:20})
   agility?:true
   holyBurst?:{range:120,radius:20,dc:20}
@@ -174,7 +176,7 @@ export type SourceRow = {
   slowing?:{dc:number,length:number}
   controlBreath?:{dc:number,length:number,seconds:number,first?:string,condition:string,prone?:string}
   repulsion?:{length:number,dc:number,feet:number,prone?:string}
-  breath?:Breath&{recharge:5|6,steam:boolean,slow:boolean}
+  breath?:Breath&{requiresFreeJaws?:true,recharge:5|6,steam:boolean,slow:boolean}
   alternateSeries?:string[]
   multi?:(string|readonly string[])[]
   creature?:CreatureStats
