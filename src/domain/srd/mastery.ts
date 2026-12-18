@@ -123,7 +123,7 @@ export function rider(t:Transition,cmd:Use,profile:WeaponProfile,damage:number,d
     }
     case 'Topple':{
       const test={id:t.id+'/topple',target:dc,advantage:v.saveAdvantage,disadvantage:v.saveDisadvantage,exhaustion:v.exhaustion}
-      const roll=v.statblock?creatureSave(c,v.statblock,'Con',{...test,magical:false},cmd.topple):
+      const roll=v.statblock?creatureSave(c,v.statblock,'Con',{...test,health:v.health,magical:false},cmd.topple):
         execute(c.rules,'2024',{...test,op:'d20',purpose:'save',modifier:bounded(v.constitutionSave,-100,100)},cmd.topple)
       if(typeof roll!=='object') throw Error('SAVE')
       if(!('success' in roll)) return roll

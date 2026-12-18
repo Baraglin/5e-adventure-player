@@ -155,7 +155,7 @@ function areaSaves(t:Transition,spec:{ability:'Str'|'Dex'|'Con'|'Wis',magic?:boo
     if(response.discipline&&(auto||u.statblock||!response.save)) throw Error('DISCIPLINE')
     const result=response.discipline?disciplineSave(t,id,{...test,op:'d20',purpose:'save',
       modifier:bounded(response.modifier,-100,100)},response.save!,response.discipline.replacement):auto?{success:false}:u.statblock?creatureSave(c,u.statblock,spec.ability,
-      {...test,magical:spell||!!spec.magic,spell,against:spec.against},response.save):execute(c.rules,c.index.edition,
+      {...test,health:u.health,magical:spell||!!spec.magic,spell,against:spec.against},response.save):execute(c.rules,c.index.edition,
       {...test,op:'d20',purpose:'save',modifier:bounded(response.modifier,-100,100)},response.save)
     if(typeof result!=='object') throw Error('SAVE')
     if(!('success' in result)) pending.push({id,roll:result})

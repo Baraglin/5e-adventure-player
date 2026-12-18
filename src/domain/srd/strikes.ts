@@ -2,7 +2,7 @@ import {turn} from './combat.ts'
 import {bounded,resolveSource} from './registry.ts'
 import type {Damage} from './registry.ts'
 import {attack} from './conditions.ts'
-import {creatureSave,sunPenalty,bloodFrenzy,strikeTraits,packAdvantage,creatureDamage} from './creatures.ts'
+import {bloodiedEdge,creatureSave,sunPenalty,bloodFrenzy,strikeTraits,packAdvantage,creatureDamage} from './creatures.ts'
 import {execute} from './rules.ts'
 import type {Evidence} from './rules.ts'
 import {changeHealth,validateHealth} from './vitality.ts'
@@ -60,7 +60,8 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   if(target.health.status==='dead'||proof&&!proof.attack) throw Error('STRIKE_CONTEXT')
   const held=!!spec.advantageOnHold&&!!intent.heldByAttacker&&target.status.has('Grappled')
   const rollInput={id:id+'/attack',target:target.armor,modifier:spec.modifier,
-    advantage:intent.advantage||!!spec.openingRound&&intent.round===1||
+    advantage:bloodiedEdge(catalog,attacker,intent.attackerHealth,ranged?'ranged':'melee')||
+      intent.advantage||!!spec.openingRound&&intent.round===1||
       held||
       !!spec.advantageAgainstWounded&&target.health.hp<target.health.maximum||
       target.kind==='creature'&&
@@ -100,7 +101,7 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
     const {dc,count,sides}=spec.venom
     if(!target.con) throw Error('POISON_CONTEXT')
     const test={...target.con,id:id+'/poison-save',target:dc}
-    const save=target.statblock?creatureSave(catalog,target.statblock,'Con',{...test,magical:false,against:'Poison'},proof?.poisonSave):
+    const save=target.statblock?creatureSave(catalog,target.statblock,'Con',{...test,health:target.health,magical:false,against:'Poison'},proof?.poisonSave):
       execute(rules,index.edition,{...test,op:'d20',purpose:'save'},proof?.poisonSave)
     const poison=execute(rules,index.edition,{op:'damageDice',id:id+'/poison-damage',critical:false,
       modifier:0,pool:[{count,sides}]},proof?.poisonDamage)

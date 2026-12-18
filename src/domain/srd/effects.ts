@@ -3,7 +3,7 @@ import {exchange,restoreSorcery} from './sorcery.ts'
 import {execute} from './rules.ts'
 import type {Damage} from './registry.ts'
 import {damageTypes,sizes} from './registry.ts'
-import {relentless,regeneration,incorporeal,swarmMember,sunPenalty,reactive,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,jumpCost,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
+import {bloodiedEdge,relentless,regeneration,incorporeal,swarmMember,sunPenalty,reactive,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,jumpCost,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
 import {character,changeSlots,spellTraining,prepareClass} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {turn} from './combat.ts'
@@ -295,6 +295,14 @@ export class Transition {
       if(regen.mode==='troll'?origin.types.some(d=>d==='Acid'||d==='Fire'):
         origin.holyWater||origin.types.includes('Radiant')) u.regenerationBlocked=true
     }
+    const freeze=amount>0&&u.statblock?resolveSource(this.catalog.index,this.catalog.index.edition,u.statblock,this.catalog.load).creature?.traits.freeze:undefined
+    if(freeze){
+      if(!origin?.types.length||!origin.types.every(d=>damageTypes.includes(d))) throw Error('DAMAGE_ORIGIN')
+      if(origin.types.includes('Cold')){
+        u.effects=u.effects.filter(e=>e.source!==freeze)
+        this.add(target,{kind:'speed',owner:target,source:freeze,amount:-20,until:this.until(target,'end')})
+      }
+    }
     const before=u.health.hp
     u.health=changeHealth(u.health,{kind:'hit',amount,critical})
     if(before&&!u.health.hp&&u.statblock&&!u.relentlessSpent&&amount<=relentless(this.catalog,u.statblock)){
@@ -306,7 +314,7 @@ export class Transition {
     if(u.health.status==='dead') u.diedAt=this.frame.time
     this.refresh(target)
     if(u.focus&&amount>0) this.focus(target,{kind:'damage',amount,id:request,
-      modifier:u.constitutionSave,advantage:u.saveAdvantage,disadvantage:u.saveDisadvantage,exhaustion:u.exhaustion},proof)
+      modifier:u.constitutionSave,advantage:u.saveAdvantage||!!u.statblock&&bloodiedEdge(this.catalog,u.statblock,u.health,'save'),disadvantage:u.saveDisadvantage,exhaustion:u.exhaustion},proof)
     else if(proof) throw Error('UNREQUESTED')
   }
   heal(target:string,amount:number){
@@ -397,7 +405,7 @@ export class Transition {
         const spec=(row.controlBreath??row.slowing)!
         const test={id:this.id+'/breath/'+i,target:spec.dc,advantage:u.saveAdvantage,
           disadvantage:u.saveDisadvantage,exhaustion:u.exhaustion}
-        const roll=u.statblock?creatureSave(c,u.statblock,'Con',{...test,magical:false,
+        const roll=u.statblock?creatureSave(c,u.statblock,'Con',{...test,health:u.health,magical:false,
           against:row.controlBreath&&!row.controlBreath.prone?'Paralyzed':undefined},die):
           execute(c.rules,c.index.edition,{...test,op:'d20',purpose:'save',modifier:u.constitutionSave},die)
         if(typeof roll!=='object'||!('success' in roll)) throw Error('BREATH_SAVE')
@@ -426,7 +434,7 @@ export class Transition {
       if(e.kind!=='condition'||e.endSave===undefined||!saves[i]) throw Error('END_SAVE')
       const test={id:this.id+'/end/'+i,target:e.endSave,advantage:u.saveAdvantage,
         disadvantage:u.saveDisadvantage,exhaustion:u.exhaustion}
-      const roll=u.statblock?creatureSave(this.catalog,u.statblock,'Con',{...test,magical:true},saves[i]):
+      const roll=u.statblock?creatureSave(this.catalog,u.statblock,'Con',{...test,health:u.health,magical:true},saves[i]):
         execute(this.catalog.rules,this.catalog.index.edition,{...test,op:'d20',purpose:'save',modifier:u.constitutionSave},saves[i])
       if(typeof roll!=='object'||!('success' in roll)) throw Error('END_SAVE')
       if(roll.success) u.effects=u.effects.filter(x=>x!==e)
@@ -515,7 +523,7 @@ export class Transition {
       const h=active.health
       const result=execute(this.catalog.rules,this.catalog.index.edition,{op:'deathSave',id:this.id+'/death',defyDeath:survivor&&this.catalog.index.edition==='2024',
         successes:h.successes,failures:h.failures,modifier:active.deathModifier??0,exhaustion:active.exhaustion,
-        advantage:active.saveAdvantage,disadvantage:active.saveDisadvantage},death.die)
+        advantage:active.saveAdvantage||!!active.statblock&&bloodiedEdge(this.catalog,active.statblock,h,'save'),disadvantage:active.saveDisadvantage},death.die)
       if(typeof result!=='object'||!('status' in result)) throw Error('DEATH_SAVE')
       if(death.wake&&result.status!=='stable') throw Error('UNREQUESTED')
       switch(result.status){
@@ -1002,7 +1010,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
       requested=true
       const test={id:t.id+'/strength',target:rider.dc,advantage:victim.saveAdvantage,
         disadvantage:victim.saveDisadvantage,exhaustion:victim.exhaustion}
-      const save=victim.statblock?creatureSave(c,victim.statblock,'Str',{...test,magical:false,against:'Prone'},proof?.save):
+      const save=victim.statblock?creatureSave(c,victim.statblock,'Str',{...test,health:victim.health,magical:false,against:'Prone'},proof?.save):
         execute(c.rules,c.index.edition,{...test,op:'d20',purpose:'save',modifier:bounded(victim.strengthSave!,-100,100)},proof?.save)
       if(typeof save!=='object') throw Error('SAVE')
       if(!('success' in save)) return {kind:'save',roll:save} as const
@@ -1788,7 +1796,7 @@ function fearImmunity(e:Pick<Effect,'source'|'owner'>,now:number):Effect{
 function fearSave(t:Transition,target:string,dc:number,id:string,input:FearSave){
   const u=t.get(target)
   const test={id,target:dc,advantage:input.advantage,disadvantage:input.disadvantage,exhaustion:u.exhaustion}
-  const result=u.statblock?creatureSave(t.catalog,u.statblock,'Wis',{...test,magical:false,against:'Frightened'},input.save):
+  const result=u.statblock?creatureSave(t.catalog,u.statblock,'Wis',{...test,health:u.health,magical:false,against:'Frightened'},input.save):
     execute(t.catalog.rules,'2014',{...test,op:'d20',purpose:'save',modifier:bounded(input.modifier,-100,100)},input.save)
   if(typeof result!=='object') throw Error('PRESENCE_SAVE')
   return result

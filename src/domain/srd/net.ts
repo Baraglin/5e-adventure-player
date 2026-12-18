@@ -51,7 +51,7 @@ export function throwNet(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Throw
       const traits=v.hero?character(c,edition).dexterityTraits(v.hero.training,b.status,sight.visible(target,u.position,actor)):undefined
       const test={id,target:8+dex+sheet.bonus-cmd.cover,exhaustion:v.exhaustion,
         advantage:cmd.advantage||dodge||!!traits?.advantage,disadvantage:cmd.disadvantage||b.status.dexDisadvantage}
-      const result=v.statblock?creatureSave(c,v.statblock,'Dex',{...test,magical:false},proof):
+      const result=v.statblock?creatureSave(c,v.statblock,'Dex',{...test,health:v.health,magical:false},proof):
         execute(c.rules,edition,{...test,op:'d20',purpose:'save',modifier:bounded(cmd.modifier,-100,100)},proof)
       if(typeof result!=='object') throw Error('SAVE')
       if(!('success' in result)||typeof result.success!=='boolean') return {kind:'roll',request:result} as const

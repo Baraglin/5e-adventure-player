@@ -63,6 +63,8 @@ export type Trait=
   | {kind:'evasion',requiresCapacity:boolean}
   | {kind:'burst',radius:number,dc:number,ability:'Dex'|'Con',effect:
       {kind:'blind',condition:string}|{kind:'damage',count:number,sides:4|6|8,damage:Damage,ignite:boolean,negate:boolean}}
+  | {kind:'bloodied',scope:'melee'|'attack'|'attackSave'}
+  | {kind:'freeze'}
   | {kind:'relentless',threshold:number}
   | {kind:'regeneration',mode:'living'|'troll'|'vampire',points:number}
   | {kind:'incorporeal'}

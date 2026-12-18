@@ -194,6 +194,21 @@ export function compileBurst(row:SourceRow,lines:string[],edition:Edition,condit
 
 export function compileTrait(row:SourceRow,lines:string[],edition:Edition):Trait|undefined{
   const {name}=row
+  if(name==='Freeze'){
+    assert.equal(lines.slice(...row.span).join(' '),edition==='2014'?
+      'Freeze. If the elemental takes cold damage, it partially freezes; its speed is reduced by 20 feet until the end of its next turn.':
+      'Freeze. If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn.')
+    return {kind:'freeze'}
+  }
+  if(edition==='2024'&&(name==='Bloodied Frenzy'||name==='Bloodied Fury')){
+    const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
+    if(text==='Bloodied Frenzy. While Bloodied, the berserker has Advantage on attack rolls and saving throws.')
+      return {kind:'bloodied',scope:'attackSave'}
+    if(text==='Bloodied Fury. While Bloodied, the boar has Advantage on attack rolls.')
+      return {kind:'bloodied',scope:'attack'}
+    assert.equal(text,'Bloodied Fury. The boar has Advantage on melee attack rolls while it is Bloodied.')
+    return {kind:'bloodied',scope:'melee'}
+  }
   if(name==='Leap'||name==='Running Leap'||name==='Evasion'){
     const text=lines.slice(...row.span).join(' ').replace(/[\u00ad\u2010]/g,'')
     if(name==='Evasion'){

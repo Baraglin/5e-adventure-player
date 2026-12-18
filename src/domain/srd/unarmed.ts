@@ -193,7 +193,7 @@ function personalAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
   else if(!b.status.automatic){
     const test={id,target:dc,advantage:cmd.advantage,disadvantage:cmd.disadvantage||
       cmd.save==='Dex'&&b.status.dexDisadvantage,exhaustion:victim.exhaustion}
-    const result=victim.statblock?creatureSave(c,victim.statblock,cmd.save,{...test,magical:false},proof):
+    const result=victim.statblock?creatureSave(c,victim.statblock,cmd.save,{...test,health:victim.health,magical:false},proof):
       execute(c.rules,edition,{...test,op:'d20',purpose:'save',modifier:bounded(cmd.modifier,-100,100)},proof)
     if(typeof result!=='object') throw Error('SAVE')
     if(!('success' in result)) return {kind:'roll',request:result} as const

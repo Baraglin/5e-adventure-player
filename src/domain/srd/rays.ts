@@ -138,7 +138,7 @@ export function mockery(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cantri
   }
   const test={id:t.id+'/mockery',target:input.dc,advantage:input.advantage,disadvantage:input.disadvantage,
     exhaustion:u.exhaustion}
-  const save=u.statblock?creatureSave(c,u.statblock,'Wis',{...test,magical:true,spell:true},input.save):
+  const save=u.statblock?creatureSave(c,u.statblock,'Wis',{...test,health:u.health,magical:true,spell:true},input.save):
     execute(c.rules,edition,{...test,op:'d20',purpose:'save',modifier:input.modifier},input.save)
   if(typeof save!=='object') throw Error('SAVE')
   if(!('success' in save)) return {kind:'save',request:save} as const

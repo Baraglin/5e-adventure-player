@@ -80,7 +80,7 @@ export function provision(c:Catalog,f:Frame,revision:number,actor:string,s:Suppl
     if(cause===save){
       const test={id:t.id+'/needs/'+day,target:modern?10:15,exhaustion:u.exhaustion,
         advantage:u.saveAdvantage,disadvantage:u.saveDisadvantage}
-      const roll=u.statblock?creatureSave(c,u.statblock,'Con',{...test,magical:false},s.proof):
+      const roll=u.statblock?creatureSave(c,u.statblock,'Con',{...test,health:u.health,magical:false},s.proof):
         execute(c.rules,c.index.edition,{...test,op:'d20',purpose:'save',modifier:u.constitutionSave},s.proof)
       if(typeof roll!=='object') throw Error('SAVE')
       if(!('success' in roll)) return {kind:'roll',request:roll} as const

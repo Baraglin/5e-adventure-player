@@ -1263,6 +1263,25 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.throws(()=>locomotion(c,base,0,'a',web),/WEB/)
         assert.equal(locomotion(c,creature,0,'a',web).battle.spent,5)
       }
+      if(row.trait.kind==='bloodied'&&row.trait.scope==='attackSave'){
+        const tx=new Transition(c,dying,0)
+        tx.get('b').statblock=String(row.data.parent)
+        tx.advance(0,true,undefined,[],{die:{edition,id:'event/0/death',faces:[1,20]}})
+        assert.equal(tx.get('b').health.hp,1)
+      }
+      if(row.trait.kind==='freeze'){
+        const tx=new Transition(c,creature,0)
+        tx.hit('a',1,false,undefined,undefined,{types:['Fire']})
+        assert.equal(tx.view('a').speed,30)
+        for(let i=0;i<2;i++){
+          tx.hit('a',1,false,undefined,undefined,{types:['Cold']})
+          assert.equal(tx.view('a').speed,10)
+        }
+        const again=next(tx.frame)
+        assert.equal(project(c,again,'a').speed,10)
+        assert.equal(project(c,advance(again,0,true),'a').speed,30)
+        verified.set(id,'hit')
+      }
       if(row.trait.kind==='burst'){
         const monster=get(String(row.data.parent)).name
         const large=monster==='Magmin'
@@ -1365,6 +1384,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   for(const {id,row,sequence} of attackPaths()){
     let state=structuredClone(base)
     state.units.a.statblock=String(row.data.parent)
+    if(get(String(row.data.parent)).creature!.traits.bloodied) state.units.a.health.hp=401
     state.units.a.form=row.strike?.forms?.[0]
     state.units.b.size='Medium'
     state.units.a.size='Large'
@@ -1445,6 +1465,13 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const poison=venom?{poisonSave:{edition,id:attack.id.replace('/attack','/poison-save'),faces:[venom.dc-1]},
         poisonDamage:{edition,id:attack.id.replace('/attack','/poison-damage'),faces:Array(venom.count).fill(venom.sides)}}:{}
       const proof={attack,damage,...poison}
+      if(get(String(row.data.parent)).creature!.traits.bloodied&&!row.multi){
+        const hurt=structuredClone(state)
+        hurt.units.a.health.hp=400
+        const boosted=creatureAttack(c,hurt,i,sight,swing,{...proof,attack:{...attack,faces:[1,15]}})
+        assert.equal(boosted.kind,'hit')
+        assert.equal(boosted.frame.units.b.health.hp,hp-expected)
+      }
       if(spec.alternateDamage&&!row.multi){
         const text=lines.slice(...row.span).join(' ')
         const bird=text.includes('Bloodied')
