@@ -461,6 +461,14 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   if(ignite) printed=printed.slice(0,-ignition.length)
   const poison=edition==='2014'?/(?:, and the|\. The) target must make (?:on )?a DC (\d+) Constitution saving throw, taking (\d+) \((\d+)d(4|6|8|10|12)\) poison damage on a failed save, or half as much damage on a successful one$/.exec(printed):null
   const negate=edition==='2014'?/, and the target must succeed on a DC (\d+) Constitution saving throw or take (\d+) \((\d+)d4\) poison damage( and become poisoned for 1 minute\. The target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success)?$/.exec(printed):null
+  const inflict=edition==='2014'?/(?:, and the|\. The) target must succeed on a DC (\d+) Constitution saving throw or (?:become|be) poisoned( for 1 minute\. The (?:target|creature) can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success|\. The poison lasts until it is removed by the lesser restoration spell or similar magic)$/.exec(printed):null
+  let poisonRider:Strike['poisonRider']
+  if(inflict){
+    const condition=conditionIds.get('Poisoned')
+    assert(condition)
+    poisonRider={condition,dc:Number(inflict[1]),repeat:inflict[2].startsWith(' for')}
+    printed=printed.slice(0,inflict.index)
+  }
   let venom:Strike['venom']
   if(negate){
     const count=Number(negate[3])
@@ -574,7 +582,7 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   assert(components.length<=2)
   if(ignite) assert(components.some(c=>c.damage==='Fire'))
   if(energyChoice) assert(components.length===2&&components[1].damage==='Lightning')
-  return {...(energyChoice?{energyChoice:true as const}:{}),...(thrown?{rangedDamage:variant}:{}),...(conditional?{alternateDamage:{when:hit.endsWith('Bloodied')?'bloodied':'advantage',
+  return {...(poisonRider?{poisonRider}:{}),...(energyChoice?{energyChoice:true as const}:{}),...(thrown?{rangedDamage:variant}:{}),...(conditional?{alternateDamage:{when:hit.endsWith('Bloodied')?'bloodied':'advantage',
     extra:hit.includes(', plus '),component:variant!}}:{}),...(rock?{recharge:6 as const}:{}),...(gore?{recharge:5 as const}:{}),...(charge?{charge}:{}),...(timed?{timed}:{}),...(spellAttack?{spellAttack:true as const}:{}),...(ignite?{ignite:true as const}:{}),
     ...(grip?{twoHanded:variant}:{}),...(venom?{venom}:{}),...(sameSpace?{sameSpace:true as const}:{}),...(diminished?{diminished}:{}),grapple,prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
     ...(clause===opening?{openingRound:true as const}:{}),

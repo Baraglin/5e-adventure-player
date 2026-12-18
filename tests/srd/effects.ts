@@ -1463,7 +1463,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const hp=state.units.b.health.hp
       assert.equal(creatureAttack(c,state,i,sight,swing).kind,'attack')
       const venom=spec.venom
-      const poison=venom?{poisonSave:{edition,id:attack.id.replace('/attack','/poison-save'),faces:[venom.dc-1]},
+      const poison=spec.poisonRider?{poisonSave:{edition,id:attack.id.replace('/attack','/poison-save'),faces:[1]}}:venom?{poisonSave:{edition,id:attack.id.replace('/attack','/poison-save'),faces:[venom.dc-1]},
         poisonDamage:{edition,id:attack.id.replace('/attack','/poison-damage'),faces:Array(venom.count).fill(venom.sides)}}:{}
       const proof={attack,damage,...poison}
       if(get(String(row.data.parent)).creature!.traits.bloodied&&!row.multi){
@@ -1637,6 +1637,22 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const landed=creatureAttack(c,state,i,sight,swing,{...proof,
         save:spec.prone?.kind==='save'?{edition,id:'event/'+i+'/strength',faces:[spec.prone.dc-1]}:undefined})
       assert.equal(landed.kind,'hit')
+      if(spec.poisonRider&&!row.multi){
+        const dc=Number(lines.slice(...row.span).join(' ').split('DC ')[1].split(' ')[0])
+        const safe=creatureAttack(c,state,i,sight,swing,{...proof,poisonSave:{...poison.poisonSave!,faces:[dc]}})
+        assert.equal(safe.kind,'hit')
+        assert.equal(safe.frame.units.b.health.hp,hp-expected)
+        assert(!project(c,safe.frame,'b').status.has('Poisoned'))
+        assert(project(c,landed.frame,'b').status.has('Poisoned'))
+        const permanent=get(action).name==='Longbow'
+        assert.equal(project(c,advance(landed.frame,60),'b').status.has('Poisoned'),permanent)
+        if(!permanent){
+          const turn=advance(landed.frame,0,true)
+          const tx=new Transition(c,turn,2)
+          tx.advance(6,true,undefined,[{edition,id:'event/2/end/0',faces:[dc]}])
+          assert(!tx.view('b').status.has('Poisoned'))
+        }
+      }
       if(spec.venom?.condition){
         assert(project(c,landed.frame,'b').status.has('Poisoned'))
         const turn=advance(landed.frame,0,true)

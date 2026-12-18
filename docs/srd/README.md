@@ -144,3 +144,7 @@ Thunderwave uses an oriented cube with its origin on a face. Failed saves and un
 Creature attacks recognize printed feet and abbreviated range variants. Legacy prone-only actions require a currently Prone creature before dice are requested.
 
 Legacy creature grapples bind printed escape DCs, size limits, restraint and grip capacity. Dragging halves eligible legacy speed while modern dragging charges additional movement. Compound riders require separate bindings.
+
+Resolve pending magmin and mephit deaths through `deathBurst` before advancing the frame. The transition guard reports `BURST_PENDING:<actor>`. Simultaneous deaths use initiative order as a deterministic tie-break. Retry pending evidence against the same revision. A resolved burst consumes that death and can trigger another. Legacy Dust Mephit blindness permits one optional `clearDust` attempt on each affected turn.
+
+For legacy venom, a save that negates damage precedes the poison dice. Some attacks instead deal their full damage and use the save only for the Poisoned condition. At turn end, supply one entry per unexpired repeat save in effect order. Only optional poison saves accept `null` to decline. Removing the source condition also removes any healing restriction bound to it.

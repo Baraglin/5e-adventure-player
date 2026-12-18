@@ -1060,8 +1060,10 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
       }
       if(result.poisoned&&victim&&victim.health.status!=='dead'&&
         (!victim.statblock||!conditionImmune(c,victim.statblock,result.poisoned,{}))){
-        t.add(target,{owner:actor,source:cmd.action,kind:'condition',id:result.poisoned,
-          until:{kind:'time',at:state.time+60},endSave:spec!.venom!.dc,venomSave:true})
+        const base={owner:actor,source:cmd.action,kind:'condition' as const,id:result.poisoned}
+        if(spec?.poisonRider&&!spec.poisonRider.repeat) t.add(target,{...base,until:{kind:'permanent'}})
+        else t.add(target,{...base,until:{kind:'time',at:state.time+60},
+          endSave:(spec!.venom??spec!.poisonRider)!.dc,venomSave:true})
       }
       const timed=spec?.timed
       if(timed&&victim&&victim.health.status!=='dead'){

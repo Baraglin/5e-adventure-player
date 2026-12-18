@@ -103,17 +103,22 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   }
   // The secondary damage is determined by a Constitution save, not the attack die.
   let poisoned:string|undefined
-  if(spec.venom&&target.kind==='creature'){
-    const {dc,count,sides}=spec.venom
+  const toxin=spec.venom??spec.poisonRider
+  if(toxin&&target.kind==='creature'){
+    const {dc}=toxin
     if(!target.con) throw Error('POISON_CONTEXT')
     const test={...target.con,id:id+'/poison-save',target:dc}
     const save=target.statblock?creatureSave(catalog,target.statblock,'Con',{...test,health:target.health,magical:false,against:'Poison'},proof?.poisonSave):
       execute(rules,index.edition,{...test,op:'d20',purpose:'save'},proof?.poisonSave)
     if(typeof save!=='object') throw Error('SAVE')
     if(!('success' in save)) pending.push(save)
-    if(spec.venom.negate&&(!('success' in save)||save.success)){
+    if(!spec.venom){
+      if(proof?.poisonDamage) throw Error('UNREQUESTED')
+      if('success' in save&&!save.success) poisoned=toxin.condition
+    }else if(spec.venom.negate&&(!('success' in save)||save.success)){
       if(proof?.poisonDamage) throw Error('UNREQUESTED')
     }else{
+      const {count,sides}=spec.venom
       const poison=execute(rules,index.edition,{op:'damageDice',id:id+'/poison-damage',critical:false,
         modifier:0,pool:[{count,sides}]},proof?.poisonDamage)
       if(typeof poison!=='number') pending.push(poison)

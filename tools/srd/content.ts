@@ -173,7 +173,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         put(index.dependencies,row.id,strike.followBite)
         put(index.reverse,strike.followBite,row.id)
       }
-      for(const ref of new Set([...(strike.timed?.kind==='condition'?strike.timed.ids:[]),strike.advantageOnHold,strike.venom?.condition,strike.grapple?.condition,strike.grapple?.restrained])){
+      for(const ref of new Set([...(strike.timed?.kind==='condition'?strike.timed.ids:[]),strike.advantageOnHold,strike.venom?.condition,strike.poisonRider?.condition,strike.grapple?.condition,strike.grapple?.restrained])){
         if(!ref) continue
         put(index.dependencies,row.id,ref)
         put(index.reverse,ref,row.id)

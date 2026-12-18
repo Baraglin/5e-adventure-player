@@ -89,11 +89,13 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     assert.equal(!!row.strike.timed,timed)
     const moving=printed.includes('straight toward')
     assert.equal(!!row.strike.charge&&!row.strike.charge.legacy,moving)
-    const hit=choice?printed.replace(' or thunder damage (djinni’s choice)',' damage'):
+    const riderDC=/DC (\d+) Constitution saving throw or (?:be|become) poisoned/.exec(printed)
+    assert.equal(row.strike.poisonRider?.dc,riderDC?Number(riderDC[1]):undefined)
+    const hit=riderDC?printed.split(/, and the target must|\. The target must/)[0]+'.':choice?printed.replace(' or thunder damage (djinni’s choice)',' damage'):
       printed.includes(' in melee or ')?printed.split(' in melee or ')[0]+'.':moving&&printed.includes(', or ')?printed.split(', or ')[0]+'.':timed?printed.split(/, and the next attack roll|, and the target|\. If the target is a creature, /)[0]+'.':poison?printed.split(/, and the target must (?:make|succeed)|\. The target must make/)[0]+'.':single
     assert.equal(!!row.strike.venom,poison)
     const [dc,average,nDice,die]=poison?printed.split('DC ')[1].match(/\d+/g)!.map(Number):[0,0,0,0]
-    const extra=poison?{poisonSave:{id:'a/poison-save',edition,faces:[dc-1]},
+    const extra=riderDC?{poisonSave:{id:'a/poison-save',edition,faces:[1]}}:poison?{poisonSave:{id:'a/poison-save',edition,faces:[dc-1]},
       poisonDamage:{id:'a/poison-damage',edition,faces:Array(nDice).fill(die)}}:{}
     if(poison) assert.equal(average,Math.floor(nDice*(die+1)/2))
     const reach=parseInt(header.split('reach ')[1])||0
@@ -279,8 +281,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
-  assert.deepEqual([simple,paired],edition==='2014'?[321,43]:[160,98])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[75,48,15,7,17]:[90,61,15,35,26])
+  assert.deepEqual([simple,paired],edition==='2014'?[321,45]:[160,98])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[77,50,15,7,17]:[90,61,15,35,26])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }
