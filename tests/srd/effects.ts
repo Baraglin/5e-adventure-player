@@ -39,7 +39,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const names=['Spare the Dying','Revivify','Feather Fall','Shield','Longstrider','Shield of Faith','Cure Wounds','Healing Word','Heal','Mass Heal','Lesser Restoration']
   names.push('Power Word Stun','Power Word Kill')
   if(modern) names.push('Power Word Heal')
-  const boosts=['Spider Climb','Blur','Protection from Energy','False Life','See Invisibility','Darkvision','Expeditious Retreat']
+  const boosts=['Barkskin','Greater Invisibility','Spider Climb','Blur','Protection from Energy','False Life','See Invisibility','Darkvision','Expeditious Retreat']
   names.push(...boosts,'Aid')
   const offensive=['Fire Bolt','Ray of Frost','Shocking Grasp','Sacred Flame','Poison Spray','Chill Touch']
   const areas=['Burning Hands','Lightning Bolt','Fireball','Circle of Death']
@@ -88,6 +88,29 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     assert.equal(result.kind,'resolved')
     return result.frame
   }
+  const bark={kind:'barkskin' as const,target:'b',willing:true}
+  assert.throws(()=>boost('Barkskin',{...bark,willing:false}),/TARGET/)
+  const skin=boost('Barkskin',bark)
+  assert.equal(skin.battle.action,modern)
+  assert.equal(skin.battle.bonus,!modern)
+  assert.equal(!!skin.units.a.focus,!modern)
+  assert.equal(project(c,skin,'b').armor,modern?17:16)
+  const armored=structuredClone(skin)
+  armored.units.b.armor=19
+  assert.equal(project(c,armored,'b').armor,19)
+  assert(project(c,armored,'b').barkskin)
+  assert.equal(project(c,advance(skin,3600),'b').armor,12)
+  const greater={kind:'greaterInvisibility' as const,target:'b'}
+  const hidden=boost('Greater Invisibility',greater)
+  assert(project(c,hidden,'b').status.has('Invisible'))
+  assert.equal(project(c,hidden,'b').concealsGear,!modern)
+  assert(!project(c,advance(hidden,60),'b').status.has('Invisible'))
+  const release=new Transition(c,hidden,1)
+  release.focus('a',{kind:'release'})
+  assert(!release.view('b').status.has('Invisible'))
+  assert(!release.view('b').concealsGear)
+  const changed=boost('Barkskin',bark,next(hidden))
+  assert.equal(project(c,changed,'b').status.has('Invisible'),modern)
   const vision={kind:'vision' as const,target:'b',willing:true}
   assert.throws(()=>boost('Darkvision',{...vision,willing:false}),/TARGET/)
   assert.throws(()=>augment(c,base,0,{...sight,touch:()=>false},cmd('Darkvision'),vision),/TARGET/)

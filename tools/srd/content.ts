@@ -1092,6 +1092,10 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         break
       }
       case 'spell':
+        if(name==='Greater Invisibility'){
+          edge('condition',conditionIds.get('Invisible'),['condition'])
+          put(index.progression,'greater:invisible',conditionIds.get('Invisible')!)
+        }
         if(name==='Color Spray'||name==='Blindness/Deafness'){
           const labels=name==='Color Spray'?['Blinded']:['Blinded','Deafened']
           for(const label of labels){

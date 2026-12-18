@@ -27,11 +27,11 @@ type Deadline={kind:'time',at:number}|{kind:'start'|'end',actor:string,round:num
 const energies=['Acid','Cold','Fire','Lightning','Thunder'] as const
 type Energy=typeof energies[number]
 type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:string}&(
-  | {kind:'condition',id:string,blocksHealing?:true,dustRound?:number,breathStage?:'initial'|'sleep'|'paralysis',presence?:true,net?:{key:string,hp:number,armor:10},endSave?:number,repeat?:'venom'|'sensory',hold?:{exclusion?:'tail'|'teleport',escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
+  | {kind:'condition',id:string,concealsGear?:true,blocksHealing?:true,dustRound?:number,breathStage?:'initial'|'sleep'|'paralysis',presence?:true,net?:{key:string,hp:number,armor:10},endSave?:number,repeat?:'venom'|'sensory',hold?:{exclusion?:'tail'|'teleport',escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
   | {kind:'invulnerability'|'vitality'|'falseLife'|'retreat'|'seeInvisible'}
   | {kind:'marked'|'mocked'|'sapped'}
   | {kind:'vex',target:string}
-  | {kind:'spider'}
+  | {kind:'barkskin'|'spider'}
   | {kind:'blur'}
   | {kind:'energy',damage:Energy}
   | {kind:'aid',amount:number}
@@ -103,10 +103,15 @@ export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'='walk'){
   const ids=new Set<string>()
   const bonuses=new Map<string,number>()
   const swarm=u.statblock?swarmMember(c,u.statblock):null
-  let shield=false,noHealing=!!swarm,noReaction=false,noOpportunity=false
+  let barkskin=false,concealsGear=false,shield=false,noHealing=!!swarm,noReaction=false,noOpportunity=false
   for(const e of u.effects){
     switch(e.kind){
-      case 'condition':ids.add(e.id);if(e.blocksHealing) noHealing=true;break
+      case 'condition':
+        ids.add(e.id)
+        if(e.blocksHealing) noHealing=true
+        if(e.concealsGear) concealsGear=true
+        break
+      case 'barkskin':barkskin=true;break
       case 'speed':case 'armor':{
         const k=e.kind+':'+e.source
         if(!bonuses.has(k)||Math.abs(bonuses.get(k)!)<=Math.abs(e.amount)) bonuses.set(k,e.amount)
@@ -133,7 +138,8 @@ export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'='walk'){
   if(slowed){speed=Math.floor(speed/2);noReaction=true}
   const seeInvisible=u.effects.some(e=>e.kind==='seeInvisible')
   const darkvision=u.effects.reduce((n,e)=>e.kind==='darkvision'?Math.max(n,e.feet):n,0)
-  return {status,armor,swarm,slowed,spider:u.effects.some(e=>e.kind==='spider'),seeInvisible,etherealSight:seeInvisible,darkvision,speed:u.effects.some(e=>e.kind==='immobile')||status.zeroSpeed||status.cannotMove?0:Math.max(0,speed),
+  if(barkskin) armor=Math.max(armor,c.index.edition==='2014'?16:17)
+  return {status,armor,barkskin,concealsGear,swarm,slowed,spider:u.effects.some(e=>e.kind==='spider'),seeInvisible,etherealSight:seeInvisible,darkvision,speed:u.effects.some(e=>e.kind==='immobile')||status.zeroSpeed||status.cannotMove?0:Math.max(0,speed),
     shield,noHealing,noReaction:noReaction||status.incapacitated,
     noOpportunity:noOpportunity||noReaction||status.incapacitated}
 }
@@ -1706,6 +1712,8 @@ export function revivify(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Casti
 }
 
 type Augment=
+  | {kind:'barkskin',target:string,willing:boolean}
+  | {kind:'greaterInvisibility',target:string}
   | {kind:'spider',targets:{target:string,willing:boolean}[]}
   | {kind:'energy',target:string,willing:boolean,damage:Energy}
   | {kind:'blur'}
@@ -1746,6 +1754,25 @@ export function augment(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Castin
         u.health.status==='dead'||!sight.touch(actor,choice.target)||!sight.clear(caster.position,u.position)) throw Error('TARGET')
       t.focus(actor,{kind:'begin',effect:t.id,expiresAt:f.time+3600})
       t.add(choice.target,{...timed(3600),kind:'energy',damage:choice.damage,focus:t.id})
+      break
+    }
+    case 'barkskin':
+    case 'greaterInvisibility':{
+      const {target}=choice
+      const u=t.get(target)
+      if(u.health.status==='dead'||!sight.touch(actor,target)||!sight.clear(caster.position,u.position))
+        throw Error('TARGET')
+      if(choice.kind==='barkskin'){
+        if(name!=='Barkskin'||choice.willing!==true) throw Error('TARGET')
+        if(!modern) t.focus(actor,{kind:'begin',effect:t.id,expiresAt:f.time+3600})
+        t.add(target,{...timed(3600),kind:'barkskin',...(!modern?{focus:t.id}:{})})
+      }else{
+        if(name!=='Greater Invisibility') throw Error('SPELL')
+        const id=c.index.progression['greater:invisible'][0]
+        t.focus(actor,{kind:'begin',effect:t.id,expiresAt:f.time+60})
+        if(!u.statblock||!conditionImmune(c,u.statblock,id,{}))
+          t.add(target,{...timed(60),kind:'condition',id,focus:t.id,...(!modern?{concealsGear:true as const}:{})})
+      }
       break
     }
     case 'vision':{
