@@ -192,8 +192,62 @@ export function compileBurst(row:SourceRow,lines:string[],edition:Edition,condit
     effect:{kind:'damage',count,sides,damage,ignite:!!m[8],negate:false}}
 }
 
-export function compileTrait(row:SourceRow,lines:string[],edition:Edition):Trait|undefined{
+export function compileTrait(row:SourceRow,lines:string[],edition:Edition,prevention:ReadonlyMap<string,string>):Trait|undefined{
   const {name}=row
+  if(['Exalted Restoration','Demonic Restoration','Diabolical Restoration'].includes(name)){
+    assert.equal(edition,'2024')
+    const home=name==='Exalted Restoration'?'Mount Celestia':name==='Demonic Restoration'?'Abyss':'Nine Hells'
+    const place=home==='Mount Celestia'?home:'the '+home
+    const remains=home==='Abyss'?'ichor':home==='Nine Hells'?'sulfurous smoke':'none'
+    const fate=remains==='ichor'?'dissolves into ichor':remains==='none'?'disappears':'disappears in sulfurous smoke'
+    const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
+    assert(text.startsWith(name+'. If the ')&&text.endsWith(' dies outside '+place+', its body '+fate+
+      ', and it gains a new body instantly, reviving with all its Hit Points somewhere in '+place+'.'))
+    return {kind:'restoration',home,remains}
+  }
+  if(['Rejuvenation','Fiendish Restoration','Celestial Restoration'].includes(name)){
+    const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
+    if(text.includes('the naga')){
+      const celestial=name==='Celestial Restoration'
+      assert.equal(edition==='2014',name==='Rejuvenation')
+      assert.equal(text,name+'. '+(celestial?
+        'If the naga dies, it returns to life in 1d6 days and regains all its Hit Points unless Dispel Evil and Good is cast on its remains.':
+        'If it dies, the naga returns to life in 1d6 days and regains all its '+(edition==='2014'?'hit points':'Hit Points')+
+        '. Only a '+(edition==='2014'?'wish':'Wish')+' spell can prevent this trait from functioning.'))
+      const prevent=celestial?'Dispel Evil and Good':'Wish'
+      const spell=prevention.get(prevent)
+      assert(spell)
+      return {kind:'naga',prevent,spell}
+    }
+  }
+  if(name==='Rejuvenation'||name==='Eldritch Restoration'){
+    const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
+    if(name==='Eldritch Restoration'){
+      assert.equal(edition,'2024')
+      assert.equal(text,'Eldritch Restoration. If destroyed, the aboleth gains a new body in 5d10 days, reviving with all its Hit Points in the Far Realm or another location chosen by the GM.')
+      return {kind:'rebuild',anchor:'Far Realm',dice:5}
+    }
+    assert.equal(edition,'2014')
+    const lich=text.includes('phylactery')
+    assert.equal(text,lich?
+      'Rejuvenation. If it has a phylactery, a destroyed lich gains a new body in 1d10 days, regaining all its hit points and becoming active again. The new body appears within 5 feet of the phylactery.':
+      'Rejuvenation. A destroyed mummy lord gains a new body in 24 hours if its heart is intact, regaining all its hit points and becoming active again. The new body appears within 5 feet of the mummy lord’s heart.')
+    return {kind:'rebuild',anchor:lich?'phylactery':'heart',dice:lich?1:0}
+  }
+  if(name==='Hellish Restoration'){
+    assert.equal(edition,'2024')
+    assert.equal(lines.slice(...row.span).join(' ').replaceAll('- ',''),
+      'Hellish Restoration. If the lemure dies in the Nine Hells, it revives with all its Hit Points in 1d10 days unless it is killed by a creature under the effects of a Bless spell or its remains are sprinkled with Holy Water.')
+    const bless=prevention.get('Bless'),water=prevention.get('Holy Water')
+    assert(bless&&water)
+    return {kind:'hellish',bless,water}
+  }
+  if(name==='Undead Restoration'){
+    assert.equal(edition,'2024')
+    assert.equal(lines.slice(...row.span).join(' ').replaceAll('- ',''),
+      'Undead Restoration. If destroyed, the mummy gains a new body in 24 hours if its heart is intact, reviving with all its Hit Points. The new body appears in an unoccupied space within the mummy’s lair. The heart is a Tiny object that has AC 17, HP 10, and Immunity to all damage except Fire.')
+    return {kind:'undeadReturn',ac:17,hp:10,size:'Tiny'}
+  }
   if(name==='Freeze'){
     assert.equal(lines.slice(...row.span).join(' '),edition==='2014'?
       'Freeze. If the elemental takes cold damage, it partially freezes; its speed is reduced by 20 feet until the end of its next turn.':

@@ -70,6 +70,12 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
   }
   const dressing=edition==='2014'?tableRows.get(sorted.find(r=>r.category==='table'&&r.name==='Donning and Doffing Armor')!.id):undefined
   if(edition==='2014') assert.equal(dressing?.length,4)
+  const prevention=new Map<string,string>()
+  for(const row of sorted) if(row.category==='spell'&&['Wish','Dispel Evil and Good','Bless'].includes(row.name)||
+    row.category==='gear'&&row.name==='Holy Water'){
+    assert(!prevention.has(row.name))
+    prevention.set(row.name,row.id)
+  }
   const conditionIds=new Map(sorted.filter(r=>r.category==='condition').map(r=>[r.name.split(' ')[0],r.id]))
   const skillIds=new Map(sorted.filter(r=>r.category==='skill').map(r=>[r.name,r.id]))
   assert.equal(skillIds.size,18)
@@ -189,7 +195,15 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,strike}
       continue
     }
-    const trait=row.name==='Death Burst'?compileBurst(row,lines,edition,conditionIds):compileTrait(row,lines,edition)
+    const trait=row.name==='Death Burst'?compileBurst(row,lines,edition,conditionIds):compileTrait(row,lines,edition,prevention)
+    if(trait?.kind==='hellish') for(const id of [trait.bless,trait.water]){
+      put(index.dependencies,row.id,id)
+      put(index.reverse,id,row.id)
+    }
+    if(trait?.kind==='naga'){
+      put(index.dependencies,row.id,trait.spell)
+      put(index.reverse,trait.spell,row.id)
+    }
     if(trait?.kind==='burst'&&trait.effect.kind==='blind'){
       put(index.dependencies,row.id,trait.effect.condition)
       put(index.reverse,trait.effect.condition,row.id)

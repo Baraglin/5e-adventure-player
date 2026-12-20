@@ -45,6 +45,9 @@ export type Unit={
   ammunition?:Ammunition,expended?:Ammunition,throwables?:Record<string,number>,
   berries?:{source:string,count:number,expires:number}[],inertBerries?:number,nourishedDay?:number,
   nutrition?:Nutrition,exhaustionLoss?:number,regenerationBlocked?:boolean,insideObject?:boolean,
+  heartHP?:number,restoration?:{kind:'rebuilding',at:number,anchor:Anchor}|{kind:'rebuilt',body:{location:string,position:Point,
+    statblock:string,health:Health,at:number}}|{kind:'waiting',at:number,prevent:string}|{kind:'prevented'}|{kind:'homeDeath'}|{kind:'departed',remains:'ichor'|'sulfurous smoke'|'none',
+    body:{plane:HomePlane,location:string,statblock:string,health:Health,at:number}},
   burstSpent?:true,wakeAt?:number,diedAt?:number,diamonds?:Record<string,number>,deathModifier?:number,
   falling?:{feet:number,remaining:number,round?:number,slow?:boolean,expires?:number},
   size?:typeof sizes[number],strengthSave?:number,hero?:Hero,discharged?:string,relentlessSpent?:true,spikesSpent?:number,legendary?:{spent:number,round:number,turn:number},
@@ -180,7 +183,11 @@ export function syncMaximum(c:Catalog,u:Unit){
 
 type DamageOrigin={types:Damage[],holyWater?:boolean}
 type FearSave={modifier:number,advantage:boolean,disadvantage:boolean,save?:Evidence}
+type Anchor='lair'|'heart'|'phylactery'|'Far Realm'
+type Placement={location:string,position:Point}&(
+  {anchor:'lair',unoccupied:true,inLair:true}|{anchor:'Far Realm',choice:'Far Realm'|'GM'}|{anchor:'heart'|'phylactery',origin:Point})
 type Boundary={
+  placements?:ReadonlyMap<string,Placement>,
   // Legacy paralysis saves are optional. Key by the current effect index.
   breathSaves?:ReadonlyMap<number,Evidence>,
   fear?:ReadonlyMap<string,FearSave&{visible:boolean}>,
@@ -193,7 +200,7 @@ export class Transition {
   readonly catalog:Catalog
   readonly id:string
   readonly run?:Frame['run']
-  constructor(c:Catalog,previous:Frame,revision:number,burstActor?:string){
+  constructor(c:Catalog,previous:Frame,revision:number,burstActor?:string,restoreActor?:string){
     if(previous.revision!==revision) throw Error('STALE')
     bounded(revision,0,Number.MAX_SAFE_INTEGER-1)
     if(c.index.edition!==c.rules.edition||c.index.source!==c.rules.source||previous.battle.source!==c.index.source)
@@ -206,7 +213,7 @@ export class Transition {
     bounded(keys.length,1,256)
     if(previous.battle.actors.length!==keys.length||new Set(previous.battle.actors.map(x=>x.id)).size!==keys.length)
       throw Error('ROSTER')
-    let pending:string|undefined
+    let pending:string|undefined,restore=false
     for(const a of previous.battle.actors){
       const u=unit(previous,a.id)
       bounded(u.effects.length,0,128)
@@ -235,10 +242,15 @@ export class Transition {
       }
       validateHealth(u.health)
       // Initiative order breaks simultaneous ties. A chain consumes at most one event per corpse.
-      if(!pending&&u.health.status==='dead'&&u.diedAt!==undefined&&!u.burstSpent&&u.statblock&&
-        resolveSource(c.index,c.index.edition,u.statblock,c.load).creature?.traits.burst) pending=a.id
+      if(!pending&&u.health.status==='dead'&&u.diedAt!==undefined&&u.statblock){
+        const traits=resolveSource(c.index,c.index.edition,u.statblock,c.load).creature?.traits
+        if(traits?.burst&&!u.burstSpent) pending=a.id
+        else if((traits?.restoration||traits?.naga||traits?.hellish||traits?.undeadReturn||traits?.rebuild)&&!u.restoration){pending=a.id;restore=true}
+      }
     }
-    if(pending!==burstActor) throw Error(pending?'BURST_PENDING:'+pending:'NO_BURST')
+    if(restore&&(restoreActor!==pending||burstActor!==undefined)) throw Error('RESTORATION_PENDING:'+pending)
+    if(!restore&&restoreActor!==undefined) throw Error('NO_RESTORATION')
+    if(!restore&&pending!==burstActor) throw Error(pending?'BURST_PENDING:'+pending:'NO_BURST')
     this.catalog=c
     this.frame=structuredClone(previous)
     this.run=this.frame.run
@@ -281,7 +293,7 @@ export class Transition {
   refresh(actor:string){
     const u=this.get(actor)
     if(u.health.status!=='stable') delete u.wakeAt
-    if(u.health.status!=='dead'){delete u.diedAt;delete u.burstSpent}
+    if(u.health.status!=='dead'){delete u.diedAt;delete u.burstSpent;delete u.restoration}
     const {status,speed,slowed}=this.view(actor)
     if(status.incapacitated) releaseBeyondReach(this,actor,true)
     if(status.incapacitated&&this.get(actor).focus) this.focus(actor,{kind:'incapacitated'})
@@ -486,7 +498,28 @@ export class Transition {
         recharge.id!==this.id+'/recharge'||recharge.faces.length!==1) throw Error('RECHARGE')
       if(bounded(recharge.faces[0],1,6)>=threshold) delete active.discharged
     }else if(recharge) throw Error('UNREQUESTED')
+    let placed=0
     for(const [key,u] of Object.entries(f.units)){
+      if(u.restoration?.kind==='rebuilding'&&u.restoration.at<=to){
+        const site=boundary.placements?.get(key)
+        if(!site||site.anchor!==u.restoration.anchor||typeof site.location!=='string'||
+          !site.location.trim()||site.location.length>256) throw Error('PLACEMENT:'+key)
+        if(site.anchor==='lair'){
+          distance(site.position,site.position)
+          if(site.unoccupied!==true||site.inLair!==true) throw Error('LAIR')
+        }else if(site.anchor==='Far Realm'){
+          distance(site.position,site.position)
+          if(!['Far Realm','GM'].includes(site.choice)) throw Error('REALM')
+        }else if(distance(site.origin,site.position)>5) throw Error('ANCHOR_RANGE')
+        u.restoration={kind:'rebuilt',body:{statblock:u.statblock!,at:u.restoration.at,
+          location:site.location,position:[...site.position],health:restoredHealth(u.health.maximum)}}
+        placed++
+      }
+      if(u.restoration?.kind==='waiting'&&u.restoration.at<=to){
+        u.health={...u.health,hp:u.health.maximum,status:'alive',successes:0,failures:0,temporary:0}
+        delete u.restoration
+        delete u.diedAt
+      }
       if(u.berries){
         if(this.catalog.index.edition==='2014') for(const batch of u.berries)
           if(batch.expires<=to) u.inertBerries=bounded((u.inertBerries??0)+batch.count,1,2147483647)
@@ -512,6 +545,7 @@ export class Transition {
         f.battle.actors.find(a=>a.id===key)!.reactionUsed=false
       if(endTurn) u.resources.turn={bonusSpell:false,otherThanActionCantrip:false,slotCast:false}
     }
+    if(placed!==(boundary.placements?.size??0)) throw Error('UNREQUESTED_PLACEMENT')
     for(const [key,unit] of Object.entries(f.units)){
       if(unit.health.status==='stable'&&unit.wakeAt!==undefined&&unit.wakeAt<=to) this.heal(key,1)
       this.refresh(key)
@@ -1697,10 +1731,137 @@ export function stabilize(c:Catalog,f:Frame,revision:number,sight:Sight,actor:st
 
 // The world owner establishes cause of death, soul availability and bodily
 // viability. The spell does not restore lost parts.
+function restoredHealth(maximum:number):Health{
+  const health:Health={status:'alive',hp:maximum,maximum,temporary:0,successes:0,failures:0}
+  validateHealth(health)
+  return health
+}
+
+// Input is resolved damage after attack adjudication. AC and immunity are
+// supplied by the same indexed heart profile, independent of the lord's HP.
+export function heartProfile(c:Catalog,f:Frame,actor:string){
+  const u=unit(f,actor)
+  if(!u.statblock||f.battle.source!==c.index.source) throw Error('HEART')
+  const id=resolveSource(c.index,c.index.edition,u.statblock,c.load).creature?.traits.undeadReturn
+  if(!id) throw Error('HEART')
+  const rule=resolveSource(c.index,c.index.edition,id,c.load).trait
+  if(rule?.kind!=='undeadReturn') throw Error('HEART')
+  return {ac:rule.ac,size:rule.size,hp:bounded(u.heartHP??rule.hp,0,rule.hp)}
+}
+
+export function damageHeart(c:Catalog,f:Frame,revision:number,actor:string,type:Damage,amount:number){
+  const t=new Transition(c,f,revision)
+  const u=t.get(actor)
+  const {hp}=heartProfile(c,f,actor)
+  if(!hp||!damageTypes.includes(type)) throw Error('HEART_DAMAGE')
+  bounded(amount,0,2147483647)
+  u.heartHP=type==='Fire'?Math.max(0,hp-amount):hp
+  if(!u.heartHP&&u.restoration?.kind==='rebuilding') u.restoration={kind:'prevented'}
+  return t.frame
+}
+
+export function mummyReturn(c:Catalog,f:Frame,revision:number,actor:string){
+  const t=new Transition(c,f,revision,undefined,actor)
+  const u=t.get(actor)
+  u.restoration=heartProfile(c,f,actor).hp?{kind:'rebuilding',anchor:'lair',
+    at:bounded(u.diedAt!+86400,f.time+1,Number.MAX_SAFE_INTEGER)}:{kind:'prevented'}
+  return t.frame
+}
+
+export function rebuildBody(c:Catalog,f:Frame,revision:number,actor:string,
+  cause:{anchor:'heart'|'phylactery',intact:boolean}|{anchor:'Far Realm'},proof?:Evidence){
+  const t=new Transition(c,f,revision,undefined,actor)
+  const u=t.get(actor)
+  const id=resolveSource(c.index,c.index.edition,u.statblock!,c.load).creature?.traits.rebuild
+  if(!id) throw Error('REBUILD')
+  const rule=resolveSource(c.index,c.index.edition,id,c.load).trait
+  if(rule?.kind!=='rebuild'||rule.anchor!==cause.anchor||
+    cause.anchor!=='Far Realm'&&typeof cause.intact!=='boolean') throw Error('ANCHOR')
+  if(cause.anchor!=='Far Realm'&&!cause.intact){
+    if(proof) throw Error('UNREQUESTED')
+    u.restoration={kind:'prevented'}
+  }else{
+    const request={edition:c.index.edition,id:t.id+'/rebuild/'+actor,sides:10,quantity:rule.dice}
+    if(rule.dice&&!proof) return {kind:'roll',request} as const
+    if(proof&&(!rule.dice||proof.edition!==request.edition||proof.id!==request.id||
+      proof.faces.length!==rule.dice)) throw Error('REBUILD_BINDING')
+    let days=proof?0:1
+    if(proof) for(const face of proof.faces) days+=bounded(face,1,10)
+    const at=bounded(u.diedAt!+days*86400,f.time+1,Number.MAX_SAFE_INTEGER)
+    u.restoration={kind:'rebuilding',anchor:rule.anchor,at}
+  }
+  return {kind:'resolved',frame:t.frame} as const
+}
+
+export function timedReturn(c:Catalog,f:Frame,revision:number,actor:string,
+  cause:{kind:'naga'}|{kind:'hellish',inNineHells:boolean,killerBless:string|null},proof?:Evidence){
+  const t=new Transition(c,f,revision,undefined,actor)
+  const u=t.get(actor)
+  const id=resolveSource(c.index,c.index.edition,u.statblock!,c.load).creature?.traits[cause.kind]
+  if(!id) throw Error('RETURN_CAUSE')
+  const rule=resolveSource(c.index,c.index.edition,id,c.load).trait
+  if(rule?.kind!=='naga'&&rule?.kind!=='hellish') throw Error('RETURN_CAUSE')
+  if(rule.kind==='hellish'){
+    if(cause.kind!=='hellish'||typeof cause.inNineHells!=='boolean'||
+      cause.killerBless!==null&&cause.killerBless!==rule.bless) throw Error('KILLER')
+    if(!cause.inNineHells||cause.killerBless!==null){
+      if(proof) throw Error('UNREQUESTED')
+      u.restoration={kind:'prevented'}
+      return {kind:'prevented',frame:t.frame} as const
+    }
+  }
+  const request={edition:c.index.edition,id:t.id+'/return/'+actor,sides:rule.kind==='hellish'?10:6,quantity:1}
+  if(!proof) return {kind:'roll',request} as const
+  if(proof.id!==request.id||proof.edition!==request.edition||proof.faces.length!==1) throw Error('RETURN_BINDING')
+  const at=bounded(u.diedAt!+86400*bounded(proof.faces[0],1,request.sides),f.time+1,Number.MAX_SAFE_INTEGER)
+  u.restoration={kind:'waiting',at,prevent:rule.kind==='hellish'?rule.water:rule.spell}
+  return {kind:'scheduled',frame:t.frame} as const
+}
+
+// Consumes a resolved spell or holy water event targeting this death.
+export function preventReturn(c:Catalog,f:Frame,revision:number,actor:string,
+  event:{source:string,target:'remains'|'preventReturn'}){
+  const t=new Transition(c,f,revision)
+  const u=t.get(actor)
+  const pending=u.restoration
+  if(pending?.kind!=='waiting'||pending.at<=f.time||event.source!==pending.prevent||
+    event.target!==(resolveSource(c.index,c.index.edition,event.source,c.load).name==='Wish'?'preventReturn':'remains'))
+    throw Error('PREVENTION')
+  u.restoration={kind:'prevented'}
+  return t.frame
+}
+
+type HomePlane='Abyss'|'Nine Hells'|'Mount Celestia'
+// The local initiative slot is a tombstone. Only the new planar body is alive.
+export function planarRestoration(c:Catalog,f:Frame,revision:number,actor:string,
+  world:{deathPlane:HomePlane|'other',destination:null|{plane:HomePlane,location:string}}){
+  const t=new Transition(c,f,revision,undefined,actor)
+  const u=t.get(actor)
+  const statblock=u.statblock!
+  const id=resolveSource(c.index,c.index.edition,statblock,c.load).creature?.traits.restoration
+  if(!id) throw Error('PLANE')
+  const rule=resolveSource(c.index,c.index.edition,id,c.load).trait
+  if(rule?.kind!=='restoration'||c.index.edition!=='2024'||
+    !['Abyss','Nine Hells','Mount Celestia','other'].includes(world.deathPlane)) throw Error('PLANE')
+  const dest=world.destination
+  if(world.deathPlane===rule.home){
+    if(dest!==null) throw Error('HOME_DEATH')
+    u.restoration={kind:'homeDeath'}
+  }else{
+    if(!dest||dest.plane!==rule.home||typeof dest.location!=='string'||dest.location.length>256||
+      !dest.location.trim()) throw Error('DESTINATION')
+    const health=restoredHealth(u.health.maximum)
+    u.restoration={kind:'departed',remains:rule.remains,
+      body:{plane:rule.home,location:dest.location,statblock,at:u.diedAt!,health}}
+  }
+  return t.frame
+}
+
 export function revivify(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Casting,target:string,
   ruling:{oldAge:boolean,canReturn:boolean,diamonds:string[]}){
   const t=new Transition(c,f,revision)
   const u=t.get(target)
+  if(u.restoration?.kind==='departed'||u.restoration?.kind==='rebuilt') throw Error('NO_BODY')
   if(u.frozenStatue) throw Error('THAW_RULING')
   if(u.health.status!=='dead'||u.diedAt===undefined||f.time-bounded(u.diedAt,0,f.time)>60||
     !sight.touch(cmd.actor,target)||!sight.clear(t.get(cmd.actor).position,u.position)) throw Error('TARGET')

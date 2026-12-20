@@ -57,6 +57,11 @@ export type Defense={
   when:'always'|'nonmagical'|'notSilvered'|'notAdamantine'|'stoneskin'|'blessed'|'goodMagic'|'mindBlank'
 }
 export type Trait=
+  | {kind:'rebuild',anchor:'heart'|'phylactery'|'Far Realm',dice:0|1|5}
+  | {kind:'hellish',bless:string,water:string}
+  | {kind:'undeadReturn',ac:17,hp:10,size:'Tiny'}
+  | {kind:'naga',spell:string,prevent:'Wish'|'Dispel Evil and Good'}
+  | {kind:'restoration',home:'Abyss'|'Nine Hells'|'Mount Celestia',remains:'ichor'|'sulfurous smoke'|'none'}
   | {kind:'magic'|'pack'|'amphibious'|'flyby'|'siege'|'enchanted'}
   | {kind:'saveEdge',against:'brave'|'devotion'|'footing'|'cunning'|'resilience'}
   | {kind:'jump',mode:'running'|'bonus',range:number,cost:number}

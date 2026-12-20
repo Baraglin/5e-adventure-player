@@ -18,6 +18,26 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
     assert.equal(get(id).creature?.traits[kind],key)
     counts[kind]=(counts[kind]??0)+1
     switch(kind){
+      case 'restoration':
+        assert(source.includes('outside '+(row.trait.home==='Mount Celestia'?'':'the ')+row.trait.home))
+        assert(source.includes('instantly, reviving with all its Hit Points'))
+        break
+      case 'undeadReturn':
+        assert(source.includes('AC 17, HP 10'))
+        break
+      case 'hellish':
+        assert.equal(get(row.trait.bless).name,'Bless')
+        assert.equal(get(row.trait.water).name,'Holy Water')
+        break
+      case 'naga':
+        assert.equal(get(row.trait.spell).name,row.trait.prevent)
+        assert(index.dependencies[key].includes(row.trait.spell)&&index.reverse[row.trait.spell].includes(key))
+        assert(source.includes('1d6 days')&&source.toLowerCase().includes(row.trait.prevent.toLowerCase()))
+        break
+      case 'rebuild':
+        assert(source.includes(row.trait.anchor))
+        assert(source.includes(row.trait.dice?row.trait.dice+'d10 days':'24 hours'))
+        break
       case 'freeze':
         assert(source.includes('20 feet'))
         break
@@ -251,7 +271,7 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
     }
   }
   assert.deepEqual(counts,index.edition==='2014'?
-    {freeze:1,burst:5,jump:1,evasion:1,saveEdge:9,relentless:3,regeneration:5,incorporeal:5,swarm:6,stone:5,appearance:15,illumination:4,sun:7,reactive:1,parry:6,ice:3,devil:8,echo:5,webSense:4,amorphous:4,frenzy:5,leap:4,web:6,siege:4,enchanted:12,flyby:3,magic:31,pack:16,keen:48,spider:11,amphibious:30,water:9,breath:8,legendary:23}:
-    {freeze:1,bloodied:3,burst:5,jump:7,evasion:1,regeneration:4,incorporeal:5,swarm:7,illumination:5,sun:5,reactive:1,parry:7,ice:4,amorphous:4,frenzy:1,leap:3,web:5,siege:4,flyby:7,magic:34,pack:18,spider:15,amphibious:31,water:9,breath:6,legendary:32})
+    {rebuild:2,naga:2,freeze:1,burst:5,jump:1,evasion:1,saveEdge:9,relentless:3,regeneration:5,incorporeal:5,swarm:6,stone:5,appearance:15,illumination:4,sun:7,reactive:1,parry:6,ice:3,devil:8,echo:5,webSense:4,amorphous:4,frenzy:5,leap:4,web:6,siege:4,enchanted:12,flyby:3,magic:31,pack:16,keen:48,spider:11,amphibious:30,water:9,breath:8,legendary:23}:
+    {hellish:1,undeadReturn:1,rebuild:1,naga:2,restoration:15,freeze:1,bloodied:3,burst:5,jump:7,evasion:1,regeneration:4,incorporeal:5,swarm:7,illumination:5,sun:5,reactive:1,parry:7,ice:4,amorphous:4,frenzy:1,leap:3,web:5,siege:4,flyby:7,magic:34,pack:18,spider:15,amphibious:31,water:9,breath:6,legendary:32})
   return counts
 }

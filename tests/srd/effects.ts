@@ -25,7 +25,7 @@ import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {saveHit,deathGlare,teleportBurst,holyBurst,clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
-import {checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
+import {heartProfile,damageHeart,mummyReturn,rebuildBody,timedReturn,preventReturn,planarRestoration,checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 import {initiative} from '../../src/domain/srd/combat.ts'
 
@@ -1306,6 +1306,140 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.equal(project(c,again,'a').speed,10)
         assert.equal(project(c,advance(again,0,true),'a').speed,30)
         verified.set(id,'hit')
+      }
+      if(row.trait.kind==='hellish'||row.trait.kind==='undeadReturn'){
+        const start=structuredClone(base)
+        start.units.b.statblock=String(row.data.parent)
+        const tx=new Transition(c,start,0)
+        tx.hit('b',900,false)
+        const f=tx.frame
+        if(row.trait.kind==='hellish'){
+          const cause={kind:'hellish',inNineHells:true,killerBless:null} as const
+          const key=spell('Bless').id
+          for(const input of [{...cause,inNineHells:false},{...cause,killerBless:key}]){
+            const result=timedReturn(c,f,1,'b',input)
+            assert(result.kind==='prevented')
+            assert.equal(advance(result.frame,f.time+864000).units.b.health.status,'dead')
+          }
+          assert.equal(timedReturn(c,f,1,'b',cause).request?.sides,10)
+          const scheduled=timedReturn(c,f,1,'b',cause,{edition,id:'event/1/return/b',faces:[10]})
+          assert(scheduled.kind==='scheduled')
+          const before=advance(scheduled.frame,f.time+863999)
+          assert.equal(before.units.b.health.status,'dead')
+          assert.equal(advance(before,f.time+864000).units.b.health.hp,start.units.b.health.maximum)
+          assert.throws(()=>preventReturn(c,before,3,'b',{source:key,target:'remains'}),/PREVENTION/)
+          const stopped=preventReturn(c,before,3,'b',{source:row.trait.water,target:'remains'})
+          assert.equal(advance(stopped,f.time+864000).units.b.health.status,'dead')
+          verified.set(id,'timedReturn')
+        }else{
+          const at=f.time+86400
+          const pending=mummyReturn(c,f,1,'b')
+          assert.deepEqual(heartProfile(c,pending,'b'),{ac:17,hp:10,size:'Tiny'})
+          const immune=damageHeart(c,pending,2,'b','Cold',100)
+          assert.equal(immune.units.b.heartHP,10)
+          const burnt=damageHeart(c,immune,3,'b','Fire',9)
+          assert.equal(burnt.units.b.heartHP,1)
+          const destroyed=damageHeart(c,burnt,4,'b','Fire',1)
+          assert.equal(advance(destroyed,at).units.b.restoration?.kind,'prevented')
+          const before=advance(burnt,at-1)
+          assert.throws(()=>advance(before,at),/PLACEMENT/)
+          const tr=new Transition(c,before,before.revision)
+          tr.advance(at,false,undefined,[],undefined,{placements:new Map([['b',
+            {anchor:'lair',location:'tomb',position:[30,0,0],unoccupied:true,inLair:true}]])})
+          const restored=tr.frame.units.b.restoration
+          assert(restored?.kind==='rebuilt')
+          assert.equal(restored.body.health.hp,start.units.b.health.maximum)
+          assert.equal(restored.body.at,at)
+          verified.set(id,'mummyReturn')
+        }
+      }
+      if(row.trait.kind==='rebuild'){
+        const start=structuredClone(base)
+        const owner=get(String(row.data.parent))
+        start.units.b.statblock=owner.id
+        const tx=new Transition(c,start,0)
+        tx.hit('b',900,false)
+        const f=tx.frame
+        const anchor=modern?'Far Realm':owner.name==='Lich'?'phylactery':'heart'
+        const cause={anchor,intact:true} as const
+        const faces=modern?[1,2,3,4,10]:anchor==='heart'?[]:[9]
+        const proof={edition,id:'event/1/rebuild/b',faces}
+        if(!modern){
+          const stopped=rebuildBody(c,f,1,'b',{anchor:anchor as 'heart'|'phylactery',intact:false})
+          assert(stopped.kind==='resolved'&&stopped.frame.units.b.restoration?.kind==='prevented')
+        }
+        if(faces.length) assert.equal(rebuildBody(c,f,1,'b',cause).request?.quantity,faces.length)
+        assert.throws(()=>rebuildBody(c,f,1,'b',cause,{...proof,faces:[11]}))
+        const pending=rebuildBody(c,f,1,'b',cause,faces.length?proof:undefined)
+        assert(pending.kind==='resolved')
+        const at=f.time+(modern?20:anchor==='heart'?1:9)*86400
+        const before=advance(pending.frame,at-1)
+        assert.throws(()=>advance(before,at),/PLACEMENT/)
+        const place=(x:number)=>{
+          const tr=new Transition(c,before,before.revision)
+          const site={anchor,location:'crypt',position:[x,0,0],origin:[0,0,0],choice:'GM'} as const
+          tr.advance(at,false,undefined,[],undefined,{placements:new Map([['b',site]])})
+          return tr.frame.units.b.restoration
+        }
+        if(!modern) assert.throws(()=>place(6),/ANCHOR_RANGE/)
+        const restored=place(modern?100:5)
+        assert(restored?.kind==='rebuilt')
+        assert.equal(restored.body.health.hp,start.units.b.health.maximum)
+        assert.equal(restored.body.at,at)
+        assert.equal(restored.body.statblock,owner.id)
+        verified.set(id,'rebuildBody')
+      }
+      if(row.trait.kind==='naga'){
+        const start=structuredClone(base)
+        start.units.b.statblock=String(row.data.parent)
+        const tx=new Transition(c,start,0)
+        tx.hit('b',900,false)
+        const f=tx.frame
+        const request=timedReturn(c,f,1,'b',{kind:'naga'})
+        assert.deepEqual(request,{kind:'roll',request:{edition,id:'event/1/return/b',quantity:1,sides:6}})
+        const schedule=(face:number)=>timedReturn(c,f,1,'b',{kind:'naga'},{edition,id:'event/1/return/b',faces:[face]})
+        assert.throws(()=>schedule(7))
+        for(const day of [1,6]){
+          const pending=schedule(day)
+          assert(pending.kind==='scheduled')
+          const at=f.time+86400*day
+          const before=advance(pending.frame,at-1)
+          assert.equal(before.units.b.health.status,'dead')
+          const alive=advance(before,at)
+          assert.equal(alive.units.b.health.hp,start.units.b.health.maximum)
+          assert.equal(alive.units.b.health.status,'alive')
+          assert(!alive.units.b.restoration)
+          const celestial=row.name==='Celestial Restoration'
+          const spellId=spell(celestial?'Dispel Evil and Good':'Wish').id
+          assert.throws(()=>preventReturn(c,before,before.revision,'b',{source:spellId,target:celestial?'preventReturn':'remains'}),/PREVENTION/)
+          const stopped=preventReturn(c,before,before.revision,'b',{source:spellId,target:celestial?'remains':'preventReturn'})
+          assert.equal(advance(stopped,at).units.b.health.status,'dead')
+        }
+        verified.set(id,'timedReturn')
+      }
+      if(row.trait.kind==='restoration'){
+        assert(modern)
+        const start=structuredClone(base)
+        const statblock=String(row.data.parent)
+        start.units.b.statblock=statblock
+        const tx=new Transition(c,start,0)
+        tx.hit('b',900,false)
+        const f=tx.frame
+        const plane=row.name==='Demonic Restoration'?'Abyss':row.name==='Diabolical Restoration'?'Nine Hells':'Mount Celestia'
+        const destination={plane,location:'gate'} as const
+        assert.throws(()=>advance(f,1),/RESTORATION_PENDING:b/)
+        assert.throws(()=>planarRestoration(c,f,1,'b',{deathPlane:plane,destination}),/HOME_DEATH/)
+        assert.throws(()=>planarRestoration(c,f,1,'b',{deathPlane:'other',destination:null}),/DESTINATION/)
+        const local=planarRestoration(c,f,1,'b',{deathPlane:plane,destination:null})
+        assert.equal(local.units.b.health.status,'dead')
+        assert.deepEqual(local.units.b.restoration,{kind:'homeDeath'})
+        const away=planarRestoration(c,f,1,'b',{deathPlane:'other',destination})
+        const maximum=start.units.b.health.maximum
+        assert.deepEqual(away.units.b.restoration,{kind:'departed',remains:plane==='Abyss'?'ichor':plane==='Nine Hells'?'sulfurous smoke':'none',
+          body:{plane,location:'gate',statblock,at:start.time,health:{hp:maximum,maximum,status:'alive',temporary:0,successes:0,failures:0}}})
+        assert.throws(()=>planarRestoration(c,away,2,'b',{deathPlane:'other',destination}),/NO_RESTORATION/)
+        assert(!f.units.b.restoration)
+        verified.set(id,'planarRestoration')
       }
       if(row.trait.kind==='burst'){
         const monster=get(String(row.data.parent)).name
