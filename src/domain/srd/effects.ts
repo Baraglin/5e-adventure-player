@@ -53,7 +53,7 @@ export type Unit={
   resources:Resources,ready:{spell:string,classId:string,modifier:number}[],
   constitutionSave:number,exhaustion:number,saveAdvantage:boolean,saveDisadvantage:boolean
 }
-export type Frame={pounce?:{actor:string,target:string,action:string},chargeTargets?:string[],run?:{actor:string,from:Point},slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
+export type Frame={raisedHoods?:string[],pounce?:{actor:string,target:string,action:string},chargeTargets?:string[],run?:{actor:string,from:Point},slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
   light?:{instance:string,hand?:'left'|'right'}[],extra?:boolean},loadedShots?:string[],landings?:{weapon:string,actor:string,at:Point,hp?:number}[],bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
 export type Sight={sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
@@ -199,6 +199,7 @@ export class Transition {
     if(c.index.edition!==c.rules.edition||c.index.source!==c.rules.source||previous.battle.source!==c.index.source)
       throw Error('EDITION')
     bounded(previous.time,0,Number.MAX_SAFE_INTEGER)
+    bounded(previous.raisedHoods?.length??0,0,256)
     bounded(Object.keys(previous.bags??{}).length,0,256)
     bounded(Object.keys(previous.objects??{}).length,0,256)
     const keys=Object.keys(previous.units)

@@ -732,6 +732,16 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
           const scores=[...body.matchAll(/\b(2[13579])\b/g)].map(m=>Number(m[1]))
           assert.deepEqual(scores,[21,23,25,27,29])
           index.items[id]={kind:'belt',scores}
+        }else if(name==='Cloak of the Manta Ray'){
+          const words=body.replaceAll('- ','')
+          assert(/breathe underwater/.test(words)&&/swim(ming)? speed of 60 feet/i.test(words))
+          assert.equal(body.includes('Pulling the hood up or down requires an action'),edition==='2014')
+          index.items[id]={kind:'manta',speed:60,attune:edition==='2024'}
+        }else if(name==='Gloves of Swimming and Climbing'){
+          const words=body.replaceAll('- ','')
+          assert(words.includes('+5 bonus to Strength (Athletics) checks made to climb or swim'))
+          assert(words.includes(edition==='2024'?'Climb Speed and a Swim Speed equal to your Speed':'climbing and swimming don’t cost you extra movement'))
+          index.items[id]={kind:'aquaticGloves',grantSpeed:edition==='2024',bonus:5}
         }else if(name==='Ring of Swimming'){
           assert(/swim(ming)? speed of 40 feet/i.test(body))
           index.items[id]={kind:'swimming',speed:40}
@@ -760,7 +770,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
           assert(doses.every(d=>d.count>0&&d.count<=10&&d.bonus<=20))
           index.items[id]={kind:'potion',doses}
         }
-        if(index.items[id]&&['night','swimming','silent'].includes(index.items[id].kind)) assert(!data.attunementMention)
+        if(index.items[id]&&(['night','swimming','silent'].includes(index.items[id].kind)||name==='Cloak of the Manta Ray'&&edition==='2014')) assert(!data.attunementMention)
         else if(index.items[id]&&index.items[id].kind!=='resistance'&&index.items[id].kind!=='study'&&data.itemType!=='Potion') assert(/requires attunement/i.test(body))
         break
       }

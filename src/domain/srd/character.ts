@@ -194,8 +194,8 @@ export function character(catalog:Catalog,edition:Edition) {
     return {...result,original:result.face,face:10,total,success:total>=test.target}
   }
   function skillTest(state:Progression,id:string,training:Training,
-    test:Omit<Test,'op'|'modifier'|'purpose'>,evidence?:Evidence,options?:{jack:boolean,reliable:boolean}){
-    const modifier=skill(state,id,training)
+    test:Omit<Test,'op'|'modifier'|'purpose'>,evidence?:Evidence,options?:{jack:boolean,reliable:boolean,athleticsGear?:5}){
+    const modifier=skill(state,id,training)+(options?.athleticsGear??0)
     if(options) return abilityCheck(state,{...options,kind:'skill',proficient:training!=='none'},{...test,modifier},evidence)
     return execute(rules,edition,{...test,op:'d20',purpose:'ability',modifier},evidence)
   }

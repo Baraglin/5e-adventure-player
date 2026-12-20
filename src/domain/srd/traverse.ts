@@ -16,6 +16,27 @@ type Route={
     disadvantage:boolean,fearVisible:boolean}
 }
 
+type Gear=NonNullable<Route['gear']>
+export function travelBenefits(c:Catalog,f:Frame,actor:string,gear:Gear){
+  return travelGear(c,actor,gear.worn,gear.bonds,{darkvision:project(c,f,actor).darkvision,
+    swimSpeed:0,slippery:gear.slippery,movingSilently:false,raised:f.raisedHoods})
+}
+
+export function mantaHood(c:Catalog,f:Frame,revision:number,actor:string,gear:Gear,instance:string,up:boolean){
+  const t=new Transition(c,f,revision)
+  travelBenefits(c,f,actor,gear)
+  const worn=gear.worn.find(e=>e.instance===instance)
+  const raised=t.frame.raisedHoods??=[]
+  if(!worn||c.index.edition!=='2014'||c.index.items[worn.item]?.kind!=='manta'||
+    typeof up!=='boolean'||raised.includes(instance)===up) throw Error('HOOD')
+  t.action(actor,'action')
+  if(up){
+    bounded(raised.length,0,255)
+    raised.push(instance)
+  }else raised.splice(raised.indexOf(instance),1)
+  return t.frame
+}
+
 // The world provides one homogeneous segment, any intrinsic movement speed
 // in use, and the explicit GM decision on slippery surfaces or rough water.
 export function traverse(c:Catalog,f:Frame,revision:number,actor:string,path:Route,proof?:Evidence){
@@ -26,19 +47,18 @@ export function traverse(c:Catalog,f:Frame,revision:number,actor:string,path:Rou
   const keys=c.index.progression['travel:'+mode]
   if(keys?.length!==1||!['Climbing','Swimming'].includes(mode)) throw Error('MODE')
   resolveSource(c.index,c.rules.edition,keys[0],c.load)
-  const gear=path.gear&&travelGear(c,actor,path.gear.worn,path.gear.bonds,
-    {darkvision:view.darkvision,swimSpeed:0,slippery:path.gear.slippery,movingSilently:false})
+  const gear=path.gear&&travelBenefits(c,f,actor,path.gear)
   const spider=(view.spider||!!gear?.spider)&&mode==='Climbing'
 
   if(!view.speed||view.status.has('Prone')||distance(u.position,destination)>feet) throw Error('MOVEMENT')
-  const special=Math.max(mode==='Swimming'?gear?.swimSpeed??0:0,
+  const special=Math.max(gear?.grantSpeed?view.speed:0,mode==='Swimming'?gear?.swimSpeed??0:0,
     path.specialSpeed===null?0:bounded(path.specialSpeed,1,2147483647))
   const natural=mode==='Climbing'&&u.statblock&&spiderClimb(c,u.statblock,special>0)
   const ice=mode==='Climbing'&&u.statblock&&iceWalk(c,u.statblock)
   if(path.requiresAdhesion&&!spider&&!natural) throw Error('SURFACE')
-  const speed=spider?Math.max(special,view.speed):special||view.speed
+  const speed=spider||gear?.gloves?Math.max(special,view.speed):special||view.speed
   const battle=turn(c,f.battle,{actor,speed,incapacitated:view.status.incapacitated},
-    {kind:'move',feet,difficult:path.difficult||!!path.frozen&&!ice,unspecialized:!special&&!spider})
+    {kind:'move',feet,difficult:path.difficult||!!path.frozen&&!ice,unspecialized:!special&&!spider&&!gear?.gloves})
   if(check&&!natural&&!(ice&&path.frozen==='ice')){
     if(c.index.edition==='2024'&&check.dc!==15) throw Error('DC')
     const skills=c.index.progression['travel:Athletics']
@@ -50,9 +70,9 @@ export function traverse(c:Catalog,f:Frame,revision:number,actor:string,path:Rou
     let roll
     if(u.hero&&check.training!==null)
       roll=character(c,c.index.edition).skillTest(u.hero.training,skills[0],check.training,test,proof,
-        {jack:check.jack,reliable:check.reliable})
+        {jack:check.jack,reliable:check.reliable,athleticsGear:gear?.gloves||undefined})
     else if(!u.hero&&u.statblock&&check.training===null&&!check.jack&&!check.reliable)
-      roll=creatureSkill(c,u.statblock,skills[0],'bright',{...test,reliesOn:[]},proof)
+      roll=creatureSkill(c,u.statblock,skills[0],'bright',{...test,reliesOn:[],athleticsGear:gear?.gloves||undefined},proof)
     else throw Error('ATHLETICS')
     if(typeof roll!=='object') throw Error('ATHLETICS')
     if(!('success' in roll)) return {kind:'roll',request:roll} as const

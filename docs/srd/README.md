@@ -154,3 +154,5 @@ Acid Splash uses one or two nearby targets in 2014 and a five-foot sphere in 202
 For Color Spray in 2014, supply the eligible creatures in increasing HP order, explicitly breaking ties. One round expires at the start of the caster’s next turn. The 2024 version requests Constitution saves and ends at the end of that turn. Blindness/Deafness tracks repeat saves per affected target, optional in 2014 and mandatory in 2024.
 
 Goodberry consumption requires world-confirmed access to the holder’s batch. Interpret one day of nourishment as full food for the declared daily intake interval. Water remains separate. Report the matching day to `provision` before advancing to another intake interval. Legacy expiry leaves inert berries, while modern expiry removes them.
+
+Travel gear uses the current worn instances and bonds. Legacy Manta Ray hood changes cost an action and follow the item instance. Modern underwater breathing and the 60-foot swim speed require attunement. Attuned Swimming and Climbing gloves add five to relevant Athletics checks. They remove extra movement cost in 2014 and grant speeds equal to Speed in 2024.

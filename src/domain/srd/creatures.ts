@@ -83,7 +83,7 @@ export function senses(catalog:Catalog,id:string,context:{deafened:boolean,ratFo
 }
 
 export function creatureSkill(catalog:Catalog,id:string,skill:string,light:'bright'|'dim'|'dark',
-  test:Omit<Test,'op'|'purpose'|'modifier'>&{sunlight?:boolean,hidingInRock?:boolean,reliesOn:readonly ('sight'|'hearing'|'smell')[]},evidence?:Evidence){
+  test:Omit<Test,'op'|'purpose'|'modifier'>&{athleticsGear?:5,sunlight?:boolean,hidingInRock?:boolean,reliesOn:readonly ('sight'|'hearing'|'smell')[]},evidence?:Evidence){
   const {index,load,rules}=catalog
   const record=stats(catalog,id)
   const check=resolveSource(index,rules.edition,skill,load)
@@ -91,7 +91,7 @@ export function creatureSkill(catalog:Catalog,id:string,skill:string,light:'brig
   const abilities=resolveSource(index,rules.edition,id,load).data.abilities as Record<string,{modifier:number}>
   const base=abilities[String(check.data.ability).slice(0,3)].modifier
   const trained=record.skills[skill]
-  const modifier=(light==='bright'?undefined:trained?.lowLight)??trained?.bonus??base
+  const modifier=((light==='bright'?undefined:trained?.lowLight)??trained?.bonus??base)+(test.athleticsGear??0)
   const keen=trait(catalog,id,'keen')
   bounded(test.reliesOn.length,0,3)
   const hidden=check.name==='Stealth'&&!!trait(catalog,id,'stone')&&required(test.hidingInRock)

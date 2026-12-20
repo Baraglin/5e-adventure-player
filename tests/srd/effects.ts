@@ -17,7 +17,7 @@ import {verifyBerries,verifyNeeds} from './needs.ts'
 import {halveAttack} from '../../src/domain/srd/strikes.ts'
 import {layHands} from '../../src/domain/srd/paladin.ts'
 import {verifySorcery} from './sorcery.ts'
-import {traverse,stealth} from '../../src/domain/srd/traverse.ts'
+import {travelBenefits,mantaHood,traverse,stealth} from '../../src/domain/srd/traverse.ts'
 import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
 import {stillness,augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
@@ -1967,6 +1967,21 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     assert.ok(typeof result==='object'&&'success' in result)
     assert.equal(result.success,modern||movingSilently)
   }
+  const manta=gearItem('cloak of the manta ray')
+  const cloak={worn:[manta],bonds:modern?[manta]:[],slippery:false}
+  const hood=(frame:Frame,up:boolean)=>mantaHood(c,frame,frame.revision,'a',cloak,manta.instance,up)
+  if(modern) assert.throws(()=>hood(player,true),/HOOD/)
+  assert(!travelBenefits(c,player,'a',{...cloak,bonds:[]}).underwater)
+  const equipped=modern?player:hood(player,true)
+  assert(travelBenefits(c,equipped,'a',cloak).underwater)
+  assert(!travelBenefits(c,equipped,'a',{...cloak,worn:[]}).underwater)
+  const mantaSwim=traverse(c,equipped,equipped.revision,'a',{...path,mode:'Swimming',gear:cloak,feet:60,destination:[0,60,0]})
+  assert.equal(mantaSwim.frame!.battle.spent,60)
+  if(!modern){
+    assert(!equipped.battle.action)
+    assert.throws(()=>hood(equipped,false),/ACTION/)
+    assert(!travelBenefits(c,hood(next(equipped),false),'a',cloak).underwater)
+  }
   const shoes=gearItem('slippers of spider climbing')
   const gear={worn:[shoes],bonds:[shoes],slippery:false}
   assert.equal(traverse(c,player,0,'a',{...wallPath,gear}).handsFree,true)
@@ -1991,6 +2006,14 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     assert.equal(traverse(c,player,0,'a',{...route,specialSpeed:20}).frame!.battle.spent,10)
     const check={dc:modern?15:12,training:'proficient' as const,jack:false,reliable:false,
       advantage:false,disadvantage:false,fearVisible:false}
+    const gloves=gearItem('gloves of swimming and climbing')
+    const gear={worn:[gloves],bonds:[gloves],slippery:false}
+    assert.equal(travelBenefits(c,player,'a',gear).grantSpeed,modern)
+    const gloved=(n:number,active=true)=>traverse(c,player,0,'a',{...route,gear:active?gear:{...gear,bonds:[]},check:{...check,dc:15}},
+      {edition,id:'event/0/athletics',faces:[n]})
+    assert.equal(gloved(3).kind,'failed')
+    assert.equal(gloved(4,false).kind,'failed')
+    assert.equal(gloved(4).frame!.battle.spent,10)
     const attempt=(n:number)=>traverse(c,player,0,'a',{...route,check},{edition,id:'event/0/athletics',faces:[n]})
     assert.equal(attempt(check.dc-6).kind,'moved')
     const miss=attempt(check.dc-7)

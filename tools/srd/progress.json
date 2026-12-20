@@ -165,7 +165,8 @@
     "misty-step-and-ray-of-sickness",
     "blindness-deafness-and-color-spray",
     "goodberry-and-daily-food",
-    "barkskin-and-greater-invisibility"
+    "barkskin-and-greater-invisibility",
+    "manta-and-swimming-gloves"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -252,7 +253,7 @@
           "section": 25,
           "spellListRow": 778,
           "spell": 319,
-          "magicItem": 26,
+          "magicItem": 28,
           "resistanceOption": 30,
           "statblock": 319,
           "creaturePart": 983,
@@ -267,13 +268,13 @@
           "multiclassSlots": 20,
           "section": 14,
           "spell": 48,
-          "magicItem": 26,
+          "magicItem": 28,
           "resistanceOption": 30,
           "creaturePart": 983,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1445,
+        "verifiedRows": 1447,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -332,7 +333,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "c3b95ac213a58113324e7349e5c835720252b66bfa083ccbf49218b148cfc1b8"
+        "sourceCoverage": "ba9889e4c5395d993837dc7f0e2bbc934c3e95c399fe1a71a71bac760a459098"
       },
       "pages": 403,
       "differingPages": [
@@ -399,12 +400,12 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1445,
+      "verifiedCompleteEntries": 1447,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "d09e970d50a07844505e18773e276632fcd8d50cc4be025c2e31f0cfc28c3846",
-          "indexBytes": 1515533,
+          "digest": "445b6dfb51019a6a92eaeaa38e9fa23569c5303193015a8621d8f4ee92d881e5",
+          "indexBytes": 1515684,
           "partitionBytes": 3543061
         },
         "bytes": 7899,
@@ -490,7 +491,7 @@
           "creaturePart": 790,
           "condition": 14,
           "glossary": 14,
-          "magicItem": 29,
+          "magicItem": 31,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
@@ -506,11 +507,11 @@
           "creaturePart": 790,
           "condition": 5,
           "glossary": 10,
-          "magicItem": 29,
+          "magicItem": 31,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1378,
+        "verifiedRows": 1380,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -648,7 +649,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "54e4c50a68a10a53dd756bc102c80c2dc74299edbdb2734f0f6dbaee63d63d00"
+        "sourceCoverage": "3b12d1592d27d6ce158d452ba1cf57fb9f02772ed6a97b464e3a4b614321ebf7"
       },
       "pages": 364,
       "differingPages": [],
@@ -717,12 +718,12 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1378,
+      "verifiedCompleteEntries": 1380,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "a95474ef4a2470175ed7b07463d9e708fbd31a4ca1c7a79f43e966ea6a3e4221",
-          "indexBytes": 1699361,
+          "digest": "e491ea7c10336e39b2a40c2b578c61e277ccb6aa008de329d227ca1efc16e6d6",
+          "indexBytes": 1699510,
           "partitionBytes": 3775886
         },
         "bytes": 7922,
