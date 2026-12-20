@@ -658,7 +658,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     if(category===(edition==='2014'?'section':'glossary')&&['Long Rest','Short Rest'].includes(name))
       put(index.progression,'rest:'+name,id)
     if(category==='glossary'&&name==='Crawling') put(index.progression,'travel:Crawling',id)
-    if(category==='skill'&&['Athletics','Stealth','Perception'].includes(name)) put(index.progression,'travel:'+name,id)
+    if(category==='skill'&&['Athletics','Stealth','Perception','Investigation','Sleight of Hand'].includes(name)) put(index.progression,'travel:'+name,id)
     for(const mode of ['Climbing','Swimming']){
       if(edition==='2014'?category==='section'&&name==='Climbing, Swimming, and Crawling':
         category==='glossary'&&name===mode) put(index.progression,'travel:'+mode,id)
@@ -732,6 +732,18 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
           const scores=[...body.matchAll(/\b(2[13579])\b/g)].map(m=>Number(m[1]))
           assert.deepEqual(scores,[21,23,25,27,29])
           index.items[id]={kind:'belt',scores}
+        }else if(name==='Ring of Water Walking'&&edition==='2014'){
+          assert(body.includes('stand on and move across any liquid surface as if it were solid ground'))
+          index.items[id]={kind:'liquidSurface'}
+        }else if(name==='Eyes of Minute Seeing'){
+          const words=body.replaceAll('- ','')
+          assert(words.includes('range of 1 foot')&&/advantage on Intelligence \(Investigation\) checks/i.test(words))
+          assert.equal(words.includes('Darkvision'),edition==='2024')
+          assert(words.includes(edition==='2014'?'rely on sight while searching an area or studying an object':'made to examine something'))
+          index.items[id]={kind:'minute',range:1,darkvision:edition==='2024'}
+        }else if(name==='Gloves of Thievery'){
+          assert(edition==='2024'&&body.includes('imperceptible while worn')&&body.includes('+5 bonus to Dexterity (Sleight of Hand) checks'))
+          index.items[id]={kind:'thievery',bonus:5}
         }else if(name==='Eyes of the Eagle'){
           const words=body.replaceAll('- ','')
           assert(/advantage on Wisdom \(Perception\) checks that rely on sight/i.test(words)&&words.includes('as small as 2 feet across'))
@@ -780,7 +792,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
           assert(doses.every(d=>d.count>0&&d.count<=10&&d.bonus<=20))
           index.items[id]={kind:'potion',doses}
         }
-        if(index.items[id]&&(['night','swimming','silent'].includes(index.items[id].kind)||name==='Cloak of the Manta Ray'&&edition==='2014'||name==='Eyes of the Eagle'&&edition==='2024')) assert(!data.attunementMention)
+        if(index.items[id]&&(['liquidSurface','minute','thievery','night','swimming','silent'].includes(index.items[id].kind)||name==='Cloak of the Manta Ray'&&edition==='2014'||name==='Eyes of the Eagle'&&edition==='2024')) assert(!data.attunementMention)
         else if(index.items[id]&&index.items[id].kind!=='resistance'&&index.items[id].kind!=='study'&&data.itemType!=='Potion') assert(/requires attunement/i.test(body))
         break
       }

@@ -11,7 +11,7 @@ import type {Evidence} from './rules.ts'
 type Skill=Parameters<ReturnType<typeof character>['skillTest']>[2]
 type Route={
   gear?:{worn:Parameters<typeof travelGear>[2],bonds:Parameters<typeof travelGear>[3],slippery:boolean},
-  frozen?:'ice'|'snow',mode:'Climbing'|'Swimming',destination:Frame['units'][string]['position'],feet:number,
+  frozen?:'ice'|'snow',mode:'Climbing'|'Swimming'|'LiquidSurface',destination:Frame['units'][string]['position'],feet:number,
   difficult:boolean,specialSpeed:number|null,requiresAdhesion:boolean,
   check:null|{sunlight?:boolean,dc:number,training:Skill|null,jack:boolean,reliable:boolean,advantage:boolean,
     disadvantage:boolean,fearVisible:boolean}
@@ -45,21 +45,25 @@ export function traverse(c:Catalog,f:Frame,revision:number,actor:string,path:Rou
   const u=t.get(actor)
   const view=t.view(actor)
   const {mode,check,feet,destination}=path
-  const keys=c.index.progression['travel:'+mode]
-  if(keys?.length!==1||!['Climbing','Swimming'].includes(mode)) throw Error('MODE')
-  resolveSource(c.index,c.rules.edition,keys[0],c.load)
+  const surface=mode==='LiquidSurface'
   const gear=path.gear&&travelBenefits(c,f,actor,path.gear)
+  if(surface&&(c.index.edition!=='2014'||!gear?.liquidSurface||check||path.frozen||
+    path.specialSpeed!==null||path.requiresAdhesion)) throw Error('LIQUID')
+  const keys=surface?path.gear!.worn.filter(w=>c.index.items[w.item].kind==='liquidSurface').map(w=>w.item):
+    c.index.progression['travel:'+mode]
+  if(keys?.length!==1||!surface&&!['Climbing','Swimming'].includes(mode)) throw Error('MODE')
+  resolveSource(c.index,c.rules.edition,keys[0],c.load)
   const spider=(view.spider||!!gear?.spider)&&mode==='Climbing'
 
   if(!view.speed||view.status.has('Prone')||distance(u.position,destination)>feet) throw Error('MOVEMENT')
-  const special=Math.max(gear?.grantSpeed?view.speed:0,mode==='Swimming'?gear?.swimSpeed??0:0,
+  const special=surface?0:Math.max(gear?.grantSpeed?view.speed:0,mode==='Swimming'?gear?.swimSpeed??0:0,
     path.specialSpeed===null?0:bounded(path.specialSpeed,1,2147483647))
   const natural=mode==='Climbing'&&u.statblock&&spiderClimb(c,u.statblock,special>0)
   const ice=mode==='Climbing'&&u.statblock&&iceWalk(c,u.statblock)
   if(path.requiresAdhesion&&!spider&&!natural) throw Error('SURFACE')
   const speed=spider||gear?.gloves?Math.max(special,view.speed):special||view.speed
   const battle=turn(c,f.battle,{actor,speed,incapacitated:view.status.incapacitated},
-    {kind:'move',feet,difficult:path.difficult||!!path.frozen&&!ice,unspecialized:!special&&!spider&&!gear?.gloves})
+    {kind:'move',feet,difficult:path.difficult||!!path.frozen&&!ice,unspecialized:!surface&&!special&&!spider&&!gear?.gloves})
   if(check&&!natural&&!(ice&&path.frozen==='ice')){
     if(c.index.edition==='2024'&&check.dc!==15) throw Error('DC')
     const skills=c.index.progression['travel:Athletics']
@@ -128,4 +132,32 @@ export function perceive(c:Catalog,f:Frame,actor:string,gear:Gear,target:{actor:
     disadvantage:check.disadvantage||state.disadvantage||!!hidden&&(sight||c.index.edition==='2024'),
     exhaustion:u.exhaustion},proof,{jack:check.jack,reliable:check.reliable})
   return {roll,distantDetail:sight&&check.clear===true&&detailFeet!==undefined&&check.size>=detailFeet}
+}
+
+type Task={skill:'Investigation',feet:number,sight:boolean,subject:'area'|'object'|'other'|'none'}|
+  {skill:'Sleight of Hand',sight:boolean}
+export function gearCheck(c:Catalog,f:Frame,actor:string,gear:Gear,task:Task,
+  check:{id:string,training:Skill,target:number,advantage:boolean,disadvantage:boolean,fearVisible:boolean,
+    jack:boolean,reliable:boolean},proof?:Evidence){
+  const u=unit(f,actor)
+  const ids=c.index.progression['travel:'+task.skill]
+  if(f.battle.source!==c.index.source||!u.hero||ids?.length!==1||typeof task.sight!=='boolean'||
+    !['Investigation','Sleight of Hand'].includes(task.skill)) throw Error('GEAR_CHECK')
+  const worn=travelBenefits(c,f,actor,gear)
+  let enhanced=false
+  if(task.skill==='Investigation'){
+    if(!Number.isFinite(task.feet)||task.feet<0||!['area','object','other','none'].includes(task.subject)) throw Error('EXAMINE')
+    enhanced=worn.near>0&&task.feet<=worn.near&&(c.index.edition==='2024'?task.subject!=='none':
+      task.sight&&(task.subject==='area'||task.subject==='object'))
+  }
+  const state=checkEffects(project(c,f,actor).status,{needsSight:task.sight,needsHearing:false,
+    fearVisible:check.fearVisible,socialWithCharmedTarget:false})
+  if(state.automaticFailure){
+    if(proof) throw Error('UNREQUESTED')
+    return {success:false}
+  }
+  return character(c,c.index.edition).skillTest(u.hero.training,ids[0],check.training,{
+    id:check.id,target:check.target,advantage:check.advantage||enhanced,
+    disadvantage:check.disadvantage||state.disadvantage,exhaustion:u.exhaustion},proof,
+    {jack:check.jack,reliable:check.reliable,thievery:task.skill==='Sleight of Hand'?worn.thievery||undefined:undefined})
 }

@@ -194,8 +194,10 @@ export function character(catalog:Catalog,edition:Edition) {
     return {...result,original:result.face,face:10,total,success:total>=test.target}
   }
   function skillTest(state:Progression,id:string,training:Training,
-    test:Omit<Test,'op'|'modifier'|'purpose'>,evidence?:Evidence,options?:{jack:boolean,reliable:boolean,athleticsGear?:5}){
-    const modifier=skill(state,id,training)+(options?.athleticsGear??0)
+    test:Omit<Test,'op'|'modifier'|'purpose'>,evidence?:Evidence,options?:{jack:boolean,reliable:boolean,athleticsGear?:5,thievery?:5}){
+    if(options?.athleticsGear!==undefined&&(options.athleticsGear!==5||index.progression['travel:Athletics']?.[0]!==id)||
+      options?.thievery!==undefined&&(options.thievery!==5||edition!=='2024'||index.progression['travel:Sleight of Hand']?.[0]!==id)) throw Error('SKILL_GEAR')
+    const modifier=skill(state,id,training)+(options?.athleticsGear??options?.thievery??0)
     if(options) return abilityCheck(state,{...options,kind:'skill',proficient:training!=='none'},{...test,modifier},evidence)
     return execute(rules,edition,{...test,op:'d20',purpose:'ability',modifier},evidence)
   }

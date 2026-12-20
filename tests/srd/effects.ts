@@ -17,7 +17,7 @@ import {verifyBerries,verifyNeeds} from './needs.ts'
 import {halveAttack} from '../../src/domain/srd/strikes.ts'
 import {layHands} from '../../src/domain/srd/paladin.ts'
 import {verifySorcery} from './sorcery.ts'
-import {perceive,travelBenefits,cloakHood,traverse,stealth} from '../../src/domain/srd/traverse.ts'
+import {gearCheck,perceive,travelBenefits,cloakHood,traverse,stealth} from '../../src/domain/srd/traverse.ts'
 import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
 import {stillness,augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
@@ -1990,6 +1990,40 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const bare={worn:[],bonds:[],slippery:false}
   const skill={id:'look',training:'none' as const,fearVisible:false,target:10,advantage:false,
     disadvantage:false,jack:false,reliable:false}
+  const crossing={...path,mode:'LiquidSurface' as const,destination:[0,10,0] as const}
+  assert.throws(()=>traverse(c,player,0,'a',crossing),/LIQUID/)
+  if(!modern){
+    const gear={...bare,worn:[gearItem('ring of water walking')]}
+    assert(travelBenefits(c,player,'a',gear).liquidSurface)
+    for(const difficult of [true,false]){
+      const moved=traverse(c,player,0,'a',{...crossing,gear,difficult})
+      assert.equal(moved.frame!.battle.spent,difficult?20:10)
+      assert.deepEqual(moved.frame!.units.a.position,crossing.destination)
+    }
+    assert.throws(()=>traverse(c,player,0,'a',{...crossing,gear,specialSpeed:60}),/LIQUID/)
+  }else assert(!Object.values(index.items).some(spec=>spec.kind==='liquidSurface'))
+  const minute={...bare,worn:[gearItem('eyes of minute seeing')]}
+  const near=travelBenefits(c,player,'a',minute)
+  assert.equal(near.near,1)
+  assert.equal(near.darkvision,Math.max(Number(modern),travelBenefits(c,player,'a',bare).darkvision))
+  assert.throws(()=>travelBenefits(c,player,'a',{...minute,worn:[...minute.worn,gearItem('goggles of night')]}),/EYEWEAR/)
+  for(const subject of ['area','object','other','none'] as const) for(const sight of [true,false]) for(const feet of [1,1.01]){
+    const result=gearCheck(c,player,'a',minute,{skill:'Investigation',feet,sight,subject},skill)
+    assert(typeof result==='object'&&'select' in result)
+    const advantage=feet===1&&(modern?subject!=='none':sight&&['area','object'].includes(subject))
+    assert.equal(result.select,advantage?'higher':'single')
+  }
+  if(modern){
+    const gloves={...bare,worn:[gearItem('gloves of thievery')]}
+    assert.equal(travelBenefits(c,player,'a',gloves).concealedGloves,gloves.worn[0].instance)
+    assert.throws(()=>travelBenefits(c,player,'a',{...gloves,worn:[...gloves.worn,gearItem('gloves of swimming and climbing')]}),/HANDWEAR/)
+    const attempt=(gear:typeof gloves)=>gearCheck(c,player,'a',gear,{skill:'Sleight of Hand',sight:false},skill,
+      {edition,id:'look',faces:[10]})
+    const base=attempt(bare),boost=attempt(gloves)
+    assert(typeof base==='object'&&typeof boost==='object'&&'total' in base&&'total' in boost)
+    assert(base.total!==undefined)
+    assert.equal(boost.total,base.total+5)
+  }else assert(!index.names['gloves of thievery'])
   for(const hiding of [true,false]){
     const hide=stealth(c,raised,'a',disguise,{...skill,movingSilently:false,hiding})
     assert(typeof hide.result==='object'&&'select' in hide.result)

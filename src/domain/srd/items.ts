@@ -29,7 +29,7 @@ export function validateBonds(catalog:Catalog,bonds:readonly Bond[]){
   const owners=new Map<string,Set<string>>()
   for(const {owner,instance,item} of bonds){
     const entry=rule(catalog,item)
-    if(!owner||!instance||instances.has(instance)||['night','silent','swimming','potion','study','duration','giant'].includes(entry.kind)||(entry.kind==='resistance'||entry.kind==='manta'||entry.kind==='eagle')&&!entry.attune) throw Error('BOND')
+    if(!owner||!instance||instances.has(instance)||['liquidSurface','minute','thievery','night','silent','swimming','potion','study','duration','giant'].includes(entry.kind)||(entry.kind==='resistance'||entry.kind==='manta'||entry.kind==='eagle')&&!entry.attune) throw Error('BOND')
     instances.add(instance)
     const keys=owners.get(owner)??new Set<string>()
     if(keys.has(item)||keys.size>=3) throw Error('ATTUNEMENT_LIMIT')
@@ -268,6 +268,7 @@ export function travelGear(c:Catalog,owner:string,worn:readonly Bond[],bonds:rea
   bounded(worn.length,0,6)
   const seen=new Set<string>()
   const instances=new Set<string>()
+  let liquidSurface=false,near=0,concealedGloves:string|undefined,thievery:0|5=0,handwear=false,eyewear=false
   let cloak=false,camouflage=false,detailFeet:number|undefined
   let underwater=false,gloves:0|5=0,grantSpeed=false
   let footwear=false,silent=false,stealthAdvantage=false,spider=false
@@ -279,7 +280,24 @@ export function travelGear(c:Catalog,owner:string,worn:readonly Bond[],bonds:rea
     seen.add(item)
     instances.add(instance)
     const spec=rule(c,item)
+    if(['minute','night','eagle'].includes(spec.kind)){
+      if(eyewear) throw Error('EYEWEAR')
+      eyewear=true
+    }
+    if(['aquaticGloves','thievery'].includes(spec.kind)){
+      if(handwear) throw Error('HANDWEAR')
+      handwear=true
+    }
     switch(spec.kind){
+      case 'liquidSurface':liquidSurface=true;break
+      case 'minute':
+        near=spec.range
+        if(spec.darkvision) darkvision=Math.max(darkvision,near)
+        break
+      case 'thievery':
+        concealedGloves=instance
+        thievery=spec.bonus
+        break
       case 'night':darkvision=bounded(darkvision+spec.bonus,0,2147483647);break
       case 'eagle':
         if(!spec.attune||bonds.some(b=>b.owner===owner&&b.instance===instance&&b.item===item)) detailFeet=spec.detailFeet
@@ -315,5 +333,5 @@ export function travelGear(c:Catalog,owner:string,worn:readonly Bond[],bonds:rea
       default:throw Error('TRAVEL_ITEM')
     }
   }
-  return {darkvision,swimSpeed,silent,stealthAdvantage,spider,underwater,gloves,grantSpeed,camouflage,detailFeet}
+  return {liquidSurface,near,concealedGloves,thievery,darkvision,swimSpeed,silent,stealthAdvantage,spider,underwater,gloves,grantSpeed,camouflage,detailFeet}
 }

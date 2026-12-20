@@ -199,6 +199,9 @@ export type ItemRule=
   | {kind:'giant',scores:number[]}
   | {kind:'evasion'}
   | {kind:'resistance',form:'Armor'|'Ring'|'Potion',attune:boolean,options:string[]}
+  | {kind:'liquidSurface'}
+  | {kind:'minute',range:1,darkvision:boolean}
+  | {kind:'thievery',bonus:5}
   | {kind:'eagle',attune:boolean,detailFeet:2}
   | {kind:'elvenCloak',hood:boolean}
   | {kind:'manta',attune:boolean,speed:60}
