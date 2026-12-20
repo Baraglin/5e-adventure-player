@@ -41,7 +41,7 @@ type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:str
   | {kind:'slowing'|'fearImmunity'|'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
 export type Ammunition=Partial<Record<import('./registry.ts').Missile,number>>
 export type Unit={
-  hidden?:{dc:number,invisible:string},
+  concealed?:{total:number,observers:string[]},hidden?:{dc:number,invisible:string},
   frozenStatue?:{spell:string,at:number},
   ammunition?:Ammunition,expended?:Ammunition,throwables?:Record<string,number>,
   berries?:{source:string,count:number,expires:number}[],inertBerries?:number,nourishedDay?:number,
@@ -69,7 +69,12 @@ export function unit(frame:Frame,key:string){
 
 // Mutate only the staged frame. Retries start from the original revision,
 // so the next-roll effects are spent exactly once, including on a miss.
+export function unnoticed(u:Unit|undefined,observer:string){
+  return u?.concealed?.observers.includes(observer)===true
+}
+
 export function nextAttack(attacker:Unit,victim:Unit|undefined,target:string){
+  delete attacker.concealed
   delete attacker.hidden
   const vex=attacker.effects.some(e=>e.kind==='vex'&&e.target===target)
   if(vex) attacker.effects=attacker.effects.filter(e=>e.kind!=='vex'||e.target!==target)
@@ -127,6 +132,10 @@ export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'|'burrow'|
       case 'noReaction':noReaction=true;break
       case 'noOpportunity':noOpportunity=true;break
     }
+  }
+  if(u.concealed){
+    if(c.index.edition!=='2014') throw Error('CONCEALMENT')
+    bounded(u.concealed.observers.length,1,f.battle.actors.length)
   }
   if(u.hidden){
     if(c.index.edition!=='2024'||u.hidden.invisible!==c.index.progression['hide:invisible']?.[0]) throw Error('HIDDEN')
@@ -789,8 +798,8 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
   const a=t.view(actor),b=obj?{armor:obj.armor,status:conditions(c,[])}:t.view(target)
   const ranged=spec.mode==='attack'&&spec.range!=='touch'
   const context={...input,elusive:elusive(c,victim),canSeeInvisible:a.seeInvisible||input.canSeeInvisible,againstGrappler:grappler(caster,target,input.againstGrappler),distance:Math.ceil(distance(caster.position,position)),
-    attackerCanSeeTarget:sight.visible(actor,position,target),
-    attackerVisibleToTarget:!!obj||sight.visible(target,caster.position,actor),
+    attackerCanSeeTarget:!unnoticed(victim,actor)&&sight.visible(actor,position,target),
+    attackerVisibleToTarget:!!obj||!unnoticed(caster,target)&&sight.visible(target,caster.position,actor),
     defenderDodging:f.battle.actors.find(x=>x.id===target)?.dodging??false}
   const r=caster.resources
   const owner=caster.hero?{training:caster.hero.training,land:caster.hero.land}:undefined
@@ -996,7 +1005,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
   const health=victim?.health??objectHealth(obj!)
   const view=victim?t.view(target):undefined
   const context={...cmd,elusive:elusive(c,victim),canSeeInvisible:a.seeInvisible||cmd.canSeeInvisible,againstGrappler:grappler(caster,target,cmd.againstGrappler),distance:Math.ceil(distance(caster.position,position)),
-    attackerCanSeeTarget:sight.visible(actor,position,target),attackerVisibleToTarget:!!obj||sight.visible(target,caster.position,actor),
+    attackerCanSeeTarget:!unnoticed(victim,actor)&&sight.visible(actor,position,target),attackerVisibleToTarget:!!obj||!unnoticed(caster,target)&&sight.visible(target,caster.position,actor),
     defenderDodging:state.battle.actors.find(x=>x.id===target)?.dodging??false}
   const attackRow=resolveSource(c.index,c.index.edition,cmd.action,c.load)
   const spec=attackRow.strike

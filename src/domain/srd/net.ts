@@ -3,7 +3,7 @@ import {execute,type Evidence} from './rules.ts'
 import {conditionImmune,creatureSave} from './creatures.ts'
 import {attack,checkEffects} from './conditions.ts'
 import {character} from './character.ts'
-import {Transition,blurred,distance,elusive,grappler,nextAttack,takeAttack,
+import {Transition,blurred,distance,elusive,grappler,unnoticed,nextAttack,takeAttack,
   type Catalog,type Frame,type Sight,type CheckInput} from './effects.ts'
 
 type Throw={missLanding:Frame['units'][string]['position'],actor:string,target:string,cover:0|2|5,advantage:boolean,disadvantage:boolean,againstCharmer:boolean,proof?:Evidence}&(
@@ -17,7 +17,7 @@ export function throwNet(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Throw
   const source=ids[0]
   const u=t.get(actor),v=t.get(target),a=t.view(actor),b=t.view(target)
   const feet=distance(u.position,v.position)
-  const visible=sight.visible(actor,v.position,target)
+  const visible=!unnoticed(v,actor)&&sight.visible(actor,v.position,target)
   if(actor===target||v.health.status==='dead'||feet>15||!sight.clear(u.position,v.position)||
     !v.size||!sizes.includes(v.size)||![0,2,5].includes(cmd.cover)||!u.throwables||
     a.status.has('Charmed')&&cmd.againstCharmer) throw Error('NET_TARGET')
@@ -31,9 +31,10 @@ export function throwNet(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Throw
   if(edition==='2014'){
     if([cmd.formless,cmd.proficient,cmd.threatened,cmd.fearVisible].some(x=>typeof x!=='boolean')) throw Error('NET_CONTEXT')
     t.frame.attacksLeft=0
+    const concealed=unnoticed(u,target)
     const extra=nextAttack(u,v,target)
     const result=attack(c,a.status,b.status,{critical:sheet.critical,elusive:elusive(c,v),distance:Math.ceil(feet),
-      attackerVisibleToTarget:sight.visible(target,u.position,actor),attackerCanSeeTarget:visible,defenderDodging:dodge,
+      attackerVisibleToTarget:!concealed&&sight.visible(target,u.position,actor),attackerCanSeeTarget:visible,defenderDodging:dodge,
       againstGrappler:grappler(u,target,false),againstCharmer:cmd.againstCharmer,fearVisible:cmd.fearVisible,
       canSeeInvisible:a.seeInvisible},{id,target:b.armor+cmd.cover,modifier:dex+(cmd.proficient?sheet.bonus:0),
       advantage:extra.advantage||cmd.advantage,disadvantage:extra.disadvantage||cmd.disadvantage||

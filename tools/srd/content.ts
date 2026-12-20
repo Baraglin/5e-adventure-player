@@ -197,7 +197,16 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       continue
     }
     const trait=row.name==='Death Burst'?compileBurst(row,lines,edition,conditionIds):compileTrait(row,lines,edition,prevention)
-    if(trait?.kind==='evasive'){
+    if(trait?.kind==='evasive'&&edition==='2014'){
+      const hide=index.names.hiding.filter(id=>rows.get(id)!.category==='sidebar')
+      assert.equal(hide.length,1)
+      for(const id of [hide[0],skillIds.get('Stealth'),skillIds.get('Perception')]){
+        assert(id)
+        put(index.dependencies,row.id,id)
+        put(index.reverse,id,row.id)
+      }
+    }
+    if(trait?.kind==='evasive'&&edition==='2024'){
       const hide=index.names['hide [action]']
       assert.equal(hide.length,1)
       const text=lines.slice(...rows.get(hide[0])!.span).join(' ').replaceAll('- ','')

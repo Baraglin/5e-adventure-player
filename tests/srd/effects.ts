@@ -17,7 +17,7 @@ import {verifyBerries,verifyNeeds} from './needs.ts'
 import {halveAttack} from '../../src/domain/srd/strikes.ts'
 import {layHands} from '../../src/domain/srd/paladin.ts'
 import {verifySorcery} from './sorcery.ts'
-import {evasiveAction,reveal,gearCheck,perceive,travelBenefits,cloakHood,traverse,stealth} from '../../src/domain/srd/traverse.ts'
+import {discover,evasiveAction,reveal,gearCheck,perceive,travelBenefits,cloakHood,traverse,stealth} from '../../src/domain/srd/traverse.ts'
 import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
 import {stillness,augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
@@ -1158,7 +1158,31 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const creature=structuredClone(base)
       creature.units.a.statblock=String(row.data.parent)
       const segment={kind:'segment' as const,destination:[5,0,0] as const,feet:5,difficult:false}
-      if(row.trait.kind==='evasive'){
+      if(!modern&&row.trait.kind==='evasive'){
+        const hide={kind:'Hide',light:'dim',appropriate:true,observers:[{id:'b',passive:10,clear:false}],
+          fearVisible:false,advantage:false,disadvantage:false} as const
+        const action=(kind:'Dash'|'Disengage')=>evasiveAction(c,creature,0,'a',{kind})
+        if(row.name==='Shadow Stealth'){
+          assert.throws(()=>action('Disengage'),/EVASIVE_ACTION/)
+          assert.throws(()=>evasiveAction(c,creature,0,'a',{...hide,light:'bright'}),/CONCEALMENT/)
+        }else assert(action('Disengage').frame?.battle.disengaged)
+        if(row.name==='Cunning Action') assert.deepEqual(action('Dash').frame?.battle.dashes,[30])
+        else assert.throws(()=>action('Dash'),/EVASIVE_ACTION/)
+        const use=(clear=false,passive=10)=>evasiveAction(c,creature,0,'a',{...hide,observers:[{id:'b',clear,passive}]},
+          {id:'event/0/hide',edition,faces:[20]}).frame!
+        const hidden=use()
+        const total=hidden.units.a.concealed!.total
+        assert(!hidden.battle.bonus&&!project(c,hidden,'a').status.has('Invisible'))
+        assert(!use(true).units.a.concealed&&!use(false,total).units.a.concealed)
+        assert(discover(c,hidden,1,'a',{kind:'search',observer:'b',total}).units.a.concealed)
+        assert(!discover(c,hidden,1,'a',{kind:'search',observer:'b',total:total+1}).units.a.concealed)
+        assert(!discover(c,hidden,1,'a',{kind:'noise'}).units.a.concealed)
+        const attack=new Transition(c,hidden,1)
+        nextAttack(attack.get('a'),attack.get('b'),'b')
+        assert(!attack.get('a').concealed)
+        verified.set(id,'evasiveAction')
+      }
+      if(modern&&row.trait.kind==='evasive'){
         const hide={kind:'Hide',light:'dim',outOfSight:true,cover:'total',fearVisible:false,advantage:false,disadvantage:false} as const
         const action=(kind:'Dash'|'Disengage')=>evasiveAction(c,creature,0,'a',{kind})
         const shadow=row.name==='Shadow Stealth'
@@ -1620,6 +1644,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       for(const sequence of paths) yield {id,row,sequence}
     }
   }
+  let hiddenAttacks=0
   for(const {id,row,sequence} of attackPaths()){
     let state=structuredClone(base)
     state.units.a.statblock=String(row.data.parent)
@@ -1689,6 +1714,16 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const expected=baseDamage+(critical?ordinary.flatMap(d=>d.faces).reduce((a,b)=>a+b,0):0)
       assert.ok(Number.isInteger(expected))
       const swing={...move,energy:spec.energyChoice?'Lightning' as const:undefined,action,start,ranged:spec.reach||!spec.range?undefined:{threatened:false}}
+      if(!modern&&!row.multi&&get(String(row.data.parent)).name==='Goblin'&&spec.reach){
+        const staged=structuredClone(state)
+        staged.units.a.concealed={total:19,observers:['b']}
+        const request=creatureAttack(c,staged,0,sight,swing)
+        assert(request.kind==='attack'&&'select' in request.roll&&request.roll.select==='higher')
+        const miss=creatureAttack(c,staged,0,sight,swing,{attack:{...attack,faces:[1,1]}})
+        assert(miss.kind==='miss'&&!miss.frame.units.a.concealed)
+        assert(staged.units.a.concealed)
+        hiddenAttacks++
+      }
       if(spec.range&&spec.reach){
         const thrown=spec.rangedDamage?[{...damage[0],faces:[6]}]:damage
         const shot=creatureAttack(c,state,i,sight,{...swing,ranged:{threatened:false}},{attack,damage:thrown})
@@ -2860,5 +2895,6 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   for(const n of names.filter(n=>n!=='Chill Touch')) verified.set(spell(n).id,
     n==='Goodberry'?'goodberry':n==='Color Spray'?'colorSpray':n==='Blindness/Deafness'?'sensoryLoss':n==='Misty Step'?'mistyStep':n==='Ray of Sickness'?'rays':n==='Acid Splash'?'acidSplash':n==='Inflict Wounds'?modern?'inflictWounds':'rays':n==='Magic Missile'?'missiles':beams.includes(n)?'rays':n==='Vicious Mockery'?'mockery':boosts.includes(n)?'augment':n==='Revivify'?'revivify':n==='Spare the Dying'?'stabilize':n.startsWith('Power Word')?'powerWord':n==='Feather Fall'?'descend':areas.includes(n)?'areaSpell':offensive.includes(n)?'castCantrip':n==='Shield'?'incoming':
       ['Mass Healing Word','Mass Cure Wounds'].includes(n)?'groupHealing':'resolveSpell')
+  if(!modern) assert(hiddenAttacks>0)
   return verified
 }

@@ -2,7 +2,7 @@ import {attack,conditions} from './conditions.ts'
 import {character} from './character.ts'
 import {conditionImmune,bloodFrenzy,creatureDamage,creatureSave,sunPenalty} from './creatures.ts'
 import {planCast} from './casting.ts'
-import {Transition,blurred,cover,distance,elusive,grappler,hurtObject,interrupt,nextAttack,
+import {Transition,blurred,cover,distance,elusive,grappler,hurtObject,interrupt,unnoticed,nextAttack,
   objectHealth,pay,protectedFrom,repertoire,uncanny} from './effects.ts'
 import type {Catalog,Frame,Sight,DodgeChoice} from './effects.ts'
 import {bounded,resolveSource} from './registry.ts'
@@ -66,10 +66,10 @@ export function rays(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast|Cant
     const feet=Math.ceil(distance(caster.position,point))
     if(hp.status==='dead'||(touch?!sight.touch(actor,target):feet>(sickness?60:120))||!sight.clear(caster.position,point)) throw Error('TARGET')
     const a=t.view(actor),b=u?t.view(target):undefined
+    const visible=!!obj||!unnoticed(caster,target)&&sight.visible(target,caster.position,actor)
     const extra=nextAttack(caster,u,target)
-    const visible=!!obj||sight.visible(target,caster.position,actor)
     const resolve=()=>attack(c,a.status,b?.status??conditions(c,[]),{
-      distance:feet,attackerVisibleToTarget:visible,attackerCanSeeTarget:sight.visible(actor,point,target),
+      distance:feet,attackerVisibleToTarget:visible,attackerCanSeeTarget:!unnoticed(u,actor)&&sight.visible(actor,point,target),
       elusive:elusive(c,u),canSeeInvisible:a.seeInvisible||shot.canSeeInvisible,
       defenderDodging:f.battle.actors.find(x=>x.id===target)?.dodging??false,
       fearVisible:shot.fearVisible,againstCharmer:shot.againstCharmer,

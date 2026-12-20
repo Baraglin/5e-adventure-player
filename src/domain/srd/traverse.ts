@@ -162,8 +162,9 @@ export function gearCheck(c:Catalog,f:Frame,actor:string,gear:Gear,task:Task,
     {jack:check.jack,reliable:check.reliable,thievery:task.skill==='Sleight of Hand'?worn.thievery||undefined:undefined})
 }
 
-type Concealment={kind:'Hide',light:'bright'|'dim'|'dark',outOfSight:boolean,
-  cover:'heavyObscurity'|'threeQuarters'|'total',fearVisible:boolean,advantage:boolean,disadvantage:boolean}
+type Concealment={kind:'Hide',light:'bright'|'dim'|'dark',fearVisible:boolean,advantage:boolean,disadvantage:boolean}&(
+  {outOfSight:boolean,cover:'heavyObscurity'|'threeQuarters'|'total'}|
+  {appropriate:boolean,observers:readonly {id:string,clear:boolean,passive:number}[]})
 
 // The world resolves line of sight and cover before committing the bonus action.
 export function evasiveAction(c:Catalog,f:Frame,revision:number,actor:string,
@@ -172,7 +173,7 @@ export function evasiveAction(c:Catalog,f:Frame,revision:number,actor:string,
   const u=t.get(actor)
   const key=u.statblock&&resolveSource(c.index,c.index.edition,u.statblock,c.load).creature?.traits.evasive
   const spec=key&&resolveSource(c.index,c.index.edition,key,c.load).trait
-  if(!u.statblock||!spec||spec.kind!=='evasive'||c.index.edition!=='2024') throw Error('EVASIVE')
+  if(!u.statblock||!spec||spec.kind!=='evasive') throw Error('EVASIVE')
   const {status,speed}=t.view(actor)
   if(event.kind!=='Hide'){
     if(proof||spec.access==='shadow'||event.kind!=='Disengage'&&!(event.kind==='Dash'&&spec.access==='cunning'))
@@ -180,17 +181,36 @@ export function evasiveAction(c:Catalog,f:Frame,revision:number,actor:string,
     t.frame.battle=turn(c,f.battle,{actor,speed,incapacitated:status.incapacitated},
       {kind:'act',cost:'bonus',effect:event.kind,bonusGranted:true})
   }else{
-    if(event.outOfSight!==true||!['heavyObscurity','threeQuarters','total'].includes(event.cover)||
+    const legacy='observers' in event
+    if(legacy!==(c.index.edition==='2014')) throw Error('EDITION')
+    if(legacy){
+      if(event.appropriate!==true&&!status.has('Invisible')) throw Error('CONCEALMENT')
+      bounded(event.observers.length,1,f.battle.actors.length-1)
+      const seen=new Set<string>()
+      for(const o of event.observers){
+        t.get(o.id)
+        if(o.id===actor||seen.has(o.id)||typeof o.clear!=='boolean') throw Error('OBSERVER')
+        bounded(o.passive,-2147483648,2147483647)
+        seen.add(o.id)
+      }
+    }else if(event.outOfSight!==true||!['heavyObscurity','threeQuarters','total'].includes(event.cover)) throw Error('CONCEALMENT')
+    if(
       spec.access==='shadow'&&event.light==='bright'||typeof event.fearVisible!=='boolean'||
       typeof event.disadvantage!=='boolean') throw Error('CONCEALMENT')
     t.action(actor,'bonus')
     const check=checkEffects(status,{needsSight:false,needsHearing:false,fearVisible:event.fearVisible,socialWithCharmedTarget:false})
     const roll=creatureSkill(c,u.statblock,c.index.progression['travel:Stealth'][0],event.light,
-      {id:t.id+'/hide',target:15,reliesOn:[],advantage:event.advantage,
+      {id:t.id+'/hide',target:legacy?event.observers[0].passive:15,reliesOn:[],advantage:event.advantage,
         disadvantage:event.disadvantage||check.disadvantage,exhaustion:u.exhaustion},proof)
     if(typeof roll!=='object') throw Error('STEALTH')
     if(!('success' in roll)) return {kind:'roll',request:roll} as const
-    if(roll.success&&roll.total!==undefined) u.hidden={dc:roll.total,invisible:c.index.progression['hide:invisible'][0]}
+    if(legacy){
+      if(roll.total===undefined) throw Error('STEALTH')
+      const total=roll.total
+      const observers=event.observers.filter(o=>!o.clear&&o.passive<total).map(o=>o.id)
+      if(observers.length) u.concealed={total,observers}
+      else delete u.concealed
+    }else if(roll.success&&roll.total!==undefined) u.hidden={dc:roll.total,invisible:c.index.progression['hide:invisible'][0]}
   }
   return {kind:'resolved',frame:t.frame} as const
 }
@@ -209,5 +229,25 @@ export function reveal(c:Catalog,f:Frame,revision:number,actor:string,
     if(bounded(event.total,-2147483648,2147483647)>=u.hidden.dc&&event.enemy) delete u.hidden
   }else if(event.kind==='stop') delete u.hidden
   else throw Error('REVEAL')
+  return t.frame
+}
+
+// A tied contest preserves existing concealment. Passive detection is
+// compared on entry. The world supplies noise and changes to clear sight.
+export function discover(c:Catalog,f:Frame,revision:number,actor:string,
+  event:{kind:'noise'|'stop'}|{kind:'clear',observer:string}|{kind:'search',observer:string,total:number}){
+  const t=new Transition(c,f,revision)
+  const u=t.get(actor)
+  if(!u.concealed||c.index.edition!=='2014') throw Error('NOT_CONCEALED')
+  if(event.kind==='noise'||event.kind==='stop') delete u.concealed
+  else if(event.kind==='clear'||event.kind==='search'){
+    const list=u.concealed.observers
+    const index=list.indexOf(event.observer)
+    if(index<0) throw Error('OBSERVER')
+    if(event.kind==='clear'||bounded(event.total,-2147483648,2147483647)>u.concealed.total){
+      list.splice(index,1)
+      if(!list.length) delete u.concealed
+    }
+  }else throw Error('DISCOVERY')
   return t.frame
 }

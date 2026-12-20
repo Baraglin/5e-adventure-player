@@ -266,6 +266,15 @@ export function compileTrait(row:SourceRow,lines:string[],edition:Edition,preven
       'Charge. The xorn moves up to its Speed or Burrow Speed straight toward an enemy it can sense.')
     return {kind:'rush',cost:'bonus',mode:half?'charge':'burrowCharge',half}
   }
+  if(edition==='2014'&&['Cunning Action','Nimble Escape','Shadow Stealth'].includes(name)){
+    assert.equal(row.data.section,'Traits')
+    const access=name==='Shadow Stealth'?'shadow':name==='Nimble Escape'?'nimble':'cunning'
+    assert.equal(lines.slice(...row.span).join(' '),access==='shadow'?
+      'Shadow Stealth. While in dim light or darkness, the shadow can take the Hide action as a bonus action.':access==='nimble'?
+      'Nimble Escape. The goblin can take the Disengage or Hide action as a bonus action on each of its turns.':
+      'Cunning Action. On each of its turns, the spy can use a bonus action to take the Dash, Disengage, or Hide action.')
+    return {kind:'evasive',access}
+  }
   if(edition==='2024'&&['Cunning Action','Nimble Escape','Shadow Stealth'].includes(name)){
     const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
     assert.equal(row.data.section,'Bonus Actions')

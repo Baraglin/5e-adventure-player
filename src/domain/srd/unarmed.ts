@@ -1,6 +1,6 @@
 import {weaponAction,rider,type Technique} from './mastery.ts'
 import type {DodgeChoice,CheckInput} from './effects.ts'
-import {nextAttack,uncanny,elusive,parry,blurred,contest,Transition,distance,grappler,releaseBeyondReach,takeAttack} from './effects.ts'
+import {unnoticed,nextAttack,uncanny,elusive,parry,blurred,contest,Transition,distance,grappler,releaseBeyondReach,takeAttack} from './effects.ts'
 import type {Frame,Catalog,Sight} from './effects.ts'
 import {attack} from './conditions.ts'
 import {conditionImmune,creatureDamage,creatureSave} from './creatures.ts'
@@ -108,9 +108,10 @@ function personalAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
       weapon.heavy&&training.scores[shot?.ranged?'Dexterity':'Strength']<13)||
       !!shot&&(feet>shot.normal||cmd.kind==='weapon'&&cmd.shot!.threatened)
     if(![0,2,5].includes(cmd.cover)) throw Error('COVER')
+    const seen=!unnoticed(attacker,target)&&sight.visible(target,from,actor)
     const extra=nextAttack(attacker,victim,target)
-    const resolve=(bonus:number)=>attack(c,a.status,b.status,{critical:sheet.critical,elusive:elusive(c,victim),distance:Math.ceil(feet),attackerVisibleToTarget:sight.visible(target,from,actor),
-      attackerCanSeeTarget:sight.visible(actor,to,target),defenderDodging:f.battle.actors.find(x=>x.id===target)!.dodging,
+    const resolve=(bonus:number)=>attack(c,a.status,b.status,{critical:sheet.critical,elusive:elusive(c,victim),distance:Math.ceil(feet),attackerVisibleToTarget:seen,
+      attackerCanSeeTarget:!unnoticed(victim,actor)&&sight.visible(actor,to,target),defenderDodging:f.battle.actors.find(x=>x.id===target)!.dodging,
       againstGrappler:grappler(attacker,target,false),againstCharmer:cmd.againstCharmer,
       fearVisible:cmd.fearVisible,canSeeInvisible:a.seeInvisible||cmd.canSeeInvisible},
       {id,target:b.armor+cmd.cover+bonus,modifier,advantage:cmd.advantage||extra.advantage,disadvantage:awkward||cmd.disadvantage||extra.disadvantage||blurred(c,sight,actor,target,victim),
@@ -120,8 +121,8 @@ function personalAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
       if(typeof result!=='object'||!('success' in result)||!result.success) throw Error('TRIGGER')
       if('uncanny' in cmd.reaction){
         if(cmd.reaction.roundUp?.length) throw Error('ROUNDING')
-        uncanny(t,target,sight.visible(target,from,actor),cmd.reaction)
-      }else result=resolve(parry(t,target,cmd.reaction,!!shot,sight.visible(target,from,actor)))
+        uncanny(t,target,seen,cmd.reaction)
+      }else result=resolve(parry(t,target,cmd.reaction,!!shot,seen))
     }
     if(typeof result!=='object') throw Error('ATTACK')
     if(!('success' in result)) return {kind:'roll',request:result} as const
