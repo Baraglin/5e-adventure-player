@@ -48,6 +48,11 @@ export function verifyCombat(catalog:Parameters<typeof initiative>[0]){
   assert(opportunity(catalog,state,bob,crossing))
   for(const key of catalog.index.category.creaturePart){
     const row=catalog.load(catalog.index.primary[key]).values[key]
+    if(row.name==='Agile'){
+      const move={...crossing,statblock:String(row.data.parent)}
+      assert(!opportunity(catalog,state,bob,move))
+      assert(opportunity(catalog,state,bob,{...move,hostile:false}))
+    }
     if(row.name==='Flyby')
       assert(!opportunity(catalog,state,bob,{...crossing,flyingStatblock:String(row.data.parent)}))
   }

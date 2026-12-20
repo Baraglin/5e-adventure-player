@@ -1,6 +1,6 @@
 import {checkEffects} from './conditions.ts'
 import {character} from './character.ts'
-import {iceWalk,spiderClimb,creatureSkill} from './creatures.ts'
+import {detectsLie,iceWalk,spiderClimb,creatureSkill} from './creatures.ts'
 import {travelGear} from './items.ts'
 import {turn} from './combat.ts'
 import {unit,project,Transition,distance,releaseBeyondReach} from './effects.ts'
@@ -160,6 +160,24 @@ export function gearCheck(c:Catalog,f:Frame,actor:string,gear:Gear,task:Task,
     id:check.id,target:check.target,advantage:check.advantage||enhanced,
     disadvantage:check.disadvantage||state.disadvantage,exhaustion:u.exhaustion},proof,
     {jack:check.jack,reliable:check.reliable,thievery:task.skill==='Sleight of Hand'?worn.thievery||undefined:undefined})
+}
+
+// A resolved statement is private world input. Store only positive detections
+// for the listener, never the truth value or the speaker's underlying facts.
+export function hearStatement(c:Catalog,f:Frame,revision:number,listener:string,
+  event:{statement:string,audible:boolean,lie:boolean}){
+  const t=new Transition(c,f,revision)
+  const u=t.get(listener)
+  if(typeof event.audible!=='boolean'||typeof event.lie!=='boolean'||typeof event.statement!=='string'||
+    !event.statement.trim()||event.statement.length>256) throw Error('STATEMENT')
+  if(event.audible&&event.lie&&u.statblock&&detectsLie(c,u.statblock)&&t.view(listener).status.canHear){
+    const known=u.detectedLies??=[]
+    if(!known.includes(event.statement)){
+      bounded(known.length,0,255)
+      known.push(event.statement)
+    }
+  }
+  return t.frame
 }
 
 type Concealment={kind:'Hide',light:'bright'|'dim'|'dark',fearVisible:boolean,advantage:boolean,disadvantage:boolean}&(

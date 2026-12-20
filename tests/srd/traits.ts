@@ -121,6 +121,24 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
       case 'swarm':
         assert.equal(swarmMember(catalog,id),source.split('Tiny ')[1].split('.')[0])
         break
+      case 'agile':
+        assert(source.includes('enemy’s reach'))
+        break
+      case 'awareness':
+        assert(source.includes('hears a lie'))
+        break
+      case 'snow':case 'underwater':{
+        const key=kind==='snow'?'hidingInSnow':'underwater'
+        const skill=index.progression['travel:Stealth'][0]
+        const attempt=(active?:boolean)=>creatureSkill(catalog,id,skill,'bright',{...input,[key]:active,reliesOn:[]})
+        assert.throws(()=>attempt(),/CONTEXT/)
+        for(const active of [true,false]){
+          const roll=attempt(active)
+          assert(typeof roll==='object'&&'select' in roll)
+          assert.equal(roll.select,active?'higher':'single')
+        }
+        break
+      }
       case 'stone':{
         const stealth=index.category.skill.find(k=>get(k).name==='Stealth')!
         for(const hidingInRock of [true,false]){
@@ -289,7 +307,7 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
     }
   }
   assert.deepEqual(counts,index.edition==='2014'?
-    {evasive:3,rush:1,bright:1,rebuild:2,naga:2,freeze:1,burst:5,jump:1,evasion:1,saveEdge:9,relentless:3,regeneration:5,incorporeal:5,swarm:6,stone:5,appearance:15,illumination:4,sun:7,reactive:1,parry:6,ice:3,devil:8,echo:5,webSense:4,amorphous:4,frenzy:5,leap:4,web:6,siege:4,enchanted:12,flyby:3,magic:31,pack:16,keen:48,spider:11,amphibious:30,water:9,breath:8,legendary:23}:
-    {evasive:9,rush:4,bright:1,hellish:1,undeadReturn:1,rebuild:1,naga:2,restoration:15,freeze:1,bloodied:3,burst:5,jump:7,evasion:1,regeneration:4,incorporeal:5,swarm:7,illumination:5,sun:5,reactive:1,parry:7,ice:4,amorphous:4,frenzy:1,leap:3,web:5,siege:4,flyby:7,magic:34,pack:18,spider:15,amphibious:31,water:9,breath:6,legendary:32})
+    {snow:1,underwater:2,awareness:2,evasive:3,rush:1,bright:1,rebuild:2,naga:2,freeze:1,burst:5,jump:1,evasion:1,saveEdge:9,relentless:3,regeneration:5,incorporeal:5,swarm:6,stone:5,appearance:15,illumination:4,sun:7,reactive:1,parry:6,ice:3,devil:8,echo:5,webSense:4,amorphous:4,frenzy:5,leap:4,web:6,siege:4,enchanted:12,flyby:3,magic:31,pack:16,keen:48,spider:11,amphibious:30,water:9,breath:8,legendary:23}:
+    {agile:2,awareness:2,evasive:9,rush:4,bright:1,hellish:1,undeadReturn:1,rebuild:1,naga:2,restoration:15,freeze:1,bloodied:3,burst:5,jump:7,evasion:1,regeneration:4,incorporeal:5,swarm:7,illumination:5,sun:5,reactive:1,parry:7,ice:4,amorphous:4,frenzy:1,leap:3,web:5,siege:4,flyby:7,magic:34,pack:18,spider:15,amphibious:31,water:9,breath:6,legendary:32})
   return counts
 }

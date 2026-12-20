@@ -5,7 +5,7 @@ import {creatureProfile,conditionImmune,creatureDamage,creatureSkill,senses,crea
 export function verifyCreatures(catalog:Parameters<typeof creatureHP>[0]){
   const {index,load}=catalog
   const {edition}=index
-  const test={health:{hp:10,maximum:10,temporary:0,successes:0,failures:0,status:'alive' as const},sunlight:false,hidingInRock:false,magical:false,reliesOn:[],id:'save',target:12,advantage:false,disadvantage:false,exhaustion:0}
+  const test={health:{hp:10,maximum:10,temporary:0,successes:0,failures:0,status:'alive' as const},sunlight:false,hidingInRock:false,hidingInSnow:false,underwater:false,magical:false,reliesOn:[],id:'save',target:12,advantage:false,disadvantage:false,exhaustion:0}
   const proof={edition,id:'save',faces:[10]}
   const source={magic:false,attack:true,weapon:true,silvered:false,adamantine:false,
     good:false,blessed:false,spell:false,stoneskin:false,mindBlank:false,origin:'Fire' as const}

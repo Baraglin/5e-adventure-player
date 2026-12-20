@@ -83,7 +83,7 @@ export function senses(catalog:Catalog,id:string,context:{deafened:boolean,ratFo
 }
 
 export function creatureSkill(catalog:Catalog,id:string,skill:string,light:'bright'|'dim'|'dark',
-  test:Omit<Test,'op'|'purpose'|'modifier'>&{athleticsGear?:5,sunlight?:boolean,hidingInRock?:boolean,reliesOn:readonly ('sight'|'hearing'|'smell')[]},evidence?:Evidence){
+  test:Omit<Test,'op'|'purpose'|'modifier'>&{athleticsGear?:5,sunlight?:boolean,hidingInRock?:boolean,hidingInSnow?:boolean,underwater?:boolean,reliesOn:readonly ('sight'|'hearing'|'smell')[]},evidence?:Evidence){
   const {index,load,rules}=catalog
   const record=stats(catalog,id)
   const check=resolveSource(index,rules.edition,skill,load)
@@ -95,7 +95,10 @@ export function creatureSkill(catalog:Catalog,id:string,skill:string,light:'brig
   const modifier=((light==='bright'?undefined:trained?.lowLight)??trained?.bonus??base)+(test.athleticsGear??0)
   const keen=trait(catalog,id,'keen')
   bounded(test.reliesOn.length,0,3)
-  const hidden=check.name==='Stealth'&&!!trait(catalog,id,'stone')&&required(test.hidingInRock)
+  const terrain=record.traits
+  const hidden=check.name==='Stealth'&&(
+    !!terrain.stone&&required(test.hidingInRock)||!!terrain.snow&&required(test.hidingInSnow)||
+    !!terrain.underwater&&required(test.underwater))
   const disadvantage=required(test.disadvantage)||sunPenalty(catalog,id,test.sunlight,
     check.name==='Perception'&&test.reliesOn.includes('sight')?'visual':'other',light==='bright')
   const advantage=required(test.advantage)||hidden||Boolean(check.name==='Perception'&&keen?.kind==='keen'&&
@@ -225,6 +228,14 @@ export function breathing(catalog:Catalog,id:string,medium:'air'|'water'){
   const holdMinutes=hold?.kind==='breath'?hold.minutes:
     water?.kind==='water'&&medium==='air'?water.outsideMinutes:null
   return {canBreathe,holdMinutes}
+}
+
+export function agile(c:Catalog,id:string){
+  return !!trait(c,id,'agile')
+}
+
+export function detectsLie(c:Catalog,id:string){
+  return !!trait(c,id,'awareness')
 }
 
 export function flyby(c:Catalog,id:string){

@@ -287,6 +287,22 @@ export function compileTrait(row:SourceRow,lines:string[],edition:Edition,preven
       /^Nimble Escape\. The (goblin|tiger|panther) takes the Disengage or Hide action\.$/.test(text))
     return {kind:'evasive',access:dash?'cunning':'nimble'}
   }
+  if(name==='Agile'){
+    assert(edition==='2024'&&/^Agile\. The (deer|rat) doesn’t provoke an Opportunity Attack when it moves out of an enemy’s reach\.$/.test(lines.slice(...row.span).join(' ')))
+    return {kind:'agile'}
+  }
+  if(name==='Divine Awareness'){
+    assert(/^Divine Awareness\. The (planetar|solar) knows if it hears a lie\.$/.test(lines.slice(...row.span).join(' ')))
+    return {kind:'awareness'}
+  }
+  if(name==='Underwater Camouflage'||name==='Snow Camouflage'){
+    const snow=name==='Snow Camouflage'
+    assert.equal(edition,'2014')
+    assert.equal(lines.slice(...row.span).join(' '),snow?
+      'Snow Camouflage. The wolf has advantage on Dexterity (Stealth) checks made to hide in snowy terrain.':
+      'Underwater Camouflage. The octopus has advantage on Dexterity (Stealth) checks made while underwater.')
+    return {kind:snow?'snow':'underwater'}
+  }
   if(name==='Freeze'){
     assert.equal(lines.slice(...row.span).join(' '),edition==='2014'?
       'Freeze. If the elemental takes cold damage, it partially freezes; its speed is reduced by 20 feet until the end of its next turn.':

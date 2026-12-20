@@ -1,4 +1,4 @@
-import {incorporeal,swarmMember,flyby} from './creatures.ts'
+import {agile,incorporeal,swarmMember,flyby} from './creatures.ts'
 import {bounded,resolveSource} from './registry.ts'
 import type {character} from './character.ts'
 import {execute} from './rules.ts'
@@ -181,7 +181,7 @@ export function dodge(state:Battle,target:string,seesAttacker:boolean){
 
 // Evaluate before committing the movement. A declined trigger spends nothing.
 export function opportunity(catalog:Catalog,state:Battle,observer:Context,
-  crossing:{mover:string,bubbleDashStatblock?:string,flyingStatblock?:string,leavesReach:boolean,visible:boolean,hostile:boolean,
+  crossing:{mover:string,statblock?:string,bubbleDashStatblock?:string,flyingStatblock?:string,leavesReach:boolean,visible:boolean,hostile:boolean,
     cause:'movement'|'action'|'bonus'|'reaction'|'teleport'|'forced'}){
   requireRule(catalog,'Opportunity Attacks')
   const actor=state.actors.find(a=>a.id===observer.actor)
@@ -189,6 +189,7 @@ export function opportunity(catalog:Catalog,state:Battle,observer:Context,
      !state.actors.some(a=>a.id===crossing.mover)) throw Error('ACTOR')
   if(![crossing.leavesReach,crossing.visible,crossing.hostile,observer.incapacitated].every(x=>typeof x==='boolean')||
     !['movement','action','bonus','reaction','teleport','forced'].includes(crossing.cause)) throw Error('CROSSING')
+  if(crossing.statblock!==undefined&&crossing.hostile&&agile(catalog,crossing.statblock)) return false
   if(crossing.bubbleDashStatblock!==undefined){
     const block=resolveSource(catalog.index,catalog.index.edition,crossing.bubbleDashStatblock,catalog.load)
     const key=block.creature?.traits.rush

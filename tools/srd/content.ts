@@ -218,6 +218,11 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         put(index.reverse,id,row.id)
       }
     }
+    if(trait?.kind==='snow'||trait?.kind==='underwater'||trait?.kind==='stone'){
+      const skill=skillIds.get('Stealth')!
+      put(index.dependencies,row.id,skill)
+      put(index.reverse,skill,row.id)
+    }
     if(trait?.kind==='hellish') for(const id of [trait.bless,trait.water]){
       put(index.dependencies,row.id,id)
       put(index.reverse,id,row.id)

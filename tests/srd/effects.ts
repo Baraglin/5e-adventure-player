@@ -17,7 +17,7 @@ import {verifyBerries,verifyNeeds} from './needs.ts'
 import {halveAttack} from '../../src/domain/srd/strikes.ts'
 import {layHands} from '../../src/domain/srd/paladin.ts'
 import {verifySorcery} from './sorcery.ts'
-import {discover,evasiveAction,reveal,gearCheck,perceive,travelBenefits,cloakHood,traverse,stealth} from '../../src/domain/srd/traverse.ts'
+import {hearStatement,discover,evasiveAction,reveal,gearCheck,perceive,travelBenefits,cloakHood,traverse,stealth} from '../../src/domain/srd/traverse.ts'
 import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
 import {stillness,augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
@@ -1158,6 +1158,20 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const creature=structuredClone(base)
       creature.units.a.statblock=String(row.data.parent)
       const segment={kind:'segment' as const,destination:[5,0,0] as const,feet:5,difficult:false}
+      if(row.trait.kind==='awareness'){
+        const event={statement:'s1',audible:true,lie:true}
+        const heard=hearStatement(c,creature,0,'a',event)
+        assert.deepEqual(heard.units.a.detectedLies,['s1'])
+        assert(!heard.units.b.detectedLies)
+        assert.deepEqual(hearStatement(c,heard,1,'a',event).units.a.detectedLies,['s1'])
+        for(const ignored of [{...event,lie:false},{...event,audible:false}])
+          assert(!hearStatement(c,creature,0,'a',ignored).units.a.detectedLies)
+        assert(!hearStatement(c,base,0,'a',event).units.a.detectedLies)
+        const deaf=structuredClone(creature)
+        deaf.units.a.effects.push({...permanent,kind:'condition',id:cond('Deafened')})
+        assert(!hearStatement(c,deaf,0,'a',event).units.a.detectedLies)
+        verified.set(id,'hearStatement')
+      }
       if(!modern&&row.trait.kind==='evasive'){
         const hide={kind:'Hide',light:'dim',appropriate:true,observers:[{id:'b',passive:10,clear:false}],
           fearVisible:false,advantage:false,disadvantage:false} as const

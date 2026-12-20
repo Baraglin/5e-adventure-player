@@ -76,7 +76,7 @@ export type Trait=
   | {kind:'swarm',member:string}
   | {kind:'illumination',bright:number,dim:number}
   | {kind:'appearance',form:string,except:'flying'|'exposed'|null}
-  | {kind:'stone'}
+  | {kind:'stone'|'snow'|'underwater'|'agile'|'awareness'}
   | {kind:'rush',cost:'action'|'bonus',mode:'swim'|'aggressive'|'charge'|'burrowCharge',half:boolean}
   | {kind:'evasive',access:'cunning'|'nimble'|'shadow'}
   | {kind:'bright',visual:boolean}
