@@ -16,7 +16,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
   const health={status:'alive' as const,hp:1000,maximum:1000,successes:0,failures:0,temporary:0}
   const defenses=Object.fromEntries(damageTypes.map(k=>[k,{resistant:false,immune:false,vulnerable:false}]))
   const target={con:{modifier:0,advantage:false,disadvantage:false,exhaustion:0},kind:'creature' as const,id:'target',armor:1,status,health,defenses}
-  const base={attackerHealth:health,round:2,heldByAttacker:false,sunlight:false,id:'a',actor:status,allies:[],context,advantage:false,disadvantage:false,exhaustion:0,source,target}
+  const base={attackerHealth:health,round:2,heldByAttacker:false,sunlight:false,bright:false,id:'a',actor:status,allies:[],context,advantage:false,disadvantage:false,exhaustion:0,source,target}
   const start=initiative(catalog,'start',[{members:['a'],controller:'gm',modifier:0,
     advantage:false,disadvantage:false,surprised:false,exhaustion:0}],[{id:'start/0',edition,faces:[5]}])
   assert.equal(start.kind,'ready')
@@ -206,6 +206,12 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     }
     assert.equal(strike(catalog,intent).kind,'attack')
     const block=load(index.primary[intent.attacker]).values[intent.attacker]
+    if(block.creature?.traits.bright){
+      assert.throws(()=>strike(catalog,{...intent,bright:undefined}),/CONTEXT/)
+      const light=strike(catalog,{...intent,bright:true,sunlight:false})
+      assert(light.kind==='attack'&&'select' in light.roll)
+      assert.equal(light.roll.select,'lower')
+    }
     if(block.creature?.traits.sun){
       const inSun=strike(catalog,{...intent,sunlight:true})
       assert.equal(inSun.kind,'attack')

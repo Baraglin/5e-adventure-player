@@ -19,7 +19,7 @@ type Intent={
   // The caller authorizes the free second hand before selecting this grip.
   twoHanded?:boolean
   energy?:'Lightning'|'Thunder',charging?:boolean,attackerHealth?:Health,round?:number,heldByAttacker?:boolean,
-  halve?:{roundUp:number[]},id:string,attacker:string,sunlight?:boolean,form?:string,ranged?:{threatened:boolean},action:string,actor:Parameters<typeof attack>[1],
+  halve?:{roundUp:number[]},id:string,attacker:string,sunlight?:boolean,bright?:boolean,form?:string,ranged?:{threatened:boolean},action:string,actor:Parameters<typeof attack>[1],
   allies:Parameters<typeof packAdvantage>[2],context:Parameters<typeof attack>[3],
   advantage:boolean,disadvantage:boolean,exhaustion:number,source:Parameters<typeof creatureDamage>[4],
   target:Target
@@ -71,7 +71,7 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
       !!spec.advantageAgainstWounded&&target.health.hp<target.health.maximum||
       target.kind==='creature'&&
       bloodFrenzy(catalog,attacker,!!ranged,target.health.hp,target.health.maximum)||packAdvantage(catalog,attacker,allies),
-    disadvantage:intent.disadvantage||!!penalty||sunPenalty(catalog,attacker,intent.sunlight,'attack'),exhaustion:intent.exhaustion}
+    disadvantage:intent.disadvantage||!!penalty||sunPenalty(catalog,attacker,intent.sunlight,'attack',intent.bright),exhaustion:intent.exhaustion}
   const roll=attack(catalog,actor,target.status,context,rollInput,proof?.attack)
   if(typeof roll!=='object') throw Error('STRIKE_ROLL')
   if(!('success' in roll)) return {kind:'attack',roll} as const

@@ -97,7 +97,7 @@ export function creatureSkill(catalog:Catalog,id:string,skill:string,light:'brig
   bounded(test.reliesOn.length,0,3)
   const hidden=check.name==='Stealth'&&!!trait(catalog,id,'stone')&&required(test.hidingInRock)
   const disadvantage=required(test.disadvantage)||sunPenalty(catalog,id,test.sunlight,
-    check.name==='Perception'&&test.reliesOn.includes('sight')?'visual':'other')
+    check.name==='Perception'&&test.reliesOn.includes('sight')?'visual':'other',light==='bright')
   const advantage=required(test.advantage)||hidden||Boolean(check.name==='Perception'&&keen?.kind==='keen'&&
     test.reliesOn.some(s=>keen.senses.includes(s)))
   return execute(rules,index.edition,{...test,op:'d20',purpose:'ability',modifier,advantage,disadvantage},evidence)
@@ -288,8 +288,11 @@ export function reactive(c:Catalog,id:string){
 }
 
 // Sunlight is a world fact, separate from ordinary bright light.
-export function sunPenalty(c:Catalog,id:string,sunlight:boolean|undefined,mode:'attack'|'visual'|'other'){
-  const spec=trait(c,id,'sun')
+export function sunPenalty(c:Catalog,id:string,sunlight:boolean|undefined,mode:'attack'|'visual'|'other',bright?:boolean){
+  const traits=stats(c,id).traits
+  if(!traits.bright&&!traits.sun) return false
+  const spec=trait(c,id,traits.bright?'bright':'sun')
+  if(spec?.kind==='bright') return (mode==='attack'||mode==='visual'&&spec.visual)&&required(bright)
   return spec?.kind==='sun'&&(spec.allChecks||mode!=='other')&&required(sunlight)
 }
 

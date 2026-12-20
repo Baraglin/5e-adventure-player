@@ -58,7 +58,7 @@ export type Unit={
 }
 export type Frame={raisedHoods?:string[],pounce?:{actor:string,target:string,action:string},chargeTargets?:string[],run?:{actor:string,from:Point},slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
   light?:{instance:string,hand?:'left'|'right'}[],extra?:boolean},loadedShots?:string[],landings?:{weapon:string,actor:string,at:Point,hp?:number}[],bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
-export type Sight={sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
+export type Sight={bright?:(position:Point)=>boolean,sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
 
 export function unit(frame:Frame,key:string){
@@ -800,7 +800,7 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
       undead:victim?.type==='undead',health,
       blocked:!sight.clear(caster.position,position)||spec.range==='touch'&&!sight.touch(actor,target),
       disadvantage:!!extra?.disadvantage||input.disadvantage||!!(caster.statblock&&spec.mode==='attack'&&
-        sunPenalty(c,caster.statblock,sight.sunlit?.(caster.position),'attack'))||spec.mode==='attack'&&blurred(c,sight,actor,target,victim)||ranged&&input.threatened||
+        sunPenalty(c,caster.statblock,sight.sunlit?.(caster.position),'attack',sight.bright?.(caster.position)))||spec.mode==='attack'&&blurred(c,sight,actor,target,victim)||ranged&&input.threatened||
         caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target)},evidence)
   if(reaction){
     if(spec.mode!=='attack'||!proof.test||resolve(b.armor,{test:proof.test}).kind!=='damage') throw Error('TRIGGER')
@@ -1028,7 +1028,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
   if(cmd.followBite&&(!spec?.followBite||!charging)) throw Error('FOLLOW_BITE')
   const intent:StrikeIntent={...cmd,charging,attackerHealth:caster.health,round:state.battle.round,
     heldByAttacker:!!victim?.effects.some(e=>e.kind==='condition'&&e.hold&&e.owner===actor&&e.id===spec?.advantageOnHold),
-    advantage:cmd.advantage||extra.advantage,halve:undefined,sunlight:sight.sunlit?.(caster.position),form:caster.form,context,actor:a.status,exhaustion:caster.exhaustion,
+    advantage:cmd.advantage||extra.advantage,halve:undefined,sunlight:sight.sunlit?.(caster.position),bright:sight.bright?.(caster.position),form:caster.form,context,actor:a.status,exhaustion:caster.exhaustion,
     disadvantage:cmd.disadvantage||extra.disadvantage||blurred(c,sight,actor,target,victim)||caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target),
     target:{id:target,kind:obj?'object':'creature',armor:(obj?.armor??view!.armor)+cover(cmd.coverAC),
       con:victim?{modifier:victim.constitutionSave,advantage:victim.saveAdvantage,

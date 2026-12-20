@@ -77,7 +77,7 @@ export function rays(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast|Cant
         modifier:shot.modifier,exhaustion:caster.exhaustion,
         advantage:extra.advantage||shot.advantage||!!(caster.statblock&&u&&bloodFrenzy(c,caster.statblock,!touch,hp.hp,hp.maximum)),
         disadvantage:extra.disadvantage||shot.disadvantage||!touch&&shot.threatened||blurred(c,sight,actor,target,u)||
-          !!(caster.statblock&&sunPenalty(c,caster.statblock,sight.sunlit?.(caster.position),'attack'))||
+          !!(caster.statblock&&sunPenalty(c,caster.statblock,sight.sunlit?.(caster.position),'attack',sight.bright?.(caster.position)))||
           caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target)},roll)
     let result=resolve()
     if(typeof result!=='object') throw Error('RAY')

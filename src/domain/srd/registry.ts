@@ -77,6 +77,7 @@ export type Trait=
   | {kind:'illumination',bright:number,dim:number}
   | {kind:'appearance',form:string,except:'flying'|'exposed'|null}
   | {kind:'stone'}
+  | {kind:'bright',visual:boolean}
   | {kind:'sun',allChecks:boolean}
   | {kind:'parry',bonus:number}
   | {kind:'reactive'|'devil'|'echo'|'webSense'|'amorphous'|'ice'}

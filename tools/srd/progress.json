@@ -173,7 +173,8 @@
     "instant-planar-restoration",
     "timed-naga-return",
     "delayed-new-bodies",
-    "hellish-and-undead-restoration"
+    "hellish-and-undead-restoration",
+    "cloaker-light-sensitivity"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -208,6 +209,7 @@
           "appearance": 15,
           "illumination": 4,
           "leap": 4,
+          "bright": 1,
           "enchanted": 12,
           "echo": 5,
           "reactive": 1,
@@ -265,7 +267,7 @@
           "magicItem": 32,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 987,
+          "creaturePart": 988,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -279,11 +281,11 @@
           "spell": 48,
           "magicItem": 32,
           "resistanceOption": 30,
-          "creaturePart": 987,
+          "creaturePart": 988,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1455,
+        "verifiedRows": 1456,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -342,7 +344,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "dd564de761797dc4f7c9b51564307ffd1426b23c2d7dd7712d9317674f267b5a"
+        "sourceCoverage": "2376f5ff57c293f4aa3f6b328f3b0e16a8f4a147a3973f286a7265ac9acd75e7"
       },
       "pages": 403,
       "differingPages": [
@@ -409,13 +411,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1455,
+      "verifiedCompleteEntries": 1456,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "5f970d12d2697453df4c0af39d95c412f70eb1ee65d6516142bbb65da6833c60",
+          "digest": "820d5dd642b7a3dfdd2cdfb4b30690c67fa5ffa117390211bdc937289a7c76cd",
           "indexBytes": 1516207,
-          "partitionBytes": 3543464
+          "partitionBytes": 3543540
         },
         "bytes": 7899,
         "normalized": 4370,
@@ -457,6 +459,7 @@
           "bloodied": 3,
           "amorphous": 4,
           "jump": 7,
+          "bright": 1,
           "swarm": 7,
           "sun": 5,
           "web": 5,
@@ -502,7 +505,7 @@
           "gear": 1,
           "spell": 336,
           "statblock": 336,
-          "creaturePart": 810,
+          "creaturePart": 811,
           "condition": 14,
           "glossary": 14,
           "magicItem": 35,
@@ -518,14 +521,14 @@
           "inlineDefinition": 1,
           "feat": 4,
           "spell": 50,
-          "creaturePart": 810,
+          "creaturePart": 811,
           "condition": 5,
           "glossary": 10,
           "magicItem": 35,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1404,
+        "verifiedRows": 1405,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -663,7 +666,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "bb74cc0c51ebfe5c98ec4922ff95ea55d07bedcb09eb1579f277f63aafc7adfd"
+        "sourceCoverage": "5595dfdf78abdfd1bb4039716fde245a1db181a94ebe35136877a707150d8da3"
       },
       "pages": 364,
       "differingPages": [],
@@ -732,13 +735,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1404,
+      "verifiedCompleteEntries": 1405,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "bf3a4d6351694f012458670d20b7e8e4ad481e0d42b075aa69555f7b55e12066",
+          "digest": "f5eb4c6522deee6eda083b967e54ec4f46294738eee14ebc44976e8deae6f69b",
           "indexBytes": 1700176,
-          "partitionBytes": 3778155
+          "partitionBytes": 3778231
         },
         "bytes": 7922,
         "normalized": 4396,

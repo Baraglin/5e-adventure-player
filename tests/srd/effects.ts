@@ -66,7 +66,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const base:Frame={revision:0,time:0,battle:init.state,units:{a:make(),b:make()}}
   base.units.b.position=[3,4,0]
   const before=structuredClone(base)
-  const sight:Sight={sunlit:()=>false,clear:()=>true,visible:()=>true,touch:()=>true}
+  const sight:Sight={bright:()=>false,sunlit:()=>false,clear:()=>true,visible:()=>true,touch:()=>true}
   const cmd=(name:string,rank=Number(spell(name).data.level))=>({...ready[names.indexOf(name)],actor:'a',slot:{pool:'spell' as const,rank}})
   const b={target:'b'},a={target:'a'}
   const run=(f:Frame,name:string,targets:Parameters<typeof resolveSpell>[5]=[b],rank?:number,faces?:number[])=>{

@@ -298,7 +298,7 @@ export function compileTrait(row:SourceRow,lines:string[],edition:Edition,preven
     assert(match)
     return {kind:'relentless',threshold:Number(match[1])}
   }
-  if(!/^(Regeneration$|Incorporeal Movement$|Swarm$|Illumination$|False Appearance$|Stone Camouflage$|Sunlight Sensitivity$|Parry$|Reactive$|Devil’s Sight|Echolocation|Web Sense|Blood Frenzy|Ice Walk|Amorphous|Flyby|Magic Weapons|Siege Monster|Standing Leap|Web Walker|Magic Resistance|Pack Tactics|Amphibious|Water Breathing|Spider Climb|Legendary Resistance|Keen |Hold Breath)/.test(name)) return
+  if(!/^(Regeneration$|Incorporeal Movement$|Swarm$|Illumination$|False Appearance$|Stone Camouflage$|Light Sensitivity$|Sunlight Sensitivity$|Parry$|Reactive$|Devil’s Sight|Echolocation|Web Sense|Blood Frenzy|Ice Walk|Amorphous|Flyby|Magic Weapons|Siege Monster|Standing Leap|Web Walker|Magic Resistance|Pack Tactics|Amphibious|Water Breathing|Spider Climb|Legendary Resistance|Keen |Hold Breath)/.test(name)) return
   const body=lines.slice(...row.span).join(' ').replaceAll('- ','').toLowerCase()
   if(name==='Regeneration'){
     const amount=/regains (\d+) hit points at the start of (?:each of its turns|its turn)/.exec(body)
@@ -338,6 +338,12 @@ export function compileTrait(row:SourceRow,lines:string[],edition:Edition,preven
   if(name==='Stone Camouflage'){
     assert(body.endsWith('has advantage on dexterity (stealth) checks made to hide in rocky terrain.'))
     return {kind:'stone'}
+  }
+  if(name==='Light Sensitivity'){
+    const visual=edition==='2014'
+    assert.equal(body,'light sensitivity. while in bright light, the cloaker has disadvantage on attack rolls'+
+      (visual?' and wisdom (perception) checks that rely on sight.':'.'))
+    return {kind:'bright',visual}
   }
   if(name==='Sunlight Sensitivity'){
     assert(body.includes('while in sunlight')&&body.endsWith(edition==='2014'?
