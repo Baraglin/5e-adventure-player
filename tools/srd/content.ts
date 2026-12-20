@@ -658,7 +658,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     if(category===(edition==='2014'?'section':'glossary')&&['Long Rest','Short Rest'].includes(name))
       put(index.progression,'rest:'+name,id)
     if(category==='glossary'&&name==='Crawling') put(index.progression,'travel:Crawling',id)
-    if(category==='skill'&&['Athletics','Stealth'].includes(name)) put(index.progression,'travel:'+name,id)
+    if(category==='skill'&&['Athletics','Stealth','Perception'].includes(name)) put(index.progression,'travel:'+name,id)
     for(const mode of ['Climbing','Swimming']){
       if(edition==='2014'?category==='section'&&name==='Climbing, Swimming, and Crawling':
         category==='glossary'&&name===mode) put(index.progression,'travel:'+mode,id)
@@ -732,6 +732,16 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
           const scores=[...body.matchAll(/\b(2[13579])\b/g)].map(m=>Number(m[1]))
           assert.deepEqual(scores,[21,23,25,27,29])
           index.items[id]={kind:'belt',scores}
+        }else if(name==='Eyes of the Eagle'){
+          const words=body.replaceAll('- ','')
+          assert(/advantage on Wisdom \(Perception\) checks that rely on sight/i.test(words)&&words.includes('as small as 2 feet across'))
+          index.items[id]={kind:'eagle',detailFeet:2,attune:edition==='2014'}
+        }else if(name==='Cloak of Elvenkind'){
+          const words=body.replaceAll('- ','')
+          assert(words.includes(edition==='2014'?'made to see you have disadvantage':'made to perceive you have Disadvantage'))
+          assert.equal(words.includes('checks made to hide'),edition==='2014')
+          assert.equal(words.includes('Pulling the hood up or down requires an action'),edition==='2014')
+          index.items[id]={kind:'elvenCloak',hood:edition==='2014'}
         }else if(name==='Cloak of the Manta Ray'){
           const words=body.replaceAll('- ','')
           assert(/breathe underwater/.test(words)&&/swim(ming)? speed of 60 feet/i.test(words))
@@ -770,7 +780,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
           assert(doses.every(d=>d.count>0&&d.count<=10&&d.bonus<=20))
           index.items[id]={kind:'potion',doses}
         }
-        if(index.items[id]&&(['night','swimming','silent'].includes(index.items[id].kind)||name==='Cloak of the Manta Ray'&&edition==='2014')) assert(!data.attunementMention)
+        if(index.items[id]&&(['night','swimming','silent'].includes(index.items[id].kind)||name==='Cloak of the Manta Ray'&&edition==='2014'||name==='Eyes of the Eagle'&&edition==='2024')) assert(!data.attunementMention)
         else if(index.items[id]&&index.items[id].kind!=='resistance'&&index.items[id].kind!=='study'&&data.itemType!=='Potion') assert(/requires attunement/i.test(body))
         break
       }

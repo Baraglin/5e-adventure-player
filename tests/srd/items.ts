@@ -8,7 +8,7 @@ export function verifyItems(catalog:Parameters<typeof attune>[0]){
   const {index}=catalog
   const {edition}=index
   const keys=Object.keys(index.items)
-  assert.equal(keys.length,28)
+  assert.equal(keys.length,30)
   const id=(name:string)=>index.names[name].find(k=>keys.includes(k))!
   const rest={uninterrupted:true,focused:true}
   const equip=(item:string,instance=item,owner='a')=>({kind:'attune' as const,rest,contact:true,eligible:true,
@@ -21,7 +21,7 @@ export function verifyItems(catalog:Parameters<typeof attune>[0]){
   const travel=[goggles,fins,boots]
   for(const entry of travel) assert.throws(()=>attune(catalog,[],equip(entry.item)),/BOND/)
   const active=travelGear(catalog,'a',travel,[],travelContext)
-  assert.deepEqual(active,{underwater:false,grantSpeed:false,gloves:0,darkvision:60,swimSpeed:40,silent:true,stealthAdvantage:edition==='2024',spider:false})
+  assert.deepEqual(active,{camouflage:false,detailFeet:undefined,underwater:false,grantSpeed:false,gloves:0,darkvision:60,swimSpeed:40,silent:true,stealthAdvantage:edition==='2024',spider:false})
   const enhanced=travelGear(catalog,'a',travel,[],{...travelContext,darkvision:90,swimSpeed:60,movingSilently:true})
   assert.equal(enhanced.darkvision,150)
   assert.equal(enhanced.swimSpeed,60)

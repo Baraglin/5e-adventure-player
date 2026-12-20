@@ -156,3 +156,5 @@ For Color Spray in 2014, supply the eligible creatures in increasing HP order, e
 Goodberry consumption requires world-confirmed access to the holder’s batch. Interpret one day of nourishment as full food for the declared daily intake interval. Water remains separate. Report the matching day to `provision` before advancing to another intake interval. Legacy expiry leaves inert berries, while modern expiry removes them.
 
 Travel gear uses the current worn instances and bonds. Legacy Manta Ray hood changes cost an action and follow the item instance. Modern underwater breathing and the 60-foot swim speed require attunement. Attuned Swimming and Climbing gloves add five to relevant Athletics checks. They remove extra movement cost in 2014 and grant speeds equal to Speed in 2024.
+
+Cloak of Elvenkind uses the same legacy hood action. Its 2014 benefits apply to hiding and visual detection. In 2024 it affects Stealth and checks to perceive the wearer across senses. Eyes of the Eagle require attunement only in 2014 and support distant detail in clear sight down to two feet across. A successful check remains separate from that visual capability.

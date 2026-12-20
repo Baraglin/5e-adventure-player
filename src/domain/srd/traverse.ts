@@ -1,3 +1,4 @@
+import {checkEffects} from './conditions.ts'
 import {character} from './character.ts'
 import {iceWalk,spiderClimb,creatureSkill} from './creatures.ts'
 import {travelGear} from './items.ts'
@@ -22,12 +23,12 @@ export function travelBenefits(c:Catalog,f:Frame,actor:string,gear:Gear){
     swimSpeed:0,slippery:gear.slippery,movingSilently:false,raised:f.raisedHoods})
 }
 
-export function mantaHood(c:Catalog,f:Frame,revision:number,actor:string,gear:Gear,instance:string,up:boolean){
+export function cloakHood(c:Catalog,f:Frame,revision:number,actor:string,gear:Gear,instance:string,up:boolean){
   const t=new Transition(c,f,revision)
   travelBenefits(c,f,actor,gear)
   const worn=gear.worn.find(e=>e.instance===instance)
   const raised=t.frame.raisedHoods??=[]
-  if(!worn||c.index.edition!=='2014'||c.index.items[worn.item]?.kind!=='manta'||
+  if(!worn||c.index.edition!=='2014'||!['elvenCloak','manta'].includes(c.index.items[worn.item]?.kind)||
     typeof up!=='boolean'||raised.includes(instance)===up) throw Error('HOOD')
   t.action(actor,'action')
   if(up){
@@ -88,17 +89,43 @@ export function traverse(c:Catalog,f:Frame,revision:number,actor:string,path:Rou
 // A Dexterity (Stealth) check is distinct from the decision whether hiding
 // is possible. Silence suppresses footsteps, not sight or other noise.
 export function stealth(c:Catalog,f:Frame,actor:string,gear:NonNullable<Route['gear']>,
-  check:{id:string,training:Skill,movingSilently:boolean,advantage:boolean,disadvantage:boolean,
+  check:{id:string,training:Skill,hiding?:boolean,movingSilently:boolean,advantage:boolean,disadvantage:boolean,
     fearVisible:boolean,target:number,jack:boolean,reliable:boolean},proof?:Evidence){
   const u=unit(f,actor)
   const skills=c.index.progression['travel:Stealth']
   if(f.battle.source!==c.index.source||!u.hero||skills?.length!==1) throw Error('STEALTH')
   const view=project(c,f,actor)
   const effects=travelGear(c,actor,gear.worn,gear.bonds,{darkvision:view.darkvision,swimSpeed:0,
-    movingSilently:check.movingSilently,slippery:gear.slippery})
+    movingSilently:check.movingSilently,slippery:gear.slippery,raised:f.raisedHoods})
   const result=character(c,c.index.edition).skillTest(u.hero.training,skills[0],check.training,{
-    id:check.id,target:check.target,advantage:check.advantage||effects.stealthAdvantage,
+    id:check.id,target:check.target,advantage:check.advantage||effects.stealthAdvantage||
+      effects.camouflage&&(c.index.edition==='2024'||check.hiding===true),
     disadvantage:check.disadvantage||view.status.poisoned||view.status.has('Frightened')&&check.fearVisible,
     exhaustion:u.exhaustion},proof,{jack:check.jack,reliable:check.reliable})
   return {result,silentFootsteps:effects.silent}
+}
+
+// Clear visibility and apparent target size come from the world. The lenses
+// permit distant detail but never remove concealment or force a check to pass.
+export function perceive(c:Catalog,f:Frame,actor:string,gear:Gear,target:{actor:string,gear:Gear}|null,
+  check:{id:string,training:Skill,sense:'sight'|'hearing'|'other',clear:boolean,size:number,
+    target:number,advantage:boolean,disadvantage:boolean,fearVisible:boolean,jack:boolean,reliable:boolean},proof?:Evidence){
+  const u=unit(f,actor)
+  const ids=c.index.progression['travel:Perception']
+  if(f.battle.source!==c.index.source||!u.hero||ids?.length!==1||!['sight','hearing','other'].includes(check.sense)||
+    !Number.isFinite(check.size)||check.size<0) throw Error('PERCEPTION')
+  const sight=check.sense==='sight'
+  const state=checkEffects(project(c,f,actor).status,{needsSight:sight,needsHearing:check.sense==='hearing',
+    fearVisible:check.fearVisible,socialWithCharmedTarget:false})
+  if(state.automaticFailure){
+    if(proof) throw Error('UNREQUESTED')
+    return {roll:{success:false},distantDetail:false}
+  }
+  const {detailFeet}=travelBenefits(c,f,actor,gear)
+  const hidden=target&&travelBenefits(c,f,target.actor,target.gear).camouflage
+  const roll=character(c,c.index.edition).skillTest(u.hero.training,ids[0],check.training,{
+    id:check.id,target:check.target,advantage:check.advantage||sight&&detailFeet!==undefined,
+    disadvantage:check.disadvantage||state.disadvantage||!!hidden&&(sight||c.index.edition==='2024'),
+    exhaustion:u.exhaustion},proof,{jack:check.jack,reliable:check.reliable})
+  return {roll,distantDetail:sight&&check.clear===true&&detailFeet!==undefined&&check.size>=detailFeet}
 }

@@ -17,7 +17,7 @@ import {verifyBerries,verifyNeeds} from './needs.ts'
 import {halveAttack} from '../../src/domain/srd/strikes.ts'
 import {layHands} from '../../src/domain/srd/paladin.ts'
 import {verifySorcery} from './sorcery.ts'
-import {travelBenefits,mantaHood,traverse,stealth} from '../../src/domain/srd/traverse.ts'
+import {perceive,travelBenefits,cloakHood,traverse,stealth} from '../../src/domain/srd/traverse.ts'
 import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
 import {stillness,augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
@@ -1969,7 +1969,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   }
   const manta=gearItem('cloak of the manta ray')
   const cloak={worn:[manta],bonds:modern?[manta]:[],slippery:false}
-  const hood=(frame:Frame,up:boolean)=>mantaHood(c,frame,frame.revision,'a',cloak,manta.instance,up)
+  const hood=(frame:Frame,up:boolean)=>cloakHood(c,frame,frame.revision,'a',cloak,manta.instance,up)
   if(modern) assert.throws(()=>hood(player,true),/HOOD/)
   assert(!travelBenefits(c,player,'a',{...cloak,bonds:[]}).underwater)
   const equipped=modern?player:hood(player,true)
@@ -1982,6 +1982,34 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     assert.throws(()=>hood(equipped,false),/ACTION/)
     assert(!travelBenefits(c,hood(next(equipped),false),'a',cloak).underwater)
   }
+  const cape=gearItem('cloak of elvenkind')
+  const disguise={worn:[cape],bonds:[cape],slippery:false}
+  const raised=modern?player:cloakHood(c,player,0,'a',disguise,cape.instance,true)
+  const lenses={...gearItem('eyes of the eagle'),owner:'b'}
+  const eyes={worn:[lenses],bonds:modern?[]:[lenses],slippery:false}
+  const bare={worn:[],bonds:[],slippery:false}
+  const skill={id:'look',training:'none' as const,fearVisible:false,target:10,advantage:false,
+    disadvantage:false,jack:false,reliable:false}
+  for(const hiding of [true,false]){
+    const hide=stealth(c,raised,'a',disguise,{...skill,movingSilently:false,hiding})
+    assert(typeof hide.result==='object'&&'select' in hide.result)
+    assert.equal(hide.result.select,modern||hiding?'higher':'single')
+  }
+  assert.equal(travelBenefits(c,player,'a',disguise).camouflage,modern)
+  assert(!travelBenefits(c,raised,'a',{...disguise,bonds:[]}).camouflage)
+  const observed=structuredClone(raised)
+  observed.units.b.hero=structuredClone(player.units.a.hero)
+  const look=(sight:boolean,lens:boolean,hidden:boolean,clear=true,size=2)=>perceive(c,observed,'b',lens?eyes:bare,
+    {actor:'a',gear:hidden?disguise:bare},{...skill,sense:sight?'sight':'hearing',clear,size})
+  for(const sight of [true,false]) for(const lens of [true,false]) for(const hidden of [true,false]){
+    const res=look(sight,lens,hidden)
+    const high=sight&&lens,low=hidden&&(sight||modern)
+    assert(typeof res.roll==='object'&&'select' in res.roll)
+    assert.equal(res.roll.select,high===low?'single':high?'higher':'lower')
+    assert.equal(res.distantDetail,high)
+  }
+  assert(!look(true,true,false,false).distantDetail)
+  assert(!look(true,true,false,true,1).distantDetail)
   const shoes=gearItem('slippers of spider climbing')
   const gear={worn:[shoes],bonds:[shoes],slippery:false}
   assert.equal(traverse(c,player,0,'a',{...wallPath,gear}).handsFree,true)

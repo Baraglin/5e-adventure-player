@@ -29,7 +29,7 @@ export function validateBonds(catalog:Catalog,bonds:readonly Bond[]){
   const owners=new Map<string,Set<string>>()
   for(const {owner,instance,item} of bonds){
     const entry=rule(catalog,item)
-    if(!owner||!instance||instances.has(instance)||['night','silent','swimming','potion','study','duration','giant'].includes(entry.kind)||(entry.kind==='resistance'||entry.kind==='manta')&&!entry.attune) throw Error('BOND')
+    if(!owner||!instance||instances.has(instance)||['night','silent','swimming','potion','study','duration','giant'].includes(entry.kind)||(entry.kind==='resistance'||entry.kind==='manta'||entry.kind==='eagle')&&!entry.attune) throw Error('BOND')
     instances.add(instance)
     const keys=owners.get(owner)??new Set<string>()
     if(keys.has(item)||keys.size>=3) throw Error('ATTUNEMENT_LIMIT')
@@ -268,6 +268,7 @@ export function travelGear(c:Catalog,owner:string,worn:readonly Bond[],bonds:rea
   bounded(worn.length,0,6)
   const seen=new Set<string>()
   const instances=new Set<string>()
+  let cloak=false,camouflage=false,detailFeet:number|undefined
   let underwater=false,gloves:0|5=0,grantSpeed=false
   let footwear=false,silent=false,stealthAdvantage=false,spider=false
   let darkvision=bounded(context.darkvision,0,2147483647)
@@ -280,7 +281,18 @@ export function travelGear(c:Catalog,owner:string,worn:readonly Bond[],bonds:rea
     const spec=rule(c,item)
     switch(spec.kind){
       case 'night':darkvision=bounded(darkvision+spec.bonus,0,2147483647);break
+      case 'eagle':
+        if(!spec.attune||bonds.some(b=>b.owner===owner&&b.instance===instance&&b.item===item)) detailFeet=spec.detailFeet
+        break
+      case 'elvenCloak':
+        if(cloak) throw Error('CLOAK')
+        cloak=true
+        camouflage=(!spec.hood||!!context.raised?.includes(instance))&&
+          bonds.some(b=>b.owner===owner&&b.instance===instance&&b.item===item)
+        break
       case 'manta':
+        if(cloak) throw Error('CLOAK')
+        cloak=true
         underwater=spec.attune?bonds.some(b=>b.owner===owner&&b.instance===instance&&b.item===item):
           !!context.raised?.includes(instance)
         if(underwater) swimSpeed=Math.max(swimSpeed,spec.speed)
@@ -303,5 +315,5 @@ export function travelGear(c:Catalog,owner:string,worn:readonly Bond[],bonds:rea
       default:throw Error('TRAVEL_ITEM')
     }
   }
-  return {darkvision,swimSpeed,silent,stealthAdvantage,spider,underwater,gloves,grantSpeed}
+  return {darkvision,swimSpeed,silent,stealthAdvantage,spider,underwater,gloves,grantSpeed,camouflage,detailFeet}
 }
