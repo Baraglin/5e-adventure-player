@@ -50,7 +50,7 @@ export type Unit={
   heartHP?:number,restoration?:{kind:'rebuilding',at:number,anchor:Anchor}|{kind:'rebuilt',body:{location:string,position:Point,
     statblock:string,health:Health,at:number}}|{kind:'waiting',at:number,prevent:string}|{kind:'prevented'}|{kind:'homeDeath'}|{kind:'departed',remains:'ichor'|'sulfurous smoke'|'none',
     body:{plane:HomePlane,location:string,statblock:string,health:Health,at:number}},
-  burstSpent?:true,wakeAt?:number,diedAt?:number,diamonds?:Record<string,number>,deathModifier?:number,
+  weaponsDestroyed?:true,burstSpent?:true,wakeAt?:number,diedAt?:number,diamonds?:Record<string,number>,deathModifier?:number,
   falling?:{feet:number,remaining:number,round?:number,slow?:boolean,expires?:number},
   size?:typeof sizes[number],strengthSave?:number,hero?:Hero,discharged?:string,relentlessSpent?:true,spikesSpent?:number,legendary?:{spent:number,round:number,turn:number},
   statblock?:string,form?:string,health:Health,type:'undead'|'construct'|'other',position:Point,speed:number,armor:number,
@@ -261,7 +261,7 @@ export class Transition {
       // Initiative order breaks simultaneous ties. A chain consumes at most one event per corpse.
       if(!pending&&u.health.status==='dead'&&u.diedAt!==undefined&&u.statblock){
         const traits=resolveSource(c.index,c.index.edition,u.statblock,c.load).creature?.traits
-        if(traits?.burst&&!u.burstSpent) pending=a.id
+        if((traits?.burst||traits?.throes)&&!u.burstSpent) pending=a.id
         else if((traits?.restoration||traits?.naga||traits?.hellish||traits?.undeadReturn||traits?.rebuild)&&!u.restoration){pending=a.id;restore=true}
       }
     }
@@ -995,6 +995,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
   const {actor,target}=cmd
   const caster=t.get(actor)
   const a=t.view(actor)
+  if(caster.weaponsDestroyed) throw Error('WEAPONS_DESTROYED')
   const obj=state.objects&&Object.hasOwn(state.objects,target)?state.objects[target]:undefined
   if(obj&&Object.hasOwn(state.units,target)) throw Error('TARGET')
   const victim=obj?undefined:t.get(target)
@@ -1897,6 +1898,15 @@ export function planarRestoration(c:Catalog,f:Frame,revision:number,actor:string
   const rule=resolveSource(c.index,c.index.edition,id,c.load).trait
   if(rule?.kind!=='restoration'||c.index.edition!=='2024'||
     !['Abyss','Nine Hells','Mount Celestia','other'].includes(world.deathPlane)) throw Error('PLANE')
+  restoreBody(u,rule,world)
+  return t.frame
+}
+
+export function restoreBody(u:Unit,rule:{home:HomePlane,remains:'ichor'|'sulfurous smoke'|'none'},
+  world:Parameters<typeof planarRestoration>[4]){
+  const statblock=u.statblock
+  if(!statblock||u.health.status!=='dead'||u.diedAt===undefined||u.restoration||
+    !['Abyss','Nine Hells','Mount Celestia','other'].includes(world.deathPlane)) throw Error('PLANE')
   const dest=world.destination
   if(world.deathPlane===rule.home){
     if(dest!==null) throw Error('HOME_DEATH')
@@ -1908,7 +1918,6 @@ export function planarRestoration(c:Catalog,f:Frame,revision:number,actor:string
     u.restoration={kind:'departed',remains:rule.remains,
       body:{plane:rule.home,location:dest.location,statblock,at:u.diedAt!,health}}
   }
-  return t.frame
 }
 
 export function revivify(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Casting,target:string,

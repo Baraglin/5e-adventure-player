@@ -303,6 +303,13 @@ export function compileTrait(row:SourceRow,lines:string[],edition:Edition,preven
       'Underwater Camouflage. The octopus has advantage on Dexterity (Stealth) checks made while underwater.')
     return {kind:snow?'snow':'underwater'}
   }
+  if(name==='Death Throes'){
+    const modern=edition==='2024'
+    assert.equal(lines.slice(...row.span).join(' ').replaceAll('- ',''),modern?
+      'Death Throes. The balor explodes when it dies. Dexterity Saving Throw: DC 20, each creature in a 30-foot Emanation originating from the balor. Failure: 31 (9d6) Fire damage plus 31 (9d6) Force damage. Success: Half damage. Failure or Success: If the balor dies outside the Abyss, it gains a new body instantly, reviving with all its Hit Points somewhere in the Abyss.':
+      'Death Throes. When the balor dies, it explodes, and each creature within 30 feet of it must make a DC 20 Dexterity saving throw, taking 70 (20d6) fire damage on a failed save, or half as much damage on a successful one. The explosion ignites flammable objects in that area that aren’t being worn or carried, and it destroys the balor’s weapons.')
+    return {kind:'throes',ability:'Dex',radius:30,dc:20,count:modern?9:20,sides:6,damage:'Fire'}
+  }
   if(name==='Freeze'){
     assert.equal(lines.slice(...row.span).join(' '),edition==='2014'?
       'Freeze. If the elemental takes cold damage, it partially freezes; its speed is reduced by 20 feet until the end of its next turn.':

@@ -22,7 +22,7 @@ import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
 import {stillness,augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
 import {beginFall,descend} from '../../src/domain/srd/falling.ts'
-import {saveHit,deathGlare,teleportBurst,holyBurst,clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
+import {deathThroes,saveHit,deathGlare,teleportBurst,holyBurst,clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
 import {heartProfile,damageHeart,mummyReturn,rebuildBody,timedReturn,preventReturn,planarRestoration,checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
@@ -1558,6 +1558,48 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.throws(()=>planarRestoration(c,away,2,'b',{deathPlane:'other',destination}),/NO_RESTORATION/)
         assert(!f.units.b.restoration)
         verified.set(id,'planarRestoration')
+      }
+      if(row.trait.kind==='throes'){
+        const start=structuredClone(base)
+        start.units.b.statblock=String(row.data.parent)
+        start.units.b.position=[30,0,0]
+        start.units.a.health.hp=start.units.a.health.maximum=150
+        const wood={position:[0,0,0] as const,armor:12,hp:20,threshold:0,flammable:true,carriedOrWorn:false,burning:false}
+        start.objects={wood,worn:{...wood,carriedOrWorn:true}}
+        const tx=new Transition(c,start,0)
+        tx.hit('b',900,false)
+        const f=tx.frame
+        assert.throws(()=>advance(f,1),/BURST_PENDING/)
+        const fire={edition,id:'event/1/damage',faces:Array(modern?9:20).fill(3)}
+        const force={edition,id:'event/1/force',faces:Array(9).fill(5)}
+        const world={deathPlane:'other',destination:{plane:'Abyss',location:'rift'}} as const
+        for(const face of [19,20]){
+          const defenses={resistant:false,immune:false,vulnerable:false}
+          const target={modifier:0,cover:0 as const,advantage:false,disadvantage:false,
+            defenses:{...defenses,resistant:true},force:modern?defenses:undefined,save:{edition,id:'event/1/save/0',faces:[face]}}
+          const responses=new Map([['a',target]])
+          if(modern){
+            const request=deathThroes(c,f,1,'b',sight.clear,responses,fire,{world})
+            assert.equal(request.kind,'damage')
+            assert.throws(()=>deathThroes(c,f,1,'b',sight.clear,responses,fire,{world,force:fire}),/BINDING/)
+          }
+          const outcome=deathThroes(c,f,1,'b',sight.clear,responses,fire,modern?{world,force}:undefined)
+          assert(outcome.kind==='resolved')
+          const result=outcome.frame
+          const loss=modern?(face===19?13+45:6+22):(face===19?30:15)
+          assert.equal(result.units.a.health.hp,150-loss)
+          assert.equal(result.objects!.wood.burning,!modern)
+          assert(!result.objects!.worn.burning)
+          assert.equal(!!result.units.b.weaponsDestroyed,!modern)
+          assert.equal(result.units.b.restoration?.kind,modern?'departed':undefined)
+          assert.throws(()=>deathThroes(c,result,2,'b',sight.clear,responses),/NO_BURST/)
+          assert(!f.units.b.burstSpent)
+        }
+        const blocked=deathThroes(c,f,1,'b',()=>false,new Map(),undefined,
+          modern?{world:{deathPlane:'Abyss',destination:null}}:undefined)
+        assert(blocked.kind==='resolved'&&!blocked.frame.objects!.wood.burning)
+        assert.equal(blocked.frame.units.b.restoration?.kind,modern?'homeDeath':undefined)
+        verified.set(id,'deathThroes')
       }
       if(row.trait.kind==='burst'){
         const monster=get(String(row.data.parent)).name

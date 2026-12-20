@@ -1,7 +1,7 @@
 import {freeCast} from './rays.ts'
 import {character} from './character.ts'
 import type {Breath} from './registry.ts'
-import {checkDestination,project,legendaryCost,releaseBeyondReach,hurtObject,pure,disciplineSave,protectedFrom,Transition,distance,pay} from './effects.ts'
+import {restoreBody,checkDestination,project,legendaryCost,releaseBeyondReach,hurtObject,pure,disciplineSave,protectedFrom,Transition,distance,pay} from './effects.ts'
 import type {Frame,Catalog,Sight} from './effects.ts'
 import {bounded,resolveSource,damageTypes,type Damage} from './registry.ts'
 import {execute} from './rules.ts'
@@ -275,11 +275,35 @@ function areaSaves(t:Transition,spec:{ability:'Str'|'Dex'|'Con'|'Wis',magic?:boo
   return {kind:'saved',results} as const
 }
 
+export function deathThroes(c:Catalog,f:Frame,revision:number,actor:string,clear:Sight['clear'],
+  responses:ReadonlyMap<string,Response&{force?:Response['defenses']}>,damage?:Evidence,
+  planar?:{world:Parameters<typeof restoreBody>[2],force?:Evidence}){
+  const t=new Transition(c,f,revision,actor)
+  const u=t.get(actor)
+  const key=resolveSource(c.index,c.index.edition,u.statblock!,c.load).creature?.traits.throes
+  if(!key) throw Error('THROES')
+  const spec=resolveSource(c.index,c.index.edition,key,c.load).trait
+  if(spec?.kind!=='throes'||(c.index.edition==='2024')!==!!planar) throw Error('THROES')
+  const inside=(_:string,p:Point)=>distance(u.position,p)<=spec.radius&&clear(u.position,p)
+  u.burstSpent=true
+  if(planar) restoreBody(u,{home:'Abyss',remains:'none'},planar.world)
+  else{
+    u.weaponsDestroyed=true
+    for(const obj of Object.values(t.frame.objects??{}))
+      if(obj.flammable&&!obj.carriedOrWorn&&inside('',obj.position)) obj.burning=true
+  }
+  if(responses.size>f.battle.actors.length) throw Error('RESPONSES')
+  for(const response of responses.values()) if(!!response.force!==!!planar) throw Error('FORCE_DEFENSE')
+  if(!responses.size&&planar?.force) throw Error('UNREQUESTED')
+  return impact(t,spec,false,inside,responses,damage,[],undefined,planar)
+}
+
 export function deathBurst(c:Catalog,f:Frame,revision:number,actor:string,clear:Sight['clear'],
   responses:ReadonlyMap<string,Response>,damage?:Evidence){
   const t=new Transition(c,f,revision,actor)
   const u=t.get(actor)
-  const key=resolveSource(c.index,c.index.edition,u.statblock!,c.load).creature!.traits.burst!
+  const key=resolveSource(c.index,c.index.edition,u.statblock!,c.load).creature!.traits.burst
+  if(!key) throw Error('BURST')
   const spec=resolveSource(c.index,c.index.edition,key,c.load).trait
   if(spec?.kind!=='burst') throw Error('BURST')
   u.burstSpent=true
@@ -413,7 +437,7 @@ export function teleportBurst(c:Catalog,f:Frame,revision:number,actor:string,opt
 }
 
 function impact(t:Transition,spec:(Omit<Breath,'length'|'width'>|{ability:null,count:2,sides:10,damage:'Necrotic'})&{bonus?:number,wingBonus?:number,steam?:boolean,negate?:boolean},spell:boolean,inside:(id:string,p:Point)=>boolean,
-  responses:ReadonlyMap<string,Response>,damage?:Evidence,objects:Parameters<typeof hurtObject>[0][]=[],failed?:string[]){
+  responses:ReadonlyMap<string,Response>,damage?:Evidence,objects:Parameters<typeof hurtObject>[0][]=[],failed?:string[],second?:{force?:Evidence}){
   const {frame:f,catalog:c}=t
   const targets=f.battle.actors.filter(({id})=>{
     const u=t.get(id)
@@ -439,18 +463,25 @@ function impact(t:Transition,spec:(Omit<Breath,'length'|'width'>|{ability:null,c
   const total=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/damage',
     critical:false,modifier:spec.wingBonus??spec.bonus??0,pool:[{count:spec.count,sides:spec.sides}]},damage)
   if(typeof total!=='number') return {kind:'damage',roll:total} as const
+  const force=second?execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/force',
+    critical:false,modifier:0,pool:[{count:9,sides:6}]},second.force):0
+  if(typeof force!=='number') return {kind:'damage',roll:force} as const
   for(const obj of objects) hurtObject(obj,total)
   for(const [i,{id,response,saved,evasion}] of results.entries()){
     if(negate&&saved) continue
     if(!saved) failed?.push(id)
-    const amount=negate?total:saved&&evasion?0:saved||evasion?Math.floor(total/2):total
-    const defenses={...response.defenses,immune:response.defenses.immune||spec.damage==='Poison'&&pure(c,t.get(id)),
-      resistant:response.defenses.resistant||!!response.submerged&&spec.damage==='Fire'&&!spec.steam||protectedFrom(t.get(id),spec.damage)||t.view(id).status.resistant}
     const block=t.get(id).statblock
-    const value=block?creatureDamage(c,block,spec.damage,amount,{attack:false,magic:spell,weapon:false,
-      spell,silvered:false,adamantine:false,good:false,blessed:false},defenses):
-      execute(c.rules,c.index.edition,{op:'defenses',damage:amount,...defenses}) as number
-    t.hit(id,value,false,response.focus,t.id+'/focus/'+i,{types:[spec.damage]})
+    function component(raw:number,type:Damage,defense:Response['defenses']){
+      const amount=negate?raw:saved&&evasion?0:saved||evasion?Math.floor(raw/2):raw
+      const defenses={...defense,immune:defense.immune||type==='Poison'&&pure(c,t.get(id)),
+        resistant:defense.resistant||!!response.submerged&&type==='Fire'&&!spec.steam||protectedFrom(t.get(id),type)||t.view(id).status.resistant}
+      return block?creatureDamage(c,block,type,amount,{attack:false,magic:spell,weapon:false,
+        spell,silvered:false,adamantine:false,good:false,blessed:false},defenses):
+        execute(c.rules,c.index.edition,{op:'defenses',damage:amount,...defenses}) as number
+    }
+    const value=component(total,spec.damage,response.defenses)+
+      (second?component(force,'Force',(response as Response&{force:Response['defenses']}).force):0)
+    t.hit(id,value,false,response.focus,t.id+'/focus/'+i,{types:second?[spec.damage,'Force']:[spec.damage]})
   }
   return {kind:'resolved',frame:t.frame} as const
 }
