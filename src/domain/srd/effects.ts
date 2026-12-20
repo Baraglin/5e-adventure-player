@@ -58,7 +58,7 @@ export type Unit={
   resources:Resources,ready:{spell:string,classId:string,modifier:number}[],
   constitutionSave:number,exhaustion:number,saveAdvantage:boolean,saveDisadvantage:boolean
 }
-export type Frame={raisedHoods?:string[],pounce?:{actor:string,target:string,action:string},chargeTargets?:string[],run?:{actor:string,from:Point},slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
+export type Frame={contact?:{source:string,target:string},raisedHoods?:string[],pounce?:{actor:string,target:string,action:string},chargeTargets?:string[],run?:{actor:string,from:Point},slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
   light?:{instance:string,hand?:'left'|'right'}[],extra?:boolean},loadedShots?:string[],landings?:{weapon:string,actor:string,at:Point,hp?:number}[],bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
 export type Sight={bright?:(position:Point)=>boolean,sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
@@ -206,7 +206,7 @@ type Placement={location:string,position:Point}&(
 type Exposure={defenses:Parameters<typeof creatureDamage>[5],submerged:boolean,focus?:Evidence}
 type FireAura={clear:Sight['clear'],targets:ReadonlyMap<string,Exposure>,proof?:Evidence}
 type Boundary={
-  aura?:FireAura,burning?:Exposure&{proof:Evidence},
+  startAura?:FireAura,aura?:FireAura,burning?:Exposure&{proof:Evidence},
   placements?:ReadonlyMap<string,Placement>,
   // Legacy paralysis saves are optional. Key by the current effect index.
   breathSaves?:ReadonlyMap<number,Evidence>,
@@ -220,7 +220,7 @@ export class Transition {
   readonly catalog:Catalog
   readonly id:string
   readonly run?:Frame['run']
-  constructor(c:Catalog,previous:Frame,revision:number,burstActor?:string,restoreActor?:string){
+  constructor(c:Catalog,previous:Frame,revision:number,burstActor?:string,restoreActor?:string,contact=false){
     if(previous.revision!==revision) throw Error('STALE')
     bounded(revision,0,Number.MAX_SAFE_INTEGER-1)
     if(c.index.edition!==c.rules.edition||c.index.source!==c.rules.source||previous.battle.source!==c.index.source)
@@ -267,6 +267,12 @@ export class Transition {
         if((traits?.burst||traits?.throes)&&!u.burstSpent) pending=a.id
         else if((traits?.restoration||traits?.naga||traits?.hellish||traits?.undeadReturn||traits?.rebuild)&&!u.restoration){pending=a.id;restore=true}
       }
+    }
+    if(Boolean(previous.contact)!==contact) throw Error(previous.contact?'CONTACT_PENDING':'NO_CONTACT')
+    if(contact){
+      if(burstActor||restoreActor) throw Error('CONTACT_WINDOW')
+      pending=undefined
+      restore=false
     }
     if(restore&&(restoreActor!==pending||burstActor!==undefined)) throw Error('RESTORATION_PENDING:'+pending)
     if(!restore&&restoreActor!==undefined) throw Error('NO_RESTORATION')
@@ -361,6 +367,15 @@ export class Transition {
     if(u.focus&&amount>0) this.focus(target,{kind:'damage',amount,id:request,
       modifier:u.constitutionSave,advantage:u.saveAdvantage||!!u.statblock&&bloodiedEdge(this.catalog,u.statblock,u.health,'save'),disadvantage:u.saveDisadvantage,exhaustion:u.exhaustion},proof)
     else if(proof) throw Error('UNREQUESTED')
+  }
+  contact(source:string,target:string){
+    const u=this.get(source)
+    if(this.catalog.index.edition!=='2014'||!u.statblock||source===target||
+      distance(u.position,this.get(target).position)>5) return
+    const id=resolveSource(this.catalog.index,'2014',u.statblock,this.catalog.load).creature?.traits.heated
+    if(!id) return
+    if(this.frame.contact) throw Error('CONTACT_PENDING')
+    this.frame.contact={source,target}
   }
   heal(target:string,amount:number){
     const u=this.get(target)
@@ -572,6 +587,8 @@ export class Transition {
       if(unit.health.status==='stable'&&unit.wakeAt!==undefined&&unit.wakeAt<=to) this.heal(key,1)
       this.refresh(key)
     }
+    if(endTurn&&this.catalog.index.edition==='2014') fireAura(this,next,boundary.startAura,true)
+    else if(boundary.startAura) throw Error('AURA_WINDOW')
     if(endTurn&&active.burning&&active.health.status!=='dead'){
       const event=boundary.burning
       if(!event||event.submerged!==false) throw Error('BURNING')
@@ -854,6 +871,7 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
       if(result.effects.some(e=>e.kind==='ignite')) obj.burning=true
       return {kind:result.kind,frame:t.frame} as const
     }
+    if(spec.mode==='attack'&&!ranged) t.contact(target,actor)
     t.hit(target,result.damage,result.critical,proof.focus,undefined,{types:[result.type]})
     for(const e of result.effects){
       if(e.kind==='ignite') throw Error('OBJECT')
@@ -1132,6 +1150,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
       hurtObject(obj,result.amount)
       if(spec?.ignite&&obj.flammable&&!obj.carriedOrWorn) obj.burning=true
     }else{
+      if(!cmd.ranged&&spec?.reach) t.contact(target,actor)
       t.hit(target,result.amount,result.roll.critical!,focus,undefined,
         {types:[...new Set(result.components.filter(p=>p.value>0).map(p=>p.damage))]})
       if(grapple&&victim&&!held&&victim.health.status!=='dead'&&sizes.indexOf(victim.size!)<=sizes.indexOf(grapple.max)&&
@@ -2163,11 +2182,12 @@ function fireHit(t:Transition,target:string,raw:number,event:Exposure,source:str
   t.hit(target,amount,false,event.focus,t.id+'/'+source+'/focus/'+target,{types:['Fire']})
 }
 
-function fireAura(t:Transition,actor:string,event?:FireAura){
+function fireAura(t:Transition,actor:string,event?:FireAura,start=false){
   const c=t.catalog,u=t.get(actor)
-  const key=c.index.edition==='2024'&&u.health.status!=='dead'&&u.statblock&&
-    resolveSource(c.index,c.index.edition,u.statblock,c.load).creature?.traits.fireAura
-  const spec=key?resolveSource(c.index,c.index.edition,key,c.load).trait:undefined
+  const key=u.health.status!=='dead'&&u.statblock&&
+    resolveSource(c.index,c.index.edition,u.statblock,c.load).creature?.traits[start?'heated':'fireAura']
+  const trait=key?resolveSource(c.index,c.index.edition,key,c.load).trait:undefined
+  const spec=trait?.kind==='heated'&&trait.aura?{...trait,kind:'fireAura',radius:5,choose:false,conscious:false,ignite:true} as const:trait
   if(spec?.kind!=='fireAura'||spec.conscious&&t.view(actor).status.incapacitated){
     if(event) throw Error('UNREQUESTED_AURA')
     return
@@ -2178,7 +2198,7 @@ function fireAura(t:Transition,actor:string,event?:FireAura){
     inside(t.get(id).position)&&(!spec.choose||event.targets.has(id)))
   if(targets.length!==event.targets.size||targets.some(({id})=>!event.targets.has(id))) throw Error('AURA_TARGET')
   if(spec.ignite) for(const obj of Object.values(t.frame.objects??{}))
-    if(obj.flammable&&inside(obj.position)) obj.burning=true
+    if(obj.flammable&&(!start||!obj.carriedOrWorn)&&inside(obj.position)) obj.burning=true
   if(!targets.length){
     if(event.proof) throw Error('UNREQUESTED_AURA_ROLL')
     return
@@ -2189,9 +2209,32 @@ function fireAura(t:Transition,actor:string,event?:FireAura){
   for(const {id} of targets){
     const response=event.targets.get(id)!
     fireHit(t,id,raw,response,'aura')
-    if(spec.ignite&&!response.submerged) t.get(id).burning=true
+    if(!start&&spec.ignite&&!response.submerged) t.get(id).burning=true
     if(response.submerged) delete t.get(id).burning
   }
+}
+
+// Melee hits stage one mandatory response before any death processing.
+// Explicit touch events enter through the same resolution path.
+export function contactHeat(c:Catalog,f:Frame,revision:number,event:Exposure&{
+  touch?:{source:string,target:string},proof?:Evidence}){
+  if(event.touch&&f.contact) throw Error('CONTACT_PENDING')
+  const t=new Transition(c,f,revision,undefined,undefined,!event.touch)
+  if(event.touch) t.contact(event.touch.source,event.touch.target)
+  const pending=t.frame.contact
+  if(!pending) throw Error('NO_CONTACT')
+  const {source,target}=pending
+  const u=t.get(source)
+  if(event.touch&&u.health.status==='dead'||t.get(target).health.status==='dead') throw Error('CONTACT_TARGET')
+  const id=resolveSource(c.index,c.index.edition,u.statblock!,c.load).creature?.traits.heated
+  const spec=id&&resolveSource(c.index,c.index.edition,id,c.load).trait
+  if(!spec||spec.kind!=='heated') throw Error('CONTACT_SOURCE')
+  const raw=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/heat/'+source+'/'+target,
+    critical:false,modifier:0,pool:[{count:spec.count,sides:spec.sides}]},event.proof)
+  if(typeof raw!=='number') return {kind:'damage',request:raw} as const
+  delete t.frame.contact
+  fireHit(t,target,raw,event,'heat')
+  return {kind:'resolved',frame:t.frame} as const
 }
 
 function burnDamage(t:Transition,proof:Evidence){

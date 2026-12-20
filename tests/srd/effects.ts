@@ -25,7 +25,7 @@ import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {deathThroes,saveHit,deathGlare,teleportBurst,holyBurst,clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
-import {burnObject,extinguish,heartProfile,damageHeart,mummyReturn,rebuildBody,timedReturn,preventReturn,planarRestoration,checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
+import {contactHeat,burnObject,extinguish,heartProfile,damageHeart,mummyReturn,rebuildBody,timedReturn,preventReturn,planarRestoration,checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 import {opportunity,initiative} from '../../src/domain/srd/combat.ts'
 
@@ -1559,6 +1559,39 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert(!f.units.b.restoration)
         verified.set(id,'planarRestoration')
       }
+      if(row.trait.kind==='heated'){
+        const name=get(String(row.data.parent)).name
+        const faces=name==='Azer'?[9]:name==='Salamander'?[6,5]:[6,5,4]
+        const loss=faces.reduce((a,b)=>a+b)
+        creature.units.b.position=[5,0,0]
+        const touch={source:'a',target:'b'}
+        const exp={submerged:false,defenses:{immune:false,vulnerable:false,resistant:false}}
+        const rolled=contactHeat(c,creature,0,{...exp,touch,proof:{edition,id:'event/0/heat/a/b',faces}})
+        assert(rolled.kind==='resolved')
+        assert.equal(rolled.frame.units.b.health.hp,30-loss)
+        const hit=new Transition(c,creature,0)
+        hit.contact('a','b')
+        assert.throws(()=>advance(hit.frame,0),/CONTACT_PENDING/)
+        const result=contactHeat(c,hit.frame,1,{...exp,submerged:true,proof:{edition,id:'event/1/heat/a/b',faces}})
+        assert(result.kind==='resolved')
+        assert.equal(result.frame.units.b.health.hp,30-Math.floor(loss/2))
+        assert.throws(()=>contactHeat(c,result.frame,2,exp),/NO_CONTACT/)
+        if(name==='Balor'){
+          const wood={position:[5,0,0] as const,armor:12,hp:20,threshold:0,flammable:true,carriedOrWorn:false,burning:false}
+          creature.objects={wood,worn:{...wood,carriedOrWorn:true}}
+          const other=advance(creature,0,true)
+          assert.throws(()=>advance(other,0,true),/FIRE_AURA/)
+          const tr=new Transition(c,other,1)
+          tr.advance(0,true,undefined,[],undefined,{startAura:{clear:sight.clear,targets:new Map([['b',exp]]),
+            proof:{edition,id:'event/1/aura',faces}}})
+          assert.equal(tr.get('b').health.hp,30-loss)
+          assert(!tr.get('b').burning)
+          assert(tr.frame.objects!.wood.burning&&!tr.frame.objects!.worn.burning)
+        }
+        creature.units.b.position=[6,0,0]
+        assert.throws(()=>contactHeat(c,creature,0,{...exp,touch}),/NO_CONTACT/)
+        verified.set(id,'contactHeat')
+      }
       if(row.trait.kind==='fireAura'){
         const name=get(String(row.data.parent)).name
         const ignite=name==='Fire Elemental'
@@ -1824,6 +1857,12 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         const miss=creatureAttack(c,staged,0,sight,swing,{attack:{...attack,faces:[1,1]}})
         assert(miss.kind==='miss'&&!miss.frame.units.a.concealed)
         assert(staged.units.a.concealed)
+        const hot=structuredClone(state)
+        hot.units.b.statblock=index.names.azer.find(k=>!!get(k).creature)!
+        const strike=creatureAttack(c,hot,0,sight,swing,{attack,damage})
+        assert(strike.kind==='hit')
+        assert.deepEqual(strike.frame.contact,{source:'b',target:'a'})
+        assert.throws(()=>advance(strike.frame,0),/CONTACT_PENDING/)
         hiddenAttacks++
       }
       if(spec.range&&spec.reach){

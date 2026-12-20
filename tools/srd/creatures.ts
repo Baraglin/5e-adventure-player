@@ -318,6 +318,18 @@ export function compileTrait(row:SourceRow,lines:string[],edition:Edition,preven
     assert.equal(Math.floor(count*(sides+1)/2),Number(m[4]))
     return {kind:'fireAura',radius:Number(m[3]) as 5|10,count,sides,choose:!!m[2],conscious:!!m[7],ignite:!!m[8]}
   }
+  if(edition==='2014'&&(name==='Heated Body'||name==='Fire Aura')){
+    const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
+    const aura=name==='Fire Aura'
+    const prefix=aura?'Fire Aura. At the start of each of the balor’s turns, each creature within 5 feet of it takes 10 (3d6) fire damage, and flammable objects in the aura that aren’t being worn or carried ignite. ':'Heated Body. '
+    assert(text.startsWith(prefix))
+    const m=/^A creature that touches the (azer|salamander|remorhaz|balor) or hits it with a melee attack while within 5 feet of it takes (\d+) \(([123])d(6|10)\) fire damage\.$/.exec(text.slice(prefix.length))
+    assert(m)
+    const count=Number(m[3]) as 1|2|3,sides=Number(m[4]) as 6|10
+    assert.equal(Math.floor(count*(sides+1)/2),Number(m[2]))
+    if(aura) assert(count===3&&sides===6)
+    return {kind:'heated',count,sides,aura}
+  }
   if(name==='Freeze'){
     assert.equal(lines.slice(...row.span).join(' '),edition==='2014'?
       'Freeze. If the elemental takes cold damage, it partially freezes; its speed is reduced by 20 feet until the end of its next turn.':

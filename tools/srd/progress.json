@@ -180,7 +180,8 @@
     "legacy-contested-hiding",
     "terrain-camouflage-agile-divine-awareness",
     "balor-death-throes",
-    "fire-aura-burning"
+    "fire-aura-burning",
+    "heated-body-start-aura"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -214,6 +215,7 @@
           "magic": 31,
           "awareness": 2,
           "appearance": 15,
+          "heated": 4,
           "illumination": 4,
           "leap": 4,
           "bright": 1,
@@ -279,7 +281,7 @@
           "magicItem": 32,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 998,
+          "creaturePart": 1002,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -293,11 +295,11 @@
           "spell": 48,
           "magicItem": 32,
           "resistanceOption": 30,
-          "creaturePart": 998,
+          "creaturePart": 1002,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1466,
+        "verifiedRows": 1470,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -356,7 +358,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "ab777cf4a05fa90a344aae967f52c922754c1d32cb181ecfefeabc9508ccce27"
+        "sourceCoverage": "1ed511a38bdbd50fa9842129c19a572286a06bad48e1d7ece23846c59d92ca2a"
       },
       "pages": 403,
       "differingPages": [
@@ -423,13 +425,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1466,
+      "verifiedCompleteEntries": 1470,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "b724b838e59a4f99c741829cbd09d2688754ff88142d6f29c71b90f9f8402384",
+          "digest": "eb5da18a66bdfed09bc452df85566f308c0ccc4e835d09ec4e08f9962d074e94",
           "indexBytes": 1517154,
-          "partitionBytes": 3544359
+          "partitionBytes": 3544737
         },
         "bytes": 7899,
         "normalized": 4370,

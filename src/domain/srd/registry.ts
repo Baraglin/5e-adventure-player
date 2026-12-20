@@ -66,6 +66,7 @@ export type Trait=
   | {kind:'saveEdge',against:'brave'|'devotion'|'footing'|'cunning'|'resilience'}
   | {kind:'jump',mode:'running'|'bonus',range:number,cost:number}
   | {kind:'evasion',requiresCapacity:boolean}
+  | {kind:'heated',count:1|2|3,sides:6|10,aura:boolean}
   | {kind:'fireAura',radius:5|10,count:1|2|3,sides:6|8|10,choose:boolean,conscious:boolean,ignite:boolean}
   | {kind:'throes',ability:'Dex',radius:30,dc:20,count:9|20,sides:6,damage:'Fire'}
   | {kind:'burst',radius:number,dc:number,ability:'Dex'|'Con',effect:

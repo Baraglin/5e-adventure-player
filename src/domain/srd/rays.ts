@@ -111,6 +111,7 @@ export function rays(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast|Cant
       execute(c.rules,edition,{...flags,op:'defenses',damage:amount}) as number
     if(obj) hurtObject(obj,value)
     else{
+      if(touch) t.contact(target,actor)
       t.hit(target,value,!!result.critical,focus,id+'/focus',{types:[type]})
       if(sickness&&u?.health.status!=='dead'){
         const id=c.index.progression['sickness:poisoned'][0]
