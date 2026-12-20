@@ -25,7 +25,7 @@ import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {deathThroes,saveHit,deathGlare,teleportBurst,holyBurst,clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
-import {contactHeat,burnObject,extinguish,heartProfile,damageHeart,mummyReturn,rebuildBody,timedReturn,preventReturn,planarRestoration,checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
+import {douseElemental,contactHeat,burnObject,extinguish,heartProfile,damageHeart,mummyReturn,rebuildBody,timedReturn,preventReturn,planarRestoration,checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 import {opportunity,initiative} from '../../src/domain/srd/combat.ts'
 
@@ -1558,6 +1558,38 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.throws(()=>planarRestoration(c,away,2,'b',{deathPlane:'other',destination}),/NO_RESTORATION/)
         assert(!f.units.b.restoration)
         verified.set(id,'planarRestoration')
+      }
+      if(row.trait.kind==='fireForm'){
+        creature.units.a.size='Large'
+        creature.units.b.size='Medium'
+        creature.units.b.position=[5,0,0]
+        const exp={submerged:false,defenses:{immune:false,vulnerable:false,resistant:false}}
+        const crossing={...segment,narrowInches:1,occupiedBy:{id:'b',relation:'hostile',stop:true}} as const
+        const entryFire={...exp,proof:{edition,id:'event/0/entry/b',faces:[8]}}
+        assert.throws(()=>locomotion(c,creature,0,'a',crossing),/ENTRY_FIRE/)
+        assert.throws(()=>locomotion(c,creature,0,'a',{...crossing,narrowInches:0.5,entryFire}),/CLEARANCE/)
+        const step=locomotion(c,creature,0,'a',{...crossing,entryFire})
+        assert.equal(step.units.b.health.hp,22)
+        assert.equal(!!step.units.b.elementalFire,!modern)
+        const leave=locomotion(c,step,1,'a',{...segment,destination:[0,0,0]})
+        assert.throws(()=>locomotion(c,leave,2,'a',{...crossing,entryFire}),/UNREQUESTED_ENTRY/)
+        const again=locomotion(c,leave,2,'a',crossing)
+        assert.equal(again.units.b.health.hp,22)
+        const tr=new Transition(c,again,3)
+        if(modern){
+          tr.advance(0,true,undefined,[],undefined,{aura:{clear:()=>false,targets:new Map()}})
+          assert.equal(tr.get('b').health.hp,22)
+          assert.throws(()=>contactHeat(c,step,1,{...exp,touch:{source:'a',target:'b'}}),/NO_CONTACT/)
+        }else{
+          assert.equal(contactHeat(c,step,1,{...exp,touch:{source:'a',target:'b'}}).kind,'damage')
+          assert.throws(()=>advance(again,0,true),/ELEMENTAL_FIRE/)
+          tr.advance(0,true,undefined,[],undefined,{elementalFire:{...exp,proof:{edition,id:'event/3/ongoing/b',faces:[7]}}})
+          assert.equal(tr.get('b').health.hp,15)
+          const out=douseElemental(c,tr.frame,4,'b','b',true)
+          assert(!out.units.b.elementalFire&&!out.battle.action)
+        }
+        assert(!tr.frame.flameEntries)
+        verified.set(id,'locomotion')
       }
       if(row.trait.kind==='heated'){
         const name=get(String(row.data.parent)).name

@@ -330,6 +330,13 @@ export function compileTrait(row:SourceRow,lines:string[],edition:Edition,preven
     if(aura) assert(count===3&&sides===6)
     return {kind:'heated',count,sides,aura}
   }
+  if(name==='Fire Form'){
+    const legacy=edition==='2014'
+    assert.equal(lines.slice(...row.span).join(' ').replaceAll('- ',''),legacy?
+      'Fire Form. The elemental can move through a space as narrow as 1 inch wide without squeezing. A creature that touches the elemental or hits it with a melee attack while within 5 feet of it takes 5 (1d10) fire damage. In addition, the elemental can enter a hostile creature’s space and stop there. The first time it enters a creature’s space on a turn, that creature takes 5 (1d10) fire damage and catches fire; until someone takes an action to douse the fire, the creature takes 5 (1d10) fire damage at the start of each of its turns.':
+      'Fire Form. The elemental can move through a space as narrow as 1 inch without expending extra movement to do so, and it can enter a creature’s space and stop there. The first time it enters a creature’s space on a turn, that creature takes 5 (1d10) Fire damage.')
+    return {kind:'fireForm',count:1,sides:10,legacy}
+  }
   if(name==='Freeze'){
     assert.equal(lines.slice(...row.span).join(' '),edition==='2014'?
       'Freeze. If the elemental takes cold damage, it partially freezes; its speed is reduced by 20 feet until the end of its next turn.':

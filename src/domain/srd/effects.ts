@@ -3,7 +3,7 @@ import {exchange,restoreSorcery} from './sorcery.ts'
 import {execute} from './rules.ts'
 import type {Damage} from './registry.ts'
 import {damageTypes,sizes} from './registry.ts'
-import {bloodiedEdge,relentless,regeneration,incorporeal,swarmMember,sunPenalty,reactive,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,jumpCost,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
+import {fireForm,bloodiedEdge,relentless,regeneration,incorporeal,swarmMember,sunPenalty,reactive,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,jumpCost,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
 import {character,changeSlots,spellTraining,prepareClass} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {turn} from './combat.ts'
@@ -41,7 +41,7 @@ type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:str
   | {kind:'slowing'|'fearImmunity'|'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
 export type Ammunition=Partial<Record<import('./registry.ts').Missile,number>>
 export type Unit={
-  burning?:true,detectedLies?:string[],
+  elementalFire?:true,burning?:true,detectedLies?:string[],
   concealed?:{total:number,observers:string[]},hidden?:{dc:number,invisible:string},
   frozenStatue?:{spell:string,at:number},
   ammunition?:Ammunition,expended?:Ammunition,throwables?:Record<string,number>,
@@ -58,7 +58,7 @@ export type Unit={
   resources:Resources,ready:{spell:string,classId:string,modifier:number}[],
   constitutionSave:number,exhaustion:number,saveAdvantage:boolean,saveDisadvantage:boolean
 }
-export type Frame={contact?:{source:string,target:string},raisedHoods?:string[],pounce?:{actor:string,target:string,action:string},chargeTargets?:string[],run?:{actor:string,from:Point},slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
+export type Frame={flameEntries?:string[],contact?:{source:string,target:string},raisedHoods?:string[],pounce?:{actor:string,target:string,action:string},chargeTargets?:string[],run?:{actor:string,from:Point},slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
   light?:{instance:string,hand?:'left'|'right'}[],extra?:boolean},loadedShots?:string[],landings?:{weapon:string,actor:string,at:Point,hp?:number}[],bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
 export type Sight={bright?:(position:Point)=>boolean,sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
@@ -206,7 +206,7 @@ type Placement={location:string,position:Point}&(
 type Exposure={defenses:Parameters<typeof creatureDamage>[5],submerged:boolean,focus?:Evidence}
 type FireAura={clear:Sight['clear'],targets:ReadonlyMap<string,Exposure>,proof?:Evidence}
 type Boundary={
-  startAura?:FireAura,aura?:FireAura,burning?:Exposure&{proof:Evidence},
+  elementalFire?:Exposure&{proof:Evidence},startAura?:FireAura,aura?:FireAura,burning?:Exposure&{proof:Evidence},
   placements?:ReadonlyMap<string,Placement>,
   // Legacy paralysis saves are optional. Key by the current effect index.
   breathSaves?:ReadonlyMap<number,Evidence>,
@@ -372,8 +372,8 @@ export class Transition {
     const u=this.get(source)
     if(this.catalog.index.edition!=='2014'||!u.statblock||source===target||
       distance(u.position,this.get(target).position)>5) return
-    const id=resolveSource(this.catalog.index,'2014',u.statblock,this.catalog.load).creature?.traits.heated
-    if(!id) return
+    const traits=resolveSource(this.catalog.index,'2014',u.statblock,this.catalog.load).creature?.traits
+    if(!traits?.heated&&!traits?.fireForm) return
     if(this.frame.contact) throw Error('CONTACT_PENDING')
     this.frame.contact={source,target}
   }
@@ -515,6 +515,7 @@ export class Transition {
       if(u.effects.length===previous) throw Error('ABSENT')
     }
     if(endTurn){
+      delete f.flameEntries
       delete f.pounce
       delete f.chargeTargets
       delete f.slowAttackSpent
@@ -589,6 +590,10 @@ export class Transition {
     }
     if(endTurn&&this.catalog.index.edition==='2014') fireAura(this,next,boundary.startAura,true)
     else if(boundary.startAura) throw Error('AURA_WINDOW')
+    if(endTurn&&active.elementalFire&&active.health.status!=='dead'){
+      if(!boundary.elementalFire||this.catalog.index.edition!=='2014') throw Error('ELEMENTAL_FIRE')
+      elementalHit(this,next,boundary.elementalFire,'ongoing')
+    }else if(boundary.elementalFire) throw Error('UNREQUESTED_ELEMENTAL_FIRE')
     if(endTurn&&active.burning&&active.health.status!=='dead'){
       const event=boundary.burning
       if(!event||event.submerged!==false) throw Error('BURNING')
@@ -1447,7 +1452,7 @@ type Rush={mode:'swim',underwater:true}|{mode:'walk'|'burrow',enemy:string,hosti
   perception:'visible'|'sensed'}
 
 export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
-  event:{kind:'stand'}|{kind:'segment',rush?:Rush,destination:Point,feet:number,difficult:boolean,drag?:string,
+  event:{kind:'stand'}|{kind:'segment',entryFire?:Exposure&{proof:Evidence},rush?:Rush,destination:Point,feet:number,difficult:boolean,drag?:string,
     surface?:{kind:'vertical'|'liquid',equipment:Parameters<ReturnType<typeof character>['defense']>[2]},
     leap?:'long'|'high'|'running'|'bonus',web?:'blocked'|'difficult',narrowInches?:number,
     objectPassage?:'inside'|'through',frozen?:'ice'|'snow',opening?:{member:string,admitsTiny:boolean},
@@ -1519,10 +1524,12 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
       if(!member||member!==event.opening.member||event.opening.admitsTiny!==true) throw Error('OPENING')
     }
     const occupant=event.occupiedBy
-    let space
+    let space,enterFire=false
     if(occupant){
       const other=t.get(occupant.id)
       if(actor===occupant.id||!u.size||!other.size||typeof occupant.stop!=='boolean') throw Error('SPACE')
+      enterFire=!!u.statblock&&fireForm(c,u.statblock)&&other.health.status!=='dead'&&
+        !f.flameEntries?.includes(occupant.id)
       space={moverBlock:u.statblock,occupantBlock:other.statblock,size:sizes.indexOf(u.size),
         occupantSize:sizes.indexOf(other.size),relation:occupant.relation,incapacitated:t.view(occupant.id).status.incapacitated}
     }
@@ -1574,6 +1581,14 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
         }
       }
     }
+    if(enterFire&&occupant){
+      if(!event.entryFire) throw Error('ENTRY_FIRE')
+      const entries=t.frame.flameEntries??=[]
+      bounded(entries.length,0,255)
+      entries.push(occupant.id)
+      elementalHit(t,occupant.id,event.entryFire,'entry')
+      if(c.index.edition==='2014') t.get(occupant.id).elementalFire=true
+    }else if(event.entryFire) throw Error('UNREQUESTED_ENTRY')
     u.position=[...event.destination]
     releaseBeyondReach(t,actor)
     if(event.drag) releaseBeyondReach(t,event.drag)
@@ -2226,15 +2241,33 @@ export function contactHeat(c:Catalog,f:Frame,revision:number,event:Exposure&{
   const {source,target}=pending
   const u=t.get(source)
   if(event.touch&&u.health.status==='dead'||t.get(target).health.status==='dead') throw Error('CONTACT_TARGET')
-  const id=resolveSource(c.index,c.index.edition,u.statblock!,c.load).creature?.traits.heated
+  const traits=resolveSource(c.index,c.index.edition,u.statblock!,c.load).creature?.traits
+  const id=traits?.heated??traits?.fireForm
   const spec=id&&resolveSource(c.index,c.index.edition,id,c.load).trait
-  if(!spec||spec.kind!=='heated') throw Error('CONTACT_SOURCE')
+  if(!spec||spec.kind!=='heated'&&!(spec.kind==='fireForm'&&spec.legacy)) throw Error('CONTACT_SOURCE')
   const raw=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/heat/'+source+'/'+target,
     critical:false,modifier:0,pool:[{count:spec.count,sides:spec.sides}]},event.proof)
   if(typeof raw!=='number') return {kind:'damage',request:raw} as const
   delete t.frame.contact
   fireHit(t,target,raw,event,'heat')
   return {kind:'resolved',frame:t.frame} as const
+}
+
+function elementalHit(t:Transition,target:string,event:Exposure&{proof:Evidence},source:'entry'|'ongoing'){
+  const c=t.catalog
+  const raw=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/'+source+'/'+target,
+    critical:false,modifier:0,pool:[{count:1,sides:10}]},event.proof)
+  if(typeof raw!=='number') throw Error('ELEMENTAL_ROLL')
+  fireHit(t,target,raw,event,source)
+}
+
+export function douseElemental(c:Catalog,f:Frame,revision:number,actor:string,target:string,reachable:boolean){
+  const t=new Transition(c,f,revision)
+  const u=t.get(target)
+  if(c.index.edition!=='2014'||!u.elementalFire||reachable!==true) throw Error('DOUSE')
+  t.action(actor,'action')
+  delete u.elementalFire
+  return t.frame
 }
 
 function burnDamage(t:Transition,proof:Evidence){

@@ -181,7 +181,8 @@
     "terrain-camouflage-agile-divine-awareness",
     "balor-death-throes",
     "fire-aura-burning",
-    "heated-body-start-aura"
+    "heated-body-start-aura",
+    "elemental-fire-form"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -233,6 +234,7 @@
           "web": 6,
           "saveEdge": 9,
           "siege": 4,
+          "fireForm": 1,
           "freeze": 1,
           "webSense": 4,
           "keen": 48,
@@ -281,7 +283,7 @@
           "magicItem": 32,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 1002,
+          "creaturePart": 1003,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -295,11 +297,11 @@
           "spell": 48,
           "magicItem": 32,
           "resistanceOption": 30,
-          "creaturePart": 1002,
+          "creaturePart": 1003,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1470,
+        "verifiedRows": 1471,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -358,7 +360,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "1ed511a38bdbd50fa9842129c19a572286a06bad48e1d7ece23846c59d92ca2a"
+        "sourceCoverage": "95642c76906b5a6804b2eabddea80deedc4fbba9f50b383a83e2df6e400316bf"
       },
       "pages": 403,
       "differingPages": [
@@ -425,13 +427,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1470,
+      "verifiedCompleteEntries": 1471,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "eb5da18a66bdfed09bc452df85566f308c0ccc4e835d09ec4e08f9962d074e94",
+          "digest": "87cc3fb2e5def68aa1c9f0a898d415e97534074bb6f9a436fc5a5f623b040d5c",
           "indexBytes": 1517154,
-          "partitionBytes": 3544737
+          "partitionBytes": 3544838
         },
         "bytes": 7899,
         "normalized": 4370,
@@ -481,6 +483,7 @@
           "sun": 5,
           "web": 5,
           "siege": 4,
+          "fireForm": 1,
           "flyby": 7,
           "naga": 2,
           "pack": 18,
@@ -525,7 +528,7 @@
           "gear": 1,
           "spell": 336,
           "statblock": 336,
-          "creaturePart": 833,
+          "creaturePart": 834,
           "condition": 14,
           "glossary": 15,
           "magicItem": 35,
@@ -541,14 +544,14 @@
           "inlineDefinition": 1,
           "feat": 4,
           "spell": 50,
-          "creaturePart": 833,
+          "creaturePart": 834,
           "condition": 5,
           "glossary": 11,
           "magicItem": 35,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1428,
+        "verifiedRows": 1429,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -686,7 +689,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "e0cb2975d1bc149e8c642d270452c7143877996f0122432f942c4ce478289334"
+        "sourceCoverage": "70f3418d34f5d07999761a6eb0845fefd394efc0ff7e4a64cf60d65f3261339f"
       },
       "pages": 364,
       "differingPages": [],
@@ -755,13 +758,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1428,
+      "verifiedCompleteEntries": 1429,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "349fd72d312fe64253aa0e74447d484a0555da71d2a0fb917c4fa787e145df4a",
+          "digest": "eca5c8840378ad57985584d51922267c91a52a3eebbe818860011a3215077619",
           "indexBytes": 1702407,
-          "partitionBytes": 3780339
+          "partitionBytes": 3780441
         },
         "bytes": 7922,
         "normalized": 4396,

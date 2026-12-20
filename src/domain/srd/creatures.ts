@@ -230,6 +230,10 @@ export function breathing(catalog:Catalog,id:string,medium:'air'|'water'){
   return {canBreathe,holdMinutes}
 }
 
+export function fireForm(c:Catalog,id:string){
+  return !!trait(c,id,'fireForm')
+}
+
 export function agile(c:Catalog,id:string){
   return !!trait(c,id,'agile')
 }
@@ -284,7 +288,7 @@ export function iceWalk(c:Catalog,id:string){
 
 export function amorphousPassage(c:Catalog,id:string,inches:number){
   if(!Number.isFinite(inches)||inches<0) throw Error('CLEARANCE')
-  return inches>=1&&!!trait(c,id,'amorphous')
+  return inches>=1&&(!!trait(c,id,'amorphous')||fireForm(c,id))
 }
 
 export function parryBonus(c:Catalog,id:string,held:'melee'|'other',visible:boolean){

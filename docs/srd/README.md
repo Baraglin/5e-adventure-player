@@ -176,3 +176,5 @@ Death Throes shares the mandatory death queue. Legacy Balor weapons become unusa
 2024 Fire Aura resolves at turn end before the next creature’s Burning damage. The source is outside its own emanation. Use the aura target map for deliberate selections and include every exposed creature for mandatory effects. Supply obstruction, defenses, submersion and recorded dice separately. The Burning hazard uses creature turn starts and explicit world turns for objects. Dousing, submersion and suffocation end burning. Rolling on the ground costs an action and applies Prone.
 
 2014 Heated Body and Balor contact use a mandatory damage response after a qualifying hit and before death events. Explicit touches use the same response. The legacy Balor aura uses turn start, excludes carried and worn objects from ignition and does not apply the 2024 Burning hazard.
+
+Fire Form uses the world’s occupied-space segment to track first entry per creature per turn. Both editions allow one-inch passages. The 2014 ongoing fire requires an action to douse and uses its own d10. The 2024 entry hit does not itself ignite the target.
