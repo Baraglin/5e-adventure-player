@@ -310,6 +310,14 @@ export function compileTrait(row:SourceRow,lines:string[],edition:Edition,preven
       'Death Throes. When the balor dies, it explodes, and each creature within 30 feet of it must make a DC 20 Dexterity saving throw, taking 70 (20d6) fire damage on a failed save, or half as much damage on a successful one. The explosion ignites flammable objects in that area that aren’t being worn or carried, and it destroys the balor’s weapons.')
     return {kind:'throes',ability:'Dex',radius:30,dc:20,count:modern?9:20,sides:6,damage:'Fire'}
   }
+  if(name==='Fire Aura'&&edition==='2024'){
+    const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
+    const m=/^Fire Aura\. At the end of each of the (azer|salamander|balor|elemental)’s turns, each creature( of the \1’s choice)? in a (5|10)-foot Emanation originating from the \1 takes (\d+) \(([123])d(6|8|10)\) Fire damage( unless the azer has the Incapacitated condition)?\.( Creatures and flammable objects in the Emanation start burning\.)?$/.exec(text)
+    assert(m,text)
+    const count=Number(m[5]) as 1|2|3,sides=Number(m[6]) as 6|8|10
+    assert.equal(Math.floor(count*(sides+1)/2),Number(m[4]))
+    return {kind:'fireAura',radius:Number(m[3]) as 5|10,count,sides,choose:!!m[2],conscious:!!m[7],ignite:!!m[8]}
+  }
   if(name==='Freeze'){
     assert.equal(lines.slice(...row.span).join(' '),edition==='2014'?
       'Freeze. If the elemental takes cold damage, it partially freezes; its speed is reduced by 20 feet until the end of its next turn.':

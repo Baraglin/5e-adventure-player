@@ -179,7 +179,8 @@
     "bonus-hide-disengage-dash",
     "legacy-contested-hiding",
     "terrain-camouflage-agile-divine-awareness",
-    "balor-death-throes"
+    "balor-death-throes",
+    "fire-aura-burning"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -464,6 +465,7 @@
           "legendary": 32,
           "evasion": 1,
           "evasive": 9,
+          "fireAura": 4,
           "illumination": 5,
           "throes": 1,
           "magic": 34,
@@ -521,9 +523,9 @@
           "gear": 1,
           "spell": 336,
           "statblock": 336,
-          "creaturePart": 829,
+          "creaturePart": 833,
           "condition": 14,
-          "glossary": 14,
+          "glossary": 15,
           "magicItem": 35,
           "resistanceOption": 30,
           "legendaryBudget": 30
@@ -537,14 +539,14 @@
           "inlineDefinition": 1,
           "feat": 4,
           "spell": 50,
-          "creaturePart": 829,
+          "creaturePart": 833,
           "condition": 5,
-          "glossary": 10,
+          "glossary": 11,
           "magicItem": 35,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1423,
+        "verifiedRows": 1428,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -682,7 +684,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "2dd7212726abdc78237fb0bf843da87ef15af34704b9c71e53be3af9b37d4a85"
+        "sourceCoverage": "e0cb2975d1bc149e8c642d270452c7143877996f0122432f942c4ce478289334"
       },
       "pages": 364,
       "differingPages": [],
@@ -751,13 +753,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1423,
+      "verifiedCompleteEntries": 1428,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "4614626b5f1dc1a4b8043806284fb5210efaae899dbe0a10eee2d0350312e0c2",
-          "indexBytes": 1702195,
-          "partitionBytes": 3779761
+          "digest": "349fd72d312fe64253aa0e74447d484a0555da71d2a0fb917c4fa787e145df4a",
+          "indexBytes": 1702407,
+          "partitionBytes": 3780339
         },
         "bytes": 7922,
         "normalized": 4396,

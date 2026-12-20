@@ -25,7 +25,7 @@ import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {deathThroes,saveHit,deathGlare,teleportBurst,holyBurst,clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
-import {heartProfile,damageHeart,mummyReturn,rebuildBody,timedReturn,preventReturn,planarRestoration,checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
+import {burnObject,extinguish,heartProfile,damageHeart,mummyReturn,rebuildBody,timedReturn,preventReturn,planarRestoration,checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 import {opportunity,initiative} from '../../src/domain/srd/combat.ts'
 
@@ -1559,6 +1559,52 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert(!f.units.b.restoration)
         verified.set(id,'planarRestoration')
       }
+      if(row.trait.kind==='fireAura'){
+        const name=get(String(row.data.parent)).name
+        const ignite=name==='Fire Elemental'
+        const choice=name!=='Balor'&&!ignite
+        const dice=ignite||name.startsWith('Azer')?[7]:choice?[6,4]:[7,6,5]
+        const radius=ignite?10:5
+        creature.units.b.position=[radius,0,0]
+        const wood={position:[0,0,0] as const,armor:12,hp:20,threshold:0,flammable:true,carriedOrWorn:true,burning:false}
+        creature.objects={wood}
+        const exposure={defenses:{immune:false,resistant:false,vulnerable:false},submerged:false}
+        const proof={edition,id:'event/0/aura',faces:dice}
+        const tick={edition,id:'event/0/burning',faces:[4]}
+        const end=(target:boolean,clear:boolean,submerged=false)=>{
+          const tr=new Transition(c,creature,0)
+          tr.advance(0,true,undefined,[],undefined,{aura:{clear:()=>clear,targets:new Map(target?[['b',{...exposure,submerged}]]:[]),
+            proof:target?proof:undefined},burning:ignite&&target&&!submerged?{...exposure,proof:tick}:undefined})
+          return tr.frame
+        }
+        assert.throws(()=>end(true,false),/AURA_TARGET/)
+        if(choice) assert.equal(end(false,true).units.b.health.hp,30)
+        else assert.throws(()=>end(false,true),/AURA_TARGET/)
+        const raw=dice.reduce((a,b)=>a+b)
+        assert.equal(end(true,true,true).units.b.health.hp,30-Math.floor(raw/2))
+        const result=end(true,true)
+        assert.equal(result.units.b.health.hp,30-raw-(ignite?4:0))
+        assert.equal(result.objects!.wood.burning,ignite)
+        if(ignite){
+          const roll=extinguish(c,result,1,'b',{kind:'roll',ground:true})
+          assert(!roll.units.b.burning&&!roll.battle.action&&project(c,roll,'b').status.has('Prone'))
+          const burned=burnObject(c,result,1,'wood',{...tick,id:'event/1/burning'})
+          assert.equal(burned.objects!.wood.hp,16)
+          for(const kind of ['doused','submerged','suffocated'] as const){
+            assert(!extinguish(c,burned,2,'wood',{kind,target:'object'}).objects!.wood.burning)
+            assert(!extinguish(c,burned,2,'b',{kind,target:'creature'}).units.b.burning)
+          }
+          verified.set(index.progression['hazard:burning'][0],'extinguish')
+        }
+        if(name.startsWith('Azer')){
+          creature.units.a.effects.push({...permanent,kind:'condition',id:cond('Incapacitated')})
+          assert.throws(()=>end(true,true),/UNREQUESTED_AURA/)
+          const tr=new Transition(c,creature,0)
+          tr.advance(0,true)
+          assert.equal(tr.get('b').health.hp,30)
+        }
+        verified.set(id,'fireAura')
+      }
       if(row.trait.kind==='throes'){
         const start=structuredClone(base)
         start.units.b.statblock=String(row.data.parent)
@@ -2019,11 +2065,19 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
           assert.deepEqual(consume(),{advantage:false,disadvantage:false})
         }
         const active=(f:Frame)=>f.units.b.effects.some(e=>e.source===action)
-        const targetTurn=advance(landed.frame,0,true)
+        // Isolate timed attack riders behind total cover at turn boundaries.
+        const endRider=(state:Frame)=>{
+          const tr=new Transition(c,state,state.revision)
+          const block=state.units.a.statblock!
+          tr.advance(0,true,undefined,[],undefined,get(block).creature?.traits.fireAura?
+            {aura:{clear:()=>false,targets:new Map()}}:{})
+          return tr.frame
+        }
+        const targetTurn=endRider(landed.frame)
         assert.ok(active(targetTurn))
         const again=advance(targetTurn,0,true)
         assert.equal(active(again),owner==='a'&&phase==='end')
-        assert.equal(active(advance(again,0,true)),false)
+        assert.equal(active(endRider(again)),false)
       }
       if(spec.prone&&!spec.charge) assert.ok(project(c,landed.frame,'b').status.has('Prone'))
       if(spec.grapple&&!row.multi){

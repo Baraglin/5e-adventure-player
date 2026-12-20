@@ -41,7 +41,7 @@ type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:str
   | {kind:'slowing'|'fearImmunity'|'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
 export type Ammunition=Partial<Record<import('./registry.ts').Missile,number>>
 export type Unit={
-  detectedLies?:string[],
+  burning?:true,detectedLies?:string[],
   concealed?:{total:number,observers:string[]},hidden?:{dc:number,invisible:string},
   frozenStatue?:{spell:string,at:number},
   ammunition?:Ammunition,expended?:Ammunition,throwables?:Record<string,number>,
@@ -203,7 +203,10 @@ type FearSave={modifier:number,advantage:boolean,disadvantage:boolean,save?:Evid
 type Anchor='lair'|'heart'|'phylactery'|'Far Realm'
 type Placement={location:string,position:Point}&(
   {anchor:'lair',unoccupied:true,inLair:true}|{anchor:'Far Realm',choice:'Far Realm'|'GM'}|{anchor:'heart'|'phylactery',origin:Point})
+type Exposure={defenses:Parameters<typeof creatureDamage>[5],submerged:boolean,focus?:Evidence}
+type FireAura={clear:Sight['clear'],targets:ReadonlyMap<string,Exposure>,proof?:Evidence}
 type Boundary={
+  aura?:FireAura,burning?:Exposure&{proof:Evidence},
   placements?:ReadonlyMap<string,Placement>,
   // Legacy paralysis saves are optional. Key by the current effect index.
   breathSaves?:ReadonlyMap<number,Evidence>,
@@ -417,6 +420,8 @@ export class Transition {
     const old=f.battle
     const actor=old.actors[old.current].id
     const u=this.get(actor)
+    if(endTurn) fireAura(this,actor,boundary.aura)
+    else if(boundary.aura) throw Error('AURA_WINDOW')
     const request=endTurn?this.phaseRequest():null
     if(request){
       const phase=boundary.phase
@@ -567,6 +572,12 @@ export class Transition {
       if(unit.health.status==='stable'&&unit.wakeAt!==undefined&&unit.wakeAt<=to) this.heal(key,1)
       this.refresh(key)
     }
+    if(endTurn&&active.burning&&active.health.status!=='dead'){
+      const event=boundary.burning
+      if(!event||event.submerged!==false) throw Error('BURNING')
+      const amount=burnDamage(this,event.proof)
+      fireHit(this,next,amount,event,'burning')
+    }else if(boundary.burning) throw Error('UNREQUESTED_BURN')
     const regen=endTurn&&active.statblock&&active.health.status!=='dead'?regeneration(this.catalog,active.statblock):undefined
     const environment=boundary.vampire
     if(regen?.mode==='vampire'){
@@ -2137,5 +2148,89 @@ export function stillness(c:Catalog,f:Frame,revision:number,actor:string,effect:
   if(e.presence) u.effects[effect]=fearImmunity(e,t.frame.time)
   else u.effects.splice(effect,1)
   t.refresh(actor)
+  return t.frame
+}
+
+function fireHit(t:Transition,target:string,raw:number,event:Exposure,source:string){
+  const c=t.catalog,u=t.get(target)
+  if(typeof event.submerged!=='boolean') throw Error('SUBMERSION')
+  const defense={...event.defenses,resistant:event.defenses.resistant||event.submerged||
+    protectedFrom(u,'Fire')||t.view(target).status.resistant}
+  const amount=u.statblock?creatureDamage(c,u.statblock,'Fire',raw,{attack:false,magic:false,weapon:false,
+    spell:false,silvered:false,adamantine:false,good:false,blessed:false},defense):
+    execute(c.rules,c.index.edition,{op:'defenses',damage:raw,...defense})
+  if(typeof amount!=='number') throw Error('FIRE_DAMAGE')
+  t.hit(target,amount,false,event.focus,t.id+'/'+source+'/focus/'+target,{types:['Fire']})
+}
+
+function fireAura(t:Transition,actor:string,event?:FireAura){
+  const c=t.catalog,u=t.get(actor)
+  const key=c.index.edition==='2024'&&u.health.status!=='dead'&&u.statblock&&
+    resolveSource(c.index,c.index.edition,u.statblock,c.load).creature?.traits.fireAura
+  const spec=key?resolveSource(c.index,c.index.edition,key,c.load).trait:undefined
+  if(spec?.kind!=='fireAura'||spec.conscious&&t.view(actor).status.incapacitated){
+    if(event) throw Error('UNREQUESTED_AURA')
+    return
+  }
+  if(!event||event.targets.size>t.frame.battle.actors.length) throw Error('FIRE_AURA')
+  const inside=(p:Point)=>distance(u.position,p)<=spec.radius&&event.clear(u.position,p)===true
+  const targets=t.frame.battle.actors.filter(({id})=>id!==actor&&t.get(id).health.status!=='dead'&&
+    inside(t.get(id).position)&&(!spec.choose||event.targets.has(id)))
+  if(targets.length!==event.targets.size||targets.some(({id})=>!event.targets.has(id))) throw Error('AURA_TARGET')
+  if(spec.ignite) for(const obj of Object.values(t.frame.objects??{}))
+    if(obj.flammable&&inside(obj.position)) obj.burning=true
+  if(!targets.length){
+    if(event.proof) throw Error('UNREQUESTED_AURA_ROLL')
+    return
+  }
+  const raw=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/aura',critical:false,modifier:0,
+    pool:[{count:spec.count,sides:spec.sides}]},event.proof)
+  if(typeof raw!=='number') throw Error('AURA_ROLL')
+  for(const {id} of targets){
+    const response=event.targets.get(id)!
+    fireHit(t,id,raw,response,'aura')
+    if(spec.ignite&&!response.submerged) t.get(id).burning=true
+    if(response.submerged) delete t.get(id).burning
+  }
+}
+
+function burnDamage(t:Transition,proof:Evidence){
+  const c=t.catalog
+  if(c.index.edition!=='2024'||!c.index.progression['hazard:burning']) throw Error('BURNING')
+  const raw=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/burning',critical:false,modifier:0,
+    pool:[{count:1,sides:4}]},proof)
+  if(typeof raw!=='number') throw Error('BURN_ROLL')
+  return raw
+}
+
+// Objects have no initiative slot. Their world turn supplies the damage event.
+export function burnObject(c:Catalog,f:Frame,revision:number,id:string,proof:Evidence){
+  const t=new Transition(c,f,revision)
+  const objects=t.frame.objects
+  if(!objects||!Object.hasOwn(objects,id)||!objects[id].burning) throw Error('BURNING_OBJECT')
+  hurtObject(objects[id],burnDamage(t,proof))
+  return t.frame
+}
+
+export function extinguish(c:Catalog,f:Frame,revision:number,id:string,
+  event:{kind:'roll',ground:true}|{kind:'doused'|'submerged'|'suffocated',target:'object'|'creature'}){
+  const t=new Transition(c,f,revision)
+  const source=c.index.progression['hazard:burning']?.[0]
+  if(c.index.edition!=='2024'||!source) throw Error('BURNING')
+  if(event.kind==='roll'){
+    const u=t.get(id)
+    if(!u.burning||event.ground!==true) throw Error('ROLL_GROUND')
+    const prone=c.index.dependencies[source].find(key=>resolveSource(c.index,c.index.edition,key,c.load).name.startsWith('Prone'))
+    if(!prone||u.statblock&&conditionImmune(c,u.statblock,prone,{})) throw Error('PRONE')
+    t.action(id,'action')
+    if(!t.view(id).status.has('Prone')) t.add(id,{kind:'condition',owner:id,source,id:prone,until:{kind:'permanent'}})
+    delete u.burning
+  }else{
+    if(!['doused','submerged','suffocated'].includes(event.kind)) throw Error('EXTINGUISH')
+    const objects=t.frame.objects
+    if(event.target==='object'&&objects&&Object.hasOwn(objects,id)&&objects[id].burning) objects[id].burning=false
+    else if(event.target==='creature'&&t.get(id).burning) delete t.get(id).burning
+    else throw Error('NOT_BURNING')
+  }
   return t.frame
 }

@@ -223,6 +223,12 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       put(index.dependencies,row.id,skill)
       put(index.reverse,skill,row.id)
     }
+    if(trait?.kind==='fireAura'&&trait.ignite){
+      const ids=index.names['burning [hazard]']
+      assert.equal(ids.length,1)
+      put(index.dependencies,row.id,ids[0])
+      put(index.reverse,ids[0],row.id)
+    }
     if(trait?.kind==='hellish') for(const id of [trait.bless,trait.water]){
       put(index.dependencies,row.id,id)
       put(index.reverse,id,row.id)
@@ -706,6 +712,13 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     }
     if(name==='Slow Fall'&&(category==='classSection'||category==='levelFeature'))
       put(index.progression,'monk:slowFall',id)
+    if(edition==='2024'&&name==='Burning [Hazard]'&&category==='glossary'){
+      const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
+      assert(text.includes('1d4 Fire damage at the start')&&text.includes('Prone condition')&&
+        text.includes('doused, submerged, or suffocated'))
+      put(index.progression,'hazard:burning',id)
+      edge('condition',conditionIds.get('Prone'),['condition'])
+    }
     if(edition==='2014'?name==='Falling'&&category==='section':name==='Falling [Hazard]'&&category==='glossary'){
       assert(lines.slice(...row.span).join(' ').includes('20d6'))
       put(index.progression,'hazard:falling',id)
