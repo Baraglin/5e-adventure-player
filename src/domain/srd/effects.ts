@@ -58,7 +58,7 @@ export type Unit={
   resources:Resources,ready:{spell:string,classId:string,modifier:number}[],
   constitutionSave:number,exhaustion:number,saveAdvantage:boolean,saveDisadvantage:boolean
 }
-export type Frame={flameEntries?:string[],contact?:{source:string,target:string},raisedHoods?:string[],pounce?:{actor:string,target:string,action:string},chargeTargets?:string[],run?:{actor:string,from:Point},slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
+export type Frame={tunnels?:{from:Point,to:Point,diameter:10}[],flameEntries?:string[],contact?:{source:string,target:string},raisedHoods?:string[],pounce?:{actor:string,target:string,action:string},chargeTargets?:string[],run?:{actor:string,from:Point},slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
   light?:{instance:string,hand?:'left'|'right'}[],extra?:boolean},loadedShots?:string[],landings?:{weapon:string,actor:string,at:Point,hp?:number}[],bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
 export type Sight={bright?:(position:Point)=>boolean,sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
@@ -226,6 +226,7 @@ export class Transition {
     if(c.index.edition!==c.rules.edition||c.index.source!==c.rules.source||previous.battle.source!==c.index.source)
       throw Error('EDITION')
     bounded(previous.time,0,Number.MAX_SAFE_INTEGER)
+    bounded(previous.tunnels?.length??0,0,256)
     bounded(previous.raisedHoods?.length??0,0,256)
     bounded(Object.keys(previous.bags??{}).length,0,256)
     bounded(Object.keys(previous.objects??{}).length,0,256)
@@ -1448,11 +1449,13 @@ export function blinkBite(c:Catalog,f:Frame,revision:number,space:Sight&{vacant:
   return result
 }
 
+type Burrow={material:'earth'|'solidRock',magical:boolean,worked:boolean}
+
 type Rush={mode:'swim',underwater:true}|{mode:'walk'|'burrow',enemy:string,hostile:true,
   perception:'visible'|'sensed'}
 
 export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
-  event:{kind:'stand'}|{kind:'segment',entryFire?:Exposure&{proof:Evidence},rush?:Rush,destination:Point,feet:number,difficult:boolean,drag?:string,
+  event:{kind:'stand'}|{kind:'segment',burrow?:Burrow,entryFire?:Exposure&{proof:Evidence},rush?:Rush,destination:Point,feet:number,difficult:boolean,drag?:string,
     surface?:{kind:'vertical'|'liquid',equipment:Parameters<ReturnType<typeof character>['defense']>[2]},
     leap?:'long'|'high'|'running'|'bonus',web?:'blocked'|'difficult',narrowInches?:number,
     objectPassage?:'inside'|'through',frozen?:'ice'|'snow',opening?:{member:string,admitsTiny:boolean},
@@ -1496,6 +1499,23 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
       allowance=Math.floor(project(c,f,actor,rush.mode).speed/(rule.half?2:1))
       t.action(actor,rule.cost)
       context.speed=allowance
+    }
+    if(event.burrow){
+      if(!u.statblock||event.surface||event.leap||event.objectPassage||rush&&rush.mode!=='burrow'||
+        distance(u.position,event.destination)!==event.feet) throw Error('BURROW')
+      const traits=resolveSource(c.index,c.index.edition,u.statblock,c.load).creature?.traits
+      const {material,magical,worked}=event.burrow
+      if(typeof magical!=='boolean'||typeof worked!=='boolean'||!['earth','solidRock'].includes(material))
+        throw Error('BURROW_MATERIAL')
+      context.speed=project(c,f,actor,'burrow').speed
+      if(traits?.glide){
+        if(magical||worked) throw Error('GLIDE')
+      }else if(traits?.tunnel){
+        if(material==='solidRock') context.speed=Math.floor(context.speed/2)
+        const tunnels=t.frame.tunnels??=[]
+        bounded(tunnels.length,0,255)
+        tunnels.push({from:[...u.position],to:[...event.destination],diameter:10})
+      }else throw Error('BURROW_TRAIT')
     }
     if(event.surface){
       if(!u.hero||status.has('Prone')||!['vertical','liquid'].includes(event.surface.kind)||

@@ -230,6 +230,12 @@ export function breathing(catalog:Catalog,id:string,medium:'air'|'water'){
   return {canBreathe,holdMinutes}
 }
 
+export function elementalOverlap(c:Catalog,id:string,relation:'ally'|'neutral'|'hostile'){
+  const traits=stats(c,id).traits
+  return !!traits.fireForm&&(c.index.edition==='2024'||relation==='hostile')||
+    !!traits.waterForm&&relation==='hostile'
+}
+
 export function fireForm(c:Catalog,id:string){
   return !!trait(c,id,'fireForm')
 }
@@ -288,7 +294,7 @@ export function iceWalk(c:Catalog,id:string){
 
 export function amorphousPassage(c:Catalog,id:string,inches:number){
   if(!Number.isFinite(inches)||inches<0) throw Error('CLEARANCE')
-  return inches>=1&&(!!trait(c,id,'amorphous')||fireForm(c,id))
+  return inches>=1&&(!!trait(c,id,'amorphous')||fireForm(c,id)||!!trait(c,id,'waterForm'))
 }
 
 export function parryBonus(c:Catalog,id:string,held:'melee'|'other',visible:boolean){

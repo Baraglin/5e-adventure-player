@@ -337,6 +337,21 @@ export function compileTrait(row:SourceRow,lines:string[],edition:Edition,preven
       'Fire Form. The elemental can move through a space as narrow as 1 inch without expending extra movement to do so, and it can enter a creature’s space and stop there. The first time it enters a creature’s space on a turn, that creature takes 5 (1d10) Fire damage.')
     return {kind:'fireForm',count:1,sides:10,legacy}
   }
+  if(name==='Earth Glide'||name==='Tunneler'||name==='Water Form'){
+    const text=lines.slice(...row.span).join(' ').replaceAll('- ','').replace(/[\u00ad\u2010]/g,'')
+    if(name==='Earth Glide'){
+      assert(/^Earth Glide\. The (elemental|xorn) can burrow through nonmagical, unworked earth and stone\. While doing so, the \1 doesn’t disturb the material it moves through\.$/.test(text),text)
+      return {kind:'glide'}
+    }
+    if(name==='Tunneler'){
+      assert(/^Tunneler\. The (ankheg|worm) can burrow through solid rock at half its burrow speed and leaves a 10-foot-diameter tunnel in its wake\.$/i.test(text),text)
+      return {kind:'tunnel'}
+    }
+    assert.equal(text,edition==='2014'?
+      'Water Form. The elemental can enter a hostile creature’s space and stop there. It can move through a space as narrow as 1 inch wide without squeezing.':
+      'Water Form. The elemental can enter an enemy’s space and stop there. It can move through a space as narrow as 1 inch without expending extra movement to do so.')
+    return {kind:'waterForm'}
+  }
   if(name==='Freeze'){
     assert.equal(lines.slice(...row.span).join(' '),edition==='2014'?
       'Freeze. If the elemental takes cold damage, it partially freezes; its speed is reduced by 20 feet until the end of its next turn.':

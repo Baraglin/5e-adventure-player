@@ -1559,6 +1559,38 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert(!f.units.b.restoration)
         verified.set(id,'planarRestoration')
       }
+      if(row.trait.kind==='waterForm'){
+        creature.units.a.size='Large'
+        creature.units.b.size='Medium'
+        creature.units.b.position=[5,0,0]
+        const crossing={...segment,narrowInches:1,occupiedBy:{id:'b',relation:'hostile',stop:true}} as const
+        assert.throws(()=>locomotion(c,creature,0,'a',{...crossing,narrowInches:0.99}),/CLEARANCE/)
+        const step=locomotion(c,creature,0,'a',crossing)
+        assert.deepEqual(step.units.a.position,step.units.b.position)
+        assert.equal(step.units.b.health.hp,30)
+        assert.equal(locomotion(c,creature,0,'a',{...segment,narrowInches:1}).battle.spent,5)
+        verified.set(id,'locomotion')
+      }
+      if(row.trait.kind==='glide'||row.trait.kind==='tunnel'){
+        const name=get(String(row.data.parent)).name
+        const speed=name==='Ankheg'?10:name==='Xorn'?20:name==='Purple Worm'&&modern?50:30
+        const glide=row.name==='Earth Glide'
+        for(const material of ['solidRock','earth'] as const){
+          const limit=material==='solidRock'&&!glide?speed/2:speed
+          const move=(feet:number,worked=false,magical=false)=>locomotion(c,creature,0,'a',
+            {...segment,feet,destination:[feet,0,0],burrow:{material,magical,worked}})
+          const moved=move(limit)
+          assert.equal(moved.battle.spent,limit)
+          assert.throws(()=>move(limit+1),/MOVEMENT/)
+          if(glide){
+            assert(!moved.tunnels)
+            assert.throws(()=>move(5,true),/GLIDE/)
+            assert.throws(()=>move(5,false,true),/GLIDE/)
+          }else assert.deepEqual(moved.tunnels,[{from:[0,0,0],to:[limit,0,0],diameter:10}])
+          assert(!creature.tunnels)
+        }
+        verified.set(id,'locomotion')
+      }
       if(row.trait.kind==='fireForm'){
         creature.units.a.size='Large'
         creature.units.b.size='Medium'

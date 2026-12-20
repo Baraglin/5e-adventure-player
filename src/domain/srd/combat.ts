@@ -1,4 +1,4 @@
-import {fireForm,agile,incorporeal,swarmMember,flyby} from './creatures.ts'
+import {elementalOverlap,agile,incorporeal,swarmMember,flyby} from './creatures.ts'
 import {bounded,resolveSource} from './registry.ts'
 import type {character} from './character.ts'
 import {execute} from './rules.ts'
@@ -79,7 +79,7 @@ export function occupied(catalog:Catalog,space:Space){
   const gap=Math.abs(bounded(size,0,5)-bounded(occupantSize,0,5))
   if(!['ally','neutral','hostile'].includes(relation)||typeof incapacitated!=='boolean') throw Error('SPACE')
   const ally=relation==='ally'
-  const share=!!space.moverBlock&&fireForm(catalog,space.moverBlock)||[space.moverBlock,space.occupantBlock].some(id=>id!==undefined&&!!swarmMember(catalog,id))
+  const share=!!space.moverBlock&&elementalOverlap(catalog,space.moverBlock,relation)||[space.moverBlock,space.occupantBlock].some(id=>id!==undefined&&!!swarmMember(catalog,id))
   const phase=space.moverBlock!==undefined&&incorporeal(catalog,space.moverBlock)
   return {share,pass:phase||share||gap>=2||(legacy?relation!=='hostile':ally||incapacitated||occupantSize===0),
     difficult:phase||legacy||!ally&&occupantSize!==0,proneOnOverlap:!share&&!legacy&&size>0&&size<=occupantSize}
