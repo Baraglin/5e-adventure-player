@@ -248,6 +248,24 @@ export function compileTrait(row:SourceRow,lines:string[],edition:Edition,preven
       'Undead Restoration. If destroyed, the mummy gains a new body in 24 hours if its heart is intact, reviving with all its Hit Points. The new body appears in an unoccupied space within the mummy’s lair. The heart is a Tiny object that has AC 17, HP 10, and Immunity to all damage except Fire.')
     return {kind:'undeadReturn',ac:17,hp:10,size:'Tiny'}
   }
+  if(name==='Aggressive'||name==='Bubble Dash'||name==='Charge'&&edition==='2024'&&row.data.section==='Bonus Actions'){
+    const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
+    if(name==='Aggressive'){
+      assert(edition==='2014'&&text==='Aggressive. As a bonus action, the orc can move up to its speed toward a hostile creature that it can see.')
+      return {kind:'rush',cost:'bonus',mode:'aggressive',half:false}
+    }
+    assert.equal(edition,'2024')
+    if(name==='Bubble Dash'){
+      const half=text.includes('half its')
+      assert.equal(row.data.section,half?'Bonus Actions':'Actions')
+      assert.equal(text,'Bubble Dash. While underwater, the seahorse moves up to '+(half?'half ':'')+'its Swim Speed without provoking Opportunity Attacks.')
+      return {kind:'rush',cost:half?'bonus':'action',mode:'swim',half}
+    }
+    const half=text.includes('troll')
+    assert.equal(text,half?'Charge. The troll moves up to half its Speed straight toward an enemy it can see.':
+      'Charge. The xorn moves up to its Speed or Burrow Speed straight toward an enemy it can sense.')
+    return {kind:'rush',cost:'bonus',mode:half?'charge':'burrowCharge',half}
+  }
   if(name==='Freeze'){
     assert.equal(lines.slice(...row.span).join(' '),edition==='2014'?
       'Freeze. If the elemental takes cold damage, it partially freezes; its speed is reduced by 20 feet until the end of its next turn.':

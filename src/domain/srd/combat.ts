@@ -181,7 +181,7 @@ export function dodge(state:Battle,target:string,seesAttacker:boolean){
 
 // Evaluate before committing the movement. A declined trigger spends nothing.
 export function opportunity(catalog:Catalog,state:Battle,observer:Context,
-  crossing:{mover:string,flyingStatblock?:string,leavesReach:boolean,visible:boolean,hostile:boolean,
+  crossing:{mover:string,bubbleDashStatblock?:string,flyingStatblock?:string,leavesReach:boolean,visible:boolean,hostile:boolean,
     cause:'movement'|'action'|'bonus'|'reaction'|'teleport'|'forced'}){
   requireRule(catalog,'Opportunity Attacks')
   const actor=state.actors.find(a=>a.id===observer.actor)
@@ -189,6 +189,13 @@ export function opportunity(catalog:Catalog,state:Battle,observer:Context,
      !state.actors.some(a=>a.id===crossing.mover)) throw Error('ACTOR')
   if(![crossing.leavesReach,crossing.visible,crossing.hostile,observer.incapacitated].every(x=>typeof x==='boolean')||
     !['movement','action','bonus','reaction','teleport','forced'].includes(crossing.cause)) throw Error('CROSSING')
+  if(crossing.bubbleDashStatblock!==undefined){
+    const block=resolveSource(catalog.index,catalog.index.edition,crossing.bubbleDashStatblock,catalog.load)
+    const key=block.creature?.traits.rush
+    const rush=key&&resolveSource(catalog.index,catalog.index.edition,key,catalog.load).trait
+    if(!rush||rush.kind!=='rush'||rush.mode!=='swim'||rush.cost!==crossing.cause) throw Error('BUBBLE_DASH')
+    return false
+  }
   if(crossing.flyingStatblock!==undefined&&crossing.hostile&&flyby(catalog,crossing.flyingStatblock)) return false
   return crossing.leavesReach&&crossing.visible&&(!state.disengaged||state.actors[state.current].id!==crossing.mover)&&
     (catalog.index.edition==='2024'||crossing.hostile)&&crossing.cause!=='teleport'&&crossing.cause!=='forced'&&

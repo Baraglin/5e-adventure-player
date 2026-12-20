@@ -101,7 +101,7 @@ export function distance(a:Point,b:Point){
   if(a.length!==3||b.length!==3||![...a,...b].every(Number.isFinite)) throw Error('POSITION')
   return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
 }
-export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'='walk'){
+export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'|'burrow'|'swim'='walk'){
   const u=unit(f,key)
   const ids=new Set<string>()
   const bonuses=new Map<string,number>()
@@ -129,7 +129,7 @@ export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'='walk'){
   const status=conditions(c,[...ids],u.health.hp===0)
   if(u.effects.some(e=>e.kind==='invulnerability'&&e.until.kind==='time'&&f.time<e.until.at)) status.resistant=true
   let armor=u.armor+(shield?5:0),speed=mode==='walk'?u.speed:
-    resolveSource(c.index,c.index.edition,u.statblock!,c.load).creature!.movement.fly
+    resolveSource(c.index,c.index.edition,u.statblock!,c.load).creature!.movement[mode]
   for(const [k,v] of bonuses) if(k.startsWith('speed:')) speed+=v
   else armor+=v
   if(u.exhaustion){
@@ -1392,8 +1392,11 @@ export function blinkBite(c:Catalog,f:Frame,revision:number,space:Sight&{vacant:
   return result
 }
 
+type Rush={mode:'swim',underwater:true}|{mode:'walk'|'burrow',enemy:string,hostile:true,
+  perception:'visible'|'sensed'}
+
 export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
-  event:{kind:'stand'}|{kind:'segment',destination:Point,feet:number,difficult:boolean,drag?:string,
+  event:{kind:'stand'}|{kind:'segment',rush?:Rush,destination:Point,feet:number,difficult:boolean,drag?:string,
     surface?:{kind:'vertical'|'liquid',equipment:Parameters<ReturnType<typeof character>['defense']>[2]},
     leap?:'long'|'high'|'running'|'bonus',web?:'blocked'|'difficult',narrowInches?:number,
     objectPassage?:'inside'|'through',frozen?:'ice'|'snow',opening?:{member:string,admitsTiny:boolean},
@@ -1416,6 +1419,28 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
       }
     }
     if(distance(u.position,event.destination)>event.feet) throw Error('DISTANCE')
+    const rush=event.rush
+    let allowance:number|undefined
+    if(rush){
+      if(!u.statblock||event.leap||event.surface||!['swim','walk','burrow'].includes(rush.mode)) throw Error('RUSH')
+      const id=resolveSource(c.index,c.index.edition,u.statblock,c.load).creature?.traits.rush
+      if(!id) throw Error('RUSH')
+      const rule=resolveSource(c.index,c.index.edition,id,c.load).trait
+      if(rule?.kind!=='rush') throw Error('RUSH')
+      if(rush.mode==='swim'){
+        if(rule.mode!=='swim'||rush.underwater!==true) throw Error('UNDERWATER')
+      }else{
+        const target=t.get(rush.enemy)
+        if(rule.mode==='swim'||rush.mode==='burrow'&&rule.mode!=='burrowCharge'||rush.hostile!==true||
+          target.health.status==='dead'||rush.enemy===actor||
+          !(rush.perception==='visible'&&status.canSee||rule.mode==='burrowCharge'&&rush.perception==='sensed')) throw Error('ENEMY')
+        const before=distance(u.position,target.position),after=distance(event.destination,target.position)
+        if(after>=before||rule.mode!=='aggressive'&&Math.abs(before-after-event.feet)>1e-8) throw Error('DIRECTION')
+      }
+      allowance=Math.floor(project(c,f,actor,rush.mode).speed/(rule.half?2:1))
+      t.action(actor,rule.cost)
+      context.speed=allowance
+    }
     if(event.surface){
       if(!u.hero||status.has('Prone')||!['vertical','liquid'].includes(event.surface.kind)||
         !character(c,c.index.edition).defense(u.hero.training,null,event.surface.equipment).surfaces)
@@ -1466,8 +1491,15 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
       const [x,y,z]=other.position.map((v,i)=>v+event.destination[i]-u.position[i])
       other.position=[x,y,z]
     }
-    t.frame.battle=turn(c,t.frame.battle,context,{kind:'move',feet:movement,drag,space,stopInside:occupant?.stop,
+    // A special move spends only its own allowance. Preserve ordinary movement and Dash.
+    const battle=t.frame.battle
+    const budget=allowance===undefined?battle:{...battle,spent:0,dashes:[]}
+    t.frame.battle=turn(c,budget,context,{kind:'move',feet:movement,drag,space,stopInside:occupant?.stop,
       difficult:event.difficult||phasing||!!web||!!frozen,crawl:status.has('Prone')})
+    if(allowance!==undefined){
+      t.frame.battle.spent=battle.spent
+      t.frame.battle.dashes=battle.dashes
+    }
     if(u.statblock){
       const prior=t.run?.actor===actor?t.run.from:undefined
       const straight=prior&&Math.abs(distance(prior,event.destination)-distance(prior,u.position)-

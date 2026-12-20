@@ -77,6 +77,7 @@ export type Trait=
   | {kind:'illumination',bright:number,dim:number}
   | {kind:'appearance',form:string,except:'flying'|'exposed'|null}
   | {kind:'stone'}
+  | {kind:'rush',cost:'action'|'bonus',mode:'swim'|'aggressive'|'charge'|'burrowCharge',half:boolean}
   | {kind:'bright',visual:boolean}
   | {kind:'sun',allChecks:boolean}
   | {kind:'parry',bonus:number}

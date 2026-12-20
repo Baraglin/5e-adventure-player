@@ -27,7 +27,7 @@ import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
 import {heartProfile,damageHeart,mummyReturn,rebuildBody,timedReturn,preventReturn,planarRestoration,checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
-import {initiative} from '../../src/domain/srd/combat.ts'
+import {opportunity,initiative} from '../../src/domain/srd/combat.ts'
 
 export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]){
   const {index,load}=c
@@ -1155,6 +1155,46 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const creature=structuredClone(base)
       creature.units.a.statblock=String(row.data.parent)
       const segment={kind:'segment' as const,destination:[5,0,0] as const,feet:5,difficult:false}
+      if(row.trait.kind==='rush'){
+        const block=creature.units.a.statblock
+        const name=get(block).name
+        const swim=row.name==='Bubble Dash'
+        const feet=swim?20:name==='Troll'?15:name==='Xorn'?20:30
+        const bonus=name!=='Seahorse'
+        creature.units.b.position=[100,0,0]
+        creature.units.a.speed=name==='Xorn'?20:30
+        creature.battle.spent=7
+        const rush=swim?{mode:'swim',underwater:true} as const:
+          {mode:name==='Xorn'?'burrow':'walk',hostile:true,enemy:'b',perception:name==='Xorn'?'sensed':'visible'} as const
+        const move=(n:number)=>({...segment,rush,feet:n,destination:[n,0,0] as const})
+        const snapshot=structuredClone(creature)
+        if(rush.mode==='swim'){
+          const invalid=structuredClone(move(feet))
+          Object.assign(invalid.rush,{underwater:false})
+          assert.throws(()=>locomotion(c,creature,0,'a',invalid),/UNDERWATER/)
+        }else{
+          const invalid=structuredClone(move(feet))
+          Object.assign(invalid.rush,{hostile:false})
+          assert.throws(()=>locomotion(c,creature,0,'a',invalid),/ENEMY/)
+          if(modern) assert.throws(()=>locomotion(c,creature,0,'a',{...move(feet),destination:[5,5,0]}),/DIRECTION/)
+        }
+        const result=locomotion(c,creature,0,'a',move(feet))
+        assert.equal(result.battle.spent,7)
+        assert.equal(result.battle.bonus,!bonus)
+        assert.equal(result.battle.action,bonus)
+        assert.deepEqual(result.units.a.position,[feet,0,0])
+        assert.throws(()=>locomotion(c,creature,0,'a',move(feet+1)),/MOVEMENT/)
+        assert.throws(()=>locomotion(c,creature,0,'a',{...move(feet),difficult:true}),/MOVEMENT/)
+        assert.deepEqual(creature,snapshot)
+        assert.throws(()=>locomotion(c,result,1,'a',{...move(5),destination:[feet+5,0,0]}),/ACTION/)
+        if(swim){
+          const observer={actor:'b',speed:30,incapacitated:false}
+          const crossing={mover:'a',leavesReach:true,visible:true,hostile:true,cause:bonus?'bonus':'action'} as const
+          assert(!opportunity(c,result.battle,observer,{...crossing,bubbleDashStatblock:block}))
+          assert(opportunity(c,result.battle,observer,crossing))
+        }else assert.throws(()=>locomotion(c,creature,0,'a',{...move(feet),destination:[-feet,0,0]}),/DIRECTION/)
+        verified.set(id,'locomotion')
+      }
       if(row.trait.kind==='incorporeal'){
         const enter={...segment,objectPassage:'inside' as const}
         assert.throws(()=>locomotion(c,base,0,'a',enter),/PHASE/)
