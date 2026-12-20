@@ -78,6 +78,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
   }
   const conditionIds=new Map(sorted.filter(r=>r.category==='condition').map(r=>[r.name.split(' ')[0],r.id]))
   const skillIds=new Map(sorted.filter(r=>r.category==='skill').map(r=>[r.name,r.id]))
+  if(edition==='2024') put(index.progression,'hide:invisible',conditionIds.get('Invisible')!)
   assert.equal(skillIds.size,18)
   for(const row of sorted) {
     const {id,span:[start,end],location:[page,line],category,name}=row
@@ -196,6 +197,18 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       continue
     }
     const trait=row.name==='Death Burst'?compileBurst(row,lines,edition,conditionIds):compileTrait(row,lines,edition,prevention)
+    if(trait?.kind==='evasive'){
+      const hide=index.names['hide [action]']
+      assert.equal(hide.length,1)
+      const text=lines.slice(...rows.get(hide[0])!.span).join(' ').replaceAll('- ','')
+      assert(text.includes('DC 15 Dexterity (Stealth)')&&text.includes('Invisible condition')&&
+        text.includes('louder than a whisper')&&text.includes('Verbal component'))
+      for(const id of [hide[0],conditionIds.get('Invisible'),skillIds.get('Stealth'),skillIds.get('Perception')]){
+        assert(id)
+        put(index.dependencies,row.id,id)
+        put(index.reverse,id,row.id)
+      }
+    }
     if(trait?.kind==='hellish') for(const id of [trait.bless,trait.water]){
       put(index.dependencies,row.id,id)
       put(index.reverse,id,row.id)

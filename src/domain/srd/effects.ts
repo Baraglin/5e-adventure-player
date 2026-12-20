@@ -41,6 +41,7 @@ type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:str
   | {kind:'slowing'|'fearImmunity'|'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
 export type Ammunition=Partial<Record<import('./registry.ts').Missile,number>>
 export type Unit={
+  hidden?:{dc:number,invisible:string},
   frozenStatue?:{spell:string,at:number},
   ammunition?:Ammunition,expended?:Ammunition,throwables?:Record<string,number>,
   berries?:{source:string,count:number,expires:number}[],inertBerries?:number,nourishedDay?:number,
@@ -69,6 +70,7 @@ export function unit(frame:Frame,key:string){
 // Mutate only the staged frame. Retries start from the original revision,
 // so the next-roll effects are spent exactly once, including on a miss.
 export function nextAttack(attacker:Unit,victim:Unit|undefined,target:string){
+  delete attacker.hidden
   const vex=attacker.effects.some(e=>e.kind==='vex'&&e.target===target)
   if(vex) attacker.effects=attacker.effects.filter(e=>e.kind!=='vex'||e.target!==target)
   const disadvantage=attacker.effects.some(e=>e.kind==='mocked'||e.kind==='sapped')
@@ -125,6 +127,11 @@ export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'|'burrow'|
       case 'noReaction':noReaction=true;break
       case 'noOpportunity':noOpportunity=true;break
     }
+  }
+  if(u.hidden){
+    if(c.index.edition!=='2024'||u.hidden.invisible!==c.index.progression['hide:invisible']?.[0]) throw Error('HIDDEN')
+    bounded(u.hidden.dc,15,2147483647)
+    ids.add(u.hidden.invisible)
   }
   const status=conditions(c,[...ids],u.health.hp===0)
   if(u.effects.some(e=>e.kind==='invulnerability'&&e.until.kind==='time'&&f.time<e.until.at)) status.resistant=true
@@ -641,6 +648,7 @@ export function pay(t:Transition,cmd:Casting,event?:Incoming['kind']|{kind:'fall
   }
   if(plan.repeatAction||plan.consumeMaterial&&!components||Boolean(event)!==['Shield','Feather Fall'].includes(row.name)) throw Error('SPELL')
   t.action(actor,plan.cost,true)
+  if(row.casting?.verbal) delete caster.hidden
   const spent=r.spent
   r.spent=plan.spent
   r.turn=plan.turn
@@ -774,8 +782,10 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
   const position=obj?.position??victim!.position
   const health=victim?.health??objectHealth(obj!)
   repertoire(c,caster,spell,classId)
-  const spec=resolveSource(c.index,c.index.edition,spell,c.load).casting?.cantrip
+  const casting=resolveSource(c.index,c.index.edition,spell,c.load).casting
+  const spec=casting?.cantrip
   if(!spec) throw Error('CANTRIP')
+  if(casting.verbal) delete caster.hidden
   const a=t.view(actor),b=obj?{armor:obj.armor,status:conditions(c,[])}:t.view(target)
   const ranged=spec.mode==='attack'&&spec.range!=='touch'
   const context={...input,elusive:elusive(c,victim),canSeeInvisible:a.seeInvisible||input.canSeeInvisible,againstGrappler:grappler(caster,target,input.againstGrappler),distance:Math.ceil(distance(caster.position,position)),
@@ -1743,7 +1753,9 @@ export function stabilize(c:Catalog,f:Frame,revision:number,sight:Sight,actor:st
   }else if(attempt.kind==='spare'){
     const {spell,classId}=attempt
     repertoire(c,caster,spell,classId)
-    if(resolveSource(c.index,c.index.edition,spell,c.load).name!=='Spare the Dying') throw Error('SPELL')
+    const spare=resolveSource(c.index,c.index.edition,spell,c.load)
+    if(spare.name!=='Spare the Dying') throw Error('SPELL')
+    if(spare.casting?.verbal) delete caster.hidden
     const level=bounded(attempt.level,1,20)
     if(caster.hero&&caster.hero.training.choices.length!==level) throw Error('LEVEL')
     const range=level>=17?120:level>=11?60:level>=5?30:15

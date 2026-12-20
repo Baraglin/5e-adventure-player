@@ -32,6 +32,7 @@ export function freeCast(t:Transition,cmd:Cantrip){
       canSpeak:resources.canSpeak&&!t.view(actor).status.cannotSpeak})
   if(plan.cost!=='action'||plan.repeatAction||plan.level!==0) throw Error('CANTRIP')
   t.action(actor,'action',true)
+  if(resolveSource(c.index,c.index.edition,spell,c.load).casting?.verbal) delete caster.hidden
   resources.turn=plan.turn
   return 1+Number(bounded(level,1,20)>=5)+Number(level>=11)+Number(level>=17)
 }

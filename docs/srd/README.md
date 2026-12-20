@@ -166,3 +166,5 @@ Restoration traits interrupt at death in initiative order. The world supplies th
 Sight providers distinguish bright light from sunlight. Bright light penalizes Cloaker attacks in both editions and sight-based Perception only in 2014.
 
 Aggressive, Charge and Bubble Dash use an action-specific movement allowance. The world supplies hostility, sensory contact, legal paths and submersion. Charge checks straight-line progress. Bubble Dash suppresses opportunity attacks on its own crossing only. Pass the bound seahorse statblock and action cost to the crossing check.
+
+2024 Nimble Escape, Shadow Stealth and Cunning Action consume the bonus action. Eligible hiding uses the resolved cover and enemy sight supplied by the world. The Stealth total sets the search DC. Hiding grants a distinct source of Invisible until discovery, excessive noise, an attack roll, verbal casting or voluntary release. The world supplies resolved enemy search totals and noise events. Legacy hiding follows different contest rules and remains separate.

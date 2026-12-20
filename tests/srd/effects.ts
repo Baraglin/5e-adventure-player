@@ -17,7 +17,7 @@ import {verifyBerries,verifyNeeds} from './needs.ts'
 import {halveAttack} from '../../src/domain/srd/strikes.ts'
 import {layHands} from '../../src/domain/srd/paladin.ts'
 import {verifySorcery} from './sorcery.ts'
-import {gearCheck,perceive,travelBenefits,cloakHood,traverse,stealth} from '../../src/domain/srd/traverse.ts'
+import {evasiveAction,reveal,gearCheck,perceive,travelBenefits,cloakHood,traverse,stealth} from '../../src/domain/srd/traverse.ts'
 import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
 import {stillness,augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
@@ -397,8 +397,11 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   for(const [level,feet] of [[1,15],[4,15],[5,30],[11,60],[17,120]]){
     const far=structuredClone(dying)
     far.units.b.position=[feet,0,0]
+    if(modern) far.units.a.hidden={dc:15,invisible:index.progression['hide:invisible'][0]}
     const use=()=>stabilize(c,far,0,sight,'a','b',{...spare,level},wake)
-    assert.equal(use().frame!.units.b.health.status,'stable')
+    const stable=use().frame!
+    assert.equal(stable.units.b.health.status,'stable')
+    assert(!stable.units.a.hidden)
     far.units.b.position=[feet+1,0,0]
     if(modern) assert.throws(use,/RANGE/)
     else assert.throws(()=>stabilize(c,far,0,{...sight,touch:()=>false},'a','b',{...spare,level},wake),/RANGE/)
@@ -1155,6 +1158,43 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const creature=structuredClone(base)
       creature.units.a.statblock=String(row.data.parent)
       const segment={kind:'segment' as const,destination:[5,0,0] as const,feet:5,difficult:false}
+      if(row.trait.kind==='evasive'){
+        const hide={kind:'Hide',light:'dim',outOfSight:true,cover:'total',fearVisible:false,advantage:false,disadvantage:false} as const
+        const action=(kind:'Dash'|'Disengage')=>evasiveAction(c,creature,0,'a',{kind})
+        const shadow=row.name==='Shadow Stealth'
+        if(shadow){
+          assert.throws(()=>action('Disengage'),/EVASIVE_ACTION/)
+          assert.throws(()=>evasiveAction(c,creature,0,'a',{...hide,light:'bright'}),/CONCEALMENT/)
+        }else assert(action('Disengage').frame?.battle.disengaged)
+        if(row.name==='Cunning Action') assert.deepEqual(action('Dash').frame?.battle.dashes,[30])
+        else assert.throws(()=>action('Dash'),/EVASIVE_ACTION/)
+        assert.throws(()=>evasiveAction(c,creature,0,'a',{...hide,outOfSight:false}),/CONCEALMENT/)
+        const request=evasiveAction(c,creature,0,'a',hide)
+        assert(request.kind==='roll')
+        const use=(face:number)=>evasiveAction(c,creature,0,'a',hide,{id:'event/0/hide',edition,faces:[face]})
+        const fail=use(1)
+        assert(fail.kind==='resolved'&&!fail.frame.units.a.hidden&&!fail.frame.battle.bonus)
+        const success=use(20)
+        assert(success.kind==='resolved')
+        const hidden=success.frame
+        const dc=hidden.units.a.hidden!.dc
+        assert(dc>=20&&project(c,hidden,'a').status.has('Invisible'))
+        assert(!hidden.battle.bonus&&hidden.battle.action)
+        assert.throws(()=>evasiveAction(c,hidden,1,'a',hide),/ACTION/)
+        for(const total of [dc-1,dc]){
+          const seen=reveal(c,hidden,1,'a',{kind:'search',enemy:true,total})
+          assert.equal(project(c,seen,'a').status.has('Invisible'),total<dc)
+        }
+        for(const aboveWhisper of [false,true]){
+          const heard=reveal(c,hidden,1,'a',{kind:'noise',aboveWhisper})
+          assert.equal(project(c,heard,'a').status.has('Invisible'),!aboveWhisper)
+        }
+        const attack=new Transition(c,hidden,1)
+        nextAttack(attack.get('a'),attack.get('b'),'b')
+        assert(!attack.view('a').status.has('Invisible'))
+        assert(!creature.units.a.hidden)
+        verified.set(id,'evasiveAction')
+      }
       if(row.trait.kind==='rush'){
         const block=creature.units.a.statblock
         const name=get(block).name

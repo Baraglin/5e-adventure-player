@@ -161,3 +161,53 @@ export function gearCheck(c:Catalog,f:Frame,actor:string,gear:Gear,task:Task,
     disadvantage:check.disadvantage||state.disadvantage,exhaustion:u.exhaustion},proof,
     {jack:check.jack,reliable:check.reliable,thievery:task.skill==='Sleight of Hand'?worn.thievery||undefined:undefined})
 }
+
+type Concealment={kind:'Hide',light:'bright'|'dim'|'dark',outOfSight:boolean,
+  cover:'heavyObscurity'|'threeQuarters'|'total',fearVisible:boolean,advantage:boolean,disadvantage:boolean}
+
+// The world resolves line of sight and cover before committing the bonus action.
+export function evasiveAction(c:Catalog,f:Frame,revision:number,actor:string,
+  event:Concealment|{kind:'Dash'|'Disengage'},proof?:Evidence){
+  const t=new Transition(c,f,revision)
+  const u=t.get(actor)
+  const key=u.statblock&&resolveSource(c.index,c.index.edition,u.statblock,c.load).creature?.traits.evasive
+  const spec=key&&resolveSource(c.index,c.index.edition,key,c.load).trait
+  if(!u.statblock||!spec||spec.kind!=='evasive'||c.index.edition!=='2024') throw Error('EVASIVE')
+  const {status,speed}=t.view(actor)
+  if(event.kind!=='Hide'){
+    if(proof||spec.access==='shadow'||event.kind!=='Disengage'&&!(event.kind==='Dash'&&spec.access==='cunning'))
+      throw Error('EVASIVE_ACTION')
+    t.frame.battle=turn(c,f.battle,{actor,speed,incapacitated:status.incapacitated},
+      {kind:'act',cost:'bonus',effect:event.kind,bonusGranted:true})
+  }else{
+    if(event.outOfSight!==true||!['heavyObscurity','threeQuarters','total'].includes(event.cover)||
+      spec.access==='shadow'&&event.light==='bright'||typeof event.fearVisible!=='boolean'||
+      typeof event.disadvantage!=='boolean') throw Error('CONCEALMENT')
+    t.action(actor,'bonus')
+    const check=checkEffects(status,{needsSight:false,needsHearing:false,fearVisible:event.fearVisible,socialWithCharmedTarget:false})
+    const roll=creatureSkill(c,u.statblock,c.index.progression['travel:Stealth'][0],event.light,
+      {id:t.id+'/hide',target:15,reliesOn:[],advantage:event.advantage,
+        disadvantage:event.disadvantage||check.disadvantage,exhaustion:u.exhaustion},proof)
+    if(typeof roll!=='object') throw Error('STEALTH')
+    if(!('success' in roll)) return {kind:'roll',request:roll} as const
+    if(roll.success&&roll.total!==undefined) u.hidden={dc:roll.total,invisible:c.index.progression['hide:invisible'][0]}
+  }
+  return {kind:'resolved',frame:t.frame} as const
+}
+
+// Perception totals are resolved by the observer's check, never by the hidden actor.
+export function reveal(c:Catalog,f:Frame,revision:number,actor:string,
+  event:{kind:'noise',aboveWhisper:boolean}|{kind:'search',enemy:boolean,total:number}|{kind:'stop'}){
+  const t=new Transition(c,f,revision)
+  const u=t.get(actor)
+  if(!u.hidden||c.index.edition!=='2024') throw Error('NOT_HIDDEN')
+  if(event.kind==='noise'){
+    if(typeof event.aboveWhisper!=='boolean') throw Error('NOISE')
+    if(event.aboveWhisper) delete u.hidden
+  }else if(event.kind==='search'){
+    if(typeof event.enemy!=='boolean') throw Error('SEARCH')
+    if(bounded(event.total,-2147483648,2147483647)>=u.hidden.dc&&event.enemy) delete u.hidden
+  }else if(event.kind==='stop') delete u.hidden
+  else throw Error('REVEAL')
+  return t.frame
+}

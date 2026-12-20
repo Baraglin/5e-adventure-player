@@ -266,6 +266,18 @@ export function compileTrait(row:SourceRow,lines:string[],edition:Edition,preven
       'Charge. The xorn moves up to its Speed or Burrow Speed straight toward an enemy it can sense.')
     return {kind:'rush',cost:'bonus',mode:half?'charge':'burrowCharge',half}
   }
+  if(edition==='2024'&&['Cunning Action','Nimble Escape','Shadow Stealth'].includes(name)){
+    const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
+    assert.equal(row.data.section,'Bonus Actions')
+    if(name==='Shadow Stealth'){
+      assert.equal(text,'Shadow Stealth. While in Dim Light or Darkness, the shadow takes the Hide action.')
+      return {kind:'evasive',access:'shadow'}
+    }
+    const dash=name==='Cunning Action'
+    assert(dash?/^Cunning Action\. The (assassin|spy) takes the Dash, Disengage, or Hide action\.$/.test(text):
+      /^Nimble Escape\. The (goblin|tiger|panther) takes the Disengage or Hide action\.$/.test(text))
+    return {kind:'evasive',access:dash?'cunning':'nimble'}
+  }
   if(name==='Freeze'){
     assert.equal(lines.slice(...row.span).join(' '),edition==='2014'?
       'Freeze. If the elemental takes cold damage, it partially freezes; its speed is reduced by 20 feet until the end of its next turn.':
