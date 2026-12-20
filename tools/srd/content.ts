@@ -245,6 +245,8 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     const owner=rows.get(String(row.data.parent))
     assert(owner?.category==='statblock')
     const creature=groups.get(Math.floor((owner.location[0]-1)/8))![owner.id].creature!
+    if(trait.kind==='absorb') assert(creature.defenses.some(d=>d.effect==='immune'&&d.when==='always'&&
+      d.types.some(type=>type===trait.damage)),'Absorption requires verified native immunity')
     assert(!creature.traits[trait.kind])
     creature.traits[trait.kind]=row.id
     groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,trait}

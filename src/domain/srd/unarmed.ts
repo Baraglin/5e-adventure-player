@@ -171,6 +171,7 @@ function personalAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
         {magic:false,attack:true,weapon:!!weapon,spell:false,silvered:false,adamantine:false,good:false,blessed:false},flags):
         execute(c.rules,edition,{...flags,op:'defenses',damage:raw}) as number
       if(result.success&&!shot) t.contact(target,actor)
+      t.absorb(target,type,raw)
       t.hit(target,damage,!!result.critical,cmd.focus,undefined,{types:[type]})
       if(cmd.kind==='weapon'&&weapon&&result.success){
         const request=rider(t,cmd,weapon,damage,8+ability+sheet.bonus)

@@ -67,6 +67,7 @@ export type Trait=
   | {kind:'jump',mode:'running'|'bonus',range:number,cost:number}
   | {kind:'evasion',requiresCapacity:boolean}
   | {kind:'waterForm'|'glide'|'tunnel'}
+  | {kind:'absorb',damage:'Acid'|'Lightning'|'Fire'}
   | {kind:'waterHarm',roll:boolean}
   | {kind:'fireForm',count:1,sides:10,legacy:boolean}
   | {kind:'heated',count:1|2|3,sides:6|10,aura:boolean}

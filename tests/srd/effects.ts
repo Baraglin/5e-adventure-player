@@ -284,6 +284,11 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.equal(hit.kind,'hit')
         return hit.frame.units.b.health.hp
       }
+      const iron=structuredClone(base)
+      iron.units.b.statblock=index.names['iron golem'].find(id=>!!get(id).creature)!
+      iron.units.b.health.hp=10
+      assert.equal(shoot(iron),15)
+      assert.equal(iron.units.b.health.hp,10)
       const guarded=next(boost(protection,energy))
       assert.equal(shoot(guarded),28)
       assert.equal(shoot(advance(guarded,3600)),25)
@@ -1559,6 +1564,24 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert(!f.units.b.restoration)
         verified.set(id,'planarRestoration')
       }
+      if(row.trait.kind==='absorb'){
+        const name=get(String(row.data.parent)).name
+        const element=name==='Iron Golem'?'Fire':name==='Clay Golem'?'Acid':'Lightning'
+        creature.units.a.health.maximum=30
+        creature.units.a.health.hp=12
+        const tx=new Transition(c,creature,0)
+        assert(!tx.absorb('a','Cold',5))
+        assert.equal(tx.get('a').health.hp,12)
+        assert(tx.absorb('a',element,7))
+        assert.equal(tx.get('a').health.hp,19)
+        assert(tx.absorb('a',element,100))
+        assert.equal(tx.get('a').health.hp,30)
+        const blocked=new Transition(c,creature,0)
+        blocked.add('a',{...permanent,kind:'noHealing'})
+        assert(blocked.absorb('a',element,10))
+        assert.equal(blocked.get('a').health.hp,12)
+        verified.set(id,'absorb')
+      }
       if(row.trait.kind==='waterHarm'){
         const exp={defenses:{immune:false,vulnerable:false,resistant:false}}
         const hit=(rev:number,i:number,n:number)=>modern?{die:{edition,id:'event/'+rev+'/water/a/'+i,faces:[n]}}:{}
@@ -2343,6 +2366,15 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       assert.equal(done.frame.units.a.resources.spent.spell[rank-1],1)
       assert.equal(done.frame.objects!.wall.burning,!death&&(name!=='Lightning Bolt'||!modern))
       assert.equal(done.frame.objects!.worn.burning,false)
+    }
+    if(name==='Lightning Bolt'){
+      start.units.b.statblock=index.names['shambling mound'].find(id=>!!get(id).creature)!
+      for(const face of [1,20]){
+        const outcome=use(face,true)
+        assert.equal(outcome.kind,'resolved')
+        assert.equal(outcome.frame.units.b.health.hp,face===1?39:34)
+      }
+      delete start.units.b.statblock
     }
     if(fireball){
       const assassin=index.category.statblock.find(id=>get(id).name==='Assassin')!

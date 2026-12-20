@@ -378,6 +378,21 @@ export class Transition {
     if(this.frame.contact) throw Error('CONTACT_PENDING')
     this.frame.contact={source,target}
   }
+  // The damage component after save/attack adjustments, before immunity.
+  // Compile-time immunity checks guarantee the absorbed component deals zero.
+  absorb(target:string,type:Damage,amount:number){
+    const u=this.get(target)
+    if(!u.statblock||!['Acid','Fire','Lightning'].includes(type)) return false
+    const c=this.catalog
+    const id=resolveSource(c.index,c.index.edition,u.statblock,c.load).creature?.traits.absorb
+    if(!id) return false
+    const rule=resolveSource(c.index,c.index.edition,id,c.load).trait
+    if(rule?.kind!=='absorb') throw Error('ABSORPTION')
+    if(rule.damage!==type) return false
+    const gain=bounded(amount,0,2147483647)
+    if(gain&&u.health.status!=='dead') this.heal(target,gain)
+    return true
+  }
   heal(target:string,amount:number){
     const u=this.get(target)
     if(!this.view(target).noHealing) u.health=changeHealth(u.health,{kind:'heal',amount})
@@ -878,7 +893,8 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
       return {kind:result.kind,frame:t.frame} as const
     }
     if(spec.mode==='attack'&&!ranged) t.contact(target,actor)
-    t.hit(target,result.damage,result.critical,proof.focus,undefined,{types:[result.type]})
+    const absorbed=t.absorb(target,result.type,result.raw)
+    t.hit(target,absorbed?0:result.damage,result.critical,proof.focus,undefined,{types:[result.type]})
     for(const e of result.effects){
       if(e.kind==='ignite') throw Error('OBJECT')
       const until=t.until(e.expiry==='targetStart'?target:actor,e.expiry==='casterEnd'?'end':'start')
@@ -1157,6 +1173,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
       if(spec?.ignite&&obj.flammable&&!obj.carriedOrWorn) obj.burning=true
     }else{
       if(!cmd.ranged&&spec?.reach) t.contact(target,actor)
+      for(const part of result.components) t.absorb(target,part.damage,part.raw)
       t.hit(target,result.amount,result.roll.critical!,focus,undefined,
         {types:[...new Set(result.components.filter(p=>p.value>0).map(p=>p.damage))]})
       if(grapple&&victim&&!held&&victim.health.status!=='dead'&&sizes.indexOf(victim.size!)<=sizes.indexOf(grapple.max)&&
@@ -2215,6 +2232,7 @@ function fireHit(t:Transition,target:string,raw:number,event:Exposure,source:str
     spell:false,silvered:false,adamantine:false,good:false,blessed:false},defense):
     execute(c.rules,c.index.edition,{op:'defenses',damage:raw,...defense})
   if(typeof amount!=='number') throw Error('FIRE_DAMAGE')
+  t.absorb(target,'Fire',raw)
   t.hit(target,amount,false,event.focus,t.id+'/'+source+'/focus/'+target,{types:['Fire']})
 }
 

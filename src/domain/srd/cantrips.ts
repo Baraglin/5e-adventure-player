@@ -72,6 +72,6 @@ export function cantrip(catalog:Parameters<typeof planCast>[0],cast:Parameters<t
     effects.push({kind:'blockHealing',expiry:modern?'casterEnd':'casterStart'})
     if(!modern&&input.undead) effects.push({kind:'disadvantageAgainstCaster',expiry:'casterEnd'})
   }
-  return {kind:'hit',plan,damage,type:spec.damage,critical,effects,
+  return {kind:'hit',plan,damage,raw:input.halved?Math.floor(amount/2):amount,type:spec.damage,critical,effects,
     health:input.object?undefined:changeHealth(input.health,{kind:'hit',amount:damage,critical})} as const
 }

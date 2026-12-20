@@ -359,6 +359,13 @@ export function compileTrait(row:SourceRow,lines:string[],edition:Edition,preven
       'Water Susceptibility. For every 5 feet the elemental moves in water, or for every gallon of water splashed on it, it takes 1 cold damage.')
     return {kind:'waterHarm',roll}
   }
+  if(['Acid Absorption','Fire Absorption','Lightning Absorption'].includes(name)){
+    const damage=name==='Acid Absorption'?'Acid':name==='Fire Absorption'?'Fire':'Lightning'
+    const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
+    const m=/^(Acid|Fire|Lightning) Absorption\. Whenever the (?:golem|shambling mound) is subjected to \1 damage, it (?:takes no damage and (?:instead )?)?regains a number of hit points equal to the \1 damage dealt\.$/i.exec(text)
+    assert(m&&m[1]===damage,text)
+    return {kind:'absorb',damage}
+  }
   if(name==='Freeze'){
     assert.equal(lines.slice(...row.span).join(' '),edition==='2014'?
       'Freeze. If the elemental takes cold damage, it partially freezes; its speed is reduced by 20 feet until the end of its next turn.':

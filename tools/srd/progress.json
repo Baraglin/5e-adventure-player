@@ -184,7 +184,8 @@
     "heated-body-start-aura",
     "elemental-fire-form",
     "water-form-earth-glide-tunneling",
-    "water-susceptibility"
+    "water-susceptibility",
+    "elemental-absorption"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -245,6 +246,7 @@
           "keen": 48,
           "stone": 5,
           "evasive": 3,
+          "absorb": 4,
           "pack": 16,
           "rebuild": 2,
           "relentless": 3,
@@ -289,7 +291,7 @@
           "magicItem": 32,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 1008,
+          "creaturePart": 1012,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -303,11 +305,11 @@
           "spell": 48,
           "magicItem": 32,
           "resistanceOption": 30,
-          "creaturePart": 1008,
+          "creaturePart": 1012,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1476,
+        "verifiedRows": 1480,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -366,7 +368,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "b99ad0c3ac0b43dd0b545a959a68aca3b5e8c8b7e968ed10b118426d5e34fb78"
+        "sourceCoverage": "1d20e39184e0b11d89eee60d8f3b778f4347a516d9eee9414ee8544705707494"
       },
       "pages": 403,
       "differingPages": [
@@ -433,13 +435,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1476,
+      "verifiedCompleteEntries": 1480,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "667398c7b8f47f7910824260c8b71e5cf21872391f6fd63d659755aa5c112fe3",
+          "digest": "3707616fed8c84f51a9a614f78153eaccd889a00f58186cf3ccd458c4834f69c",
           "indexBytes": 1517154,
-          "partitionBytes": 3545168
+          "partitionBytes": 3545489
         },
         "bytes": 7899,
         "normalized": 4370,
@@ -485,6 +487,7 @@
           "bloodied": 3,
           "amorphous": 4,
           "jump": 7,
+          "absorb": 4,
           "bright": 1,
           "swarm": 7,
           "sun": 5,
@@ -538,7 +541,7 @@
           "gear": 1,
           "spell": 336,
           "statblock": 336,
-          "creaturePart": 840,
+          "creaturePart": 844,
           "condition": 14,
           "glossary": 15,
           "magicItem": 35,
@@ -554,14 +557,14 @@
           "inlineDefinition": 1,
           "feat": 4,
           "spell": 50,
-          "creaturePart": 840,
+          "creaturePart": 844,
           "condition": 5,
           "glossary": 11,
           "magicItem": 35,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1435,
+        "verifiedRows": 1439,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -699,7 +702,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "c33be2cb041bfda33f01d97daffe0d38bf19db127ca9442c8220731754250879"
+        "sourceCoverage": "f32252ef6dcfda7ba45341e87b9d9ae525fd042dcfb3da2525c6591fdf5caab3"
       },
       "pages": 364,
       "differingPages": [],
@@ -768,13 +771,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1435,
+      "verifiedCompleteEntries": 1439,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "7cf6e04e06f0afb4ae3cbb405ee47aa15c9c3cec15e036940d8df90ec912530e",
+          "digest": "1e7f25d9dd661bca2568b0704d655d3e4baa6aa5cb7042a531ea63a03a651fa0",
           "indexBytes": 1702407,
-          "partitionBytes": 3780831
+          "partitionBytes": 3781152
         },
         "bytes": 7922,
         "normalized": 4396,

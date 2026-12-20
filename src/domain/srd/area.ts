@@ -475,6 +475,7 @@ function impact(t:Transition,spec:(Omit<Breath,'length'|'width'>|{ability:null,c
       const amount=negate?raw:saved&&evasion?0:saved||evasion?Math.floor(raw/2):raw
       const defenses={...defense,immune:defense.immune||type==='Poison'&&pure(c,t.get(id)),
         resistant:defense.resistant||!!response.submerged&&type==='Fire'&&!spec.steam||protectedFrom(t.get(id),type)||t.view(id).status.resistant}
+      if(block) t.absorb(id,type,amount)
       return block?creatureDamage(c,block,type,amount,{attack:false,magic:spell,weapon:false,
         spell,silvered:false,adamantine:false,good:false,blessed:false},defenses):
         execute(c.rules,c.index.edition,{op:'defenses',damage:amount,...defenses}) as number
