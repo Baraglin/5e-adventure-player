@@ -25,7 +25,7 @@ import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {deathThroes,saveHit,deathGlare,teleportBurst,holyBurst,clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
-import {douseElemental,contactHeat,burnObject,extinguish,heartProfile,damageHeart,mummyReturn,rebuildBody,timedReturn,preventReturn,planarRestoration,checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
+import {splashWater,douseElemental,contactHeat,burnObject,extinguish,heartProfile,damageHeart,mummyReturn,rebuildBody,timedReturn,preventReturn,planarRestoration,checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 import {opportunity,initiative} from '../../src/domain/srd/combat.ts'
 
@@ -1558,6 +1558,29 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.throws(()=>planarRestoration(c,away,2,'b',{deathPlane:'other',destination}),/NO_RESTORATION/)
         assert(!f.units.b.restoration)
         verified.set(id,'planarRestoration')
+      }
+      if(row.trait.kind==='waterHarm'){
+        const exp={defenses:{immune:false,vulnerable:false,resistant:false}}
+        const hit=(rev:number,i:number,n:number)=>modern?{die:{edition,id:'event/'+rev+'/water/a/'+i,faces:[n]}}:{}
+        const route={mode:'Swimming' as const,destination:[3,0,0] as const,feet:3,difficult:false,
+          specialSpeed:null,requiresAdhesion:false,check:null}
+        const part=traverse(c,creature,0,'a',route).frame!
+        assert.equal(part.units.a.wetFeet,3)
+        assert.equal(part.units.a.health.hp,30)
+        const rest={...route,feet:2,destination:[5,0,0] as const}
+        assert.throws(()=>traverse(c,part,1,'a',rest),/WATER_EVIDENCE/)
+        const wet=traverse(c,part,1,'a',{...rest,water:{...exp,hits:[hit(1,0,6)]}}).frame!
+        assert.equal(wet.units.a.health.hp,modern?24:29)
+        assert.equal(wet.units.a.wetFeet,0)
+        const two={...exp,hits:[hit(0,0,6),hit(0,1,3)]}
+        assert.equal(splashWater(c,creature,0,'a',2,two).units.a.health.hp,modern?21:28)
+        const frail=structuredClone(creature)
+        frail.units.a.health.hp=frail.units.a.health.maximum=1
+        assert.equal(splashWater(c,frail,0,'a',2,two).units.a.health.hp,0)
+        assert.throws(()=>splashWater(c,creature,0,'a',3,two),/WATER_EVIDENCE/)
+        assert.throws(()=>traverse(c,part,1,'a',{...route,destination:[6,0,0]}),/WATER_BOUNDARY/)
+        assert.equal(creature.units.a.health.hp,30)
+        verified.set(id,'waterExposure')
       }
       if(row.trait.kind==='waterForm'){
         creature.units.a.size='Large'

@@ -3,13 +3,14 @@ import {character} from './character.ts'
 import {detectsLie,iceWalk,spiderClimb,creatureSkill} from './creatures.ts'
 import {travelGear} from './items.ts'
 import {turn} from './combat.ts'
-import {unit,project,Transition,distance,releaseBeyondReach} from './effects.ts'
+import {waterExposure,type WaterExposure,unit,project,Transition,distance,releaseBeyondReach} from './effects.ts'
 import type {Frame,Catalog} from './effects.ts'
 import {bounded,resolveSource} from './registry.ts'
 import type {Evidence} from './rules.ts'
 
 type Skill=Parameters<ReturnType<typeof character>['skillTest']>[2]
 type Route={
+  water?:WaterExposure,
   gear?:{worn:Parameters<typeof travelGear>[2],bonds:Parameters<typeof travelGear>[3],slippery:boolean},
   frozen?:'ice'|'snow',mode:'Climbing'|'Swimming'|'LiquidSurface',destination:Frame['units'][string]['position'],feet:number,
   difficult:boolean,specialSpeed:number|null,requiresAdhesion:boolean,
@@ -86,6 +87,8 @@ export function traverse(c:Catalog,f:Frame,revision:number,actor:string,path:Rou
   }else if(proof) throw Error('UNREQUESTED')
   t.frame.battle=battle
   u.position=[...destination]
+  if(mode==='Swimming') waterExposure(t,actor,{feet},path.water)
+  else if(path.water) throw Error('NOT_SWIMMING')
   releaseBeyondReach(t,actor)
   return {kind:'moved',frame:t.frame,handsFree:spider} as const
 }

@@ -180,3 +180,5 @@ Death Throes shares the mandatory death queue. Legacy Balor weapons become unusa
 Fire Form uses the world’s occupied-space segment to track first entry per creature per turn. Both editions allow one-inch passages. The 2014 ongoing fire requires an action to douse and uses its own d10. The 2024 entry hit does not itself ignite the target.
 
 Water Form permits hostile overlap and one-inch clearance. For straight burrowing segments the world supplies material, magic and workmanship. Earth Glide leaves no disturbance. Tunneler records a ten-foot-diameter tunnel and halves Burrow Speed through solid rock.
+
+Water Susceptibility tracks movement in water across segments. End each segment at or before the next five-foot boundary. Swimming supplies exposure automatically. For other movement the world identifies wet segments. Whole gallons use the splash operation. Resolve each increment separately, with fixed 2014 damage or recorded 2024 dice.

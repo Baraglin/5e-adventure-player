@@ -352,6 +352,13 @@ export function compileTrait(row:SourceRow,lines:string[],edition:Edition,preven
       'Water Form. The elemental can enter an enemy’s space and stop there. It can move through a space as narrow as 1 inch without expending extra movement to do so.')
     return {kind:'waterForm'}
   }
+  if(name==='Water Susceptibility'){
+    const roll=edition==='2024'
+    assert.equal(lines.slice(...row.span).join(' ').replaceAll('- ',''),roll?
+      'Water Susceptibility. The elemental takes 3 (1d6) Cold damage for every 5 feet the elemental moves in water or for every gallon of water splashed on it.':
+      'Water Susceptibility. For every 5 feet the elemental moves in water, or for every gallon of water splashed on it, it takes 1 cold damage.')
+    return {kind:'waterHarm',roll}
+  }
   if(name==='Freeze'){
     assert.equal(lines.slice(...row.span).join(' '),edition==='2014'?
       'Freeze. If the elemental takes cold damage, it partially freezes; its speed is reduced by 20 feet until the end of its next turn.':

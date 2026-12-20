@@ -41,7 +41,7 @@ type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:str
   | {kind:'slowing'|'fearImmunity'|'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
 export type Ammunition=Partial<Record<import('./registry.ts').Missile,number>>
 export type Unit={
-  elementalFire?:true,burning?:true,detectedLies?:string[],
+  wetFeet?:number,elementalFire?:true,burning?:true,detectedLies?:string[],
   concealed?:{total:number,observers:string[]},hidden?:{dc:number,invisible:string},
   frozenStatue?:{spell:string,at:number},
   ammunition?:Ammunition,expended?:Ammunition,throwables?:Record<string,number>,
@@ -1455,7 +1455,7 @@ type Rush={mode:'swim',underwater:true}|{mode:'walk'|'burrow',enemy:string,hosti
   perception:'visible'|'sensed'}
 
 export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
-  event:{kind:'stand'}|{kind:'segment',burrow?:Burrow,entryFire?:Exposure&{proof:Evidence},rush?:Rush,destination:Point,feet:number,difficult:boolean,drag?:string,
+  event:{kind:'stand'}|{kind:'segment',water?:WaterExposure,burrow?:Burrow,entryFire?:Exposure&{proof:Evidence},rush?:Rush,destination:Point,feet:number,difficult:boolean,drag?:string,
     surface?:{kind:'vertical'|'liquid',equipment:Parameters<ReturnType<typeof character>['defense']>[2]},
     leap?:'long'|'high'|'running'|'bonus',web?:'blocked'|'difficult',narrowInches?:number,
     objectPassage?:'inside'|'through',frozen?:'ice'|'snow',opening?:{member:string,admitsTiny:boolean},
@@ -1610,6 +1610,7 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
       if(c.index.edition==='2014') t.get(occupant.id).elementalFire=true
     }else if(event.entryFire) throw Error('UNREQUESTED_ENTRY')
     u.position=[...event.destination]
+    if(event.water) waterExposure(t,actor,{feet:event.feet},event.water)
     releaseBeyondReach(t,actor)
     if(event.drag) releaseBeyondReach(t,event.drag)
   }
@@ -2271,6 +2272,48 @@ export function contactHeat(c:Catalog,f:Frame,revision:number,event:Exposure&{
   delete t.frame.contact
   fireHit(t,target,raw,event,'heat')
   return {kind:'resolved',frame:t.frame} as const
+}
+
+export type WaterExposure={defenses:Exposure['defenses'],hits:readonly {die?:Evidence,focus?:Evidence}[]}
+// Resolve a water movement segment only through its next damage boundary.
+// This prevents moving beyond a lethal hit or spending a concentration roll twice.
+export function waterExposure(t:Transition,actor:string,amount:{feet:number}|{gallons:number},event?:WaterExposure){
+  const u=t.get(actor),c=t.catalog
+  const key=u.statblock&&resolveSource(c.index,c.index.edition,u.statblock,c.load).creature?.traits.waterHarm
+  if(!key){
+    if(event) throw Error('NOT_SUSCEPTIBLE')
+    return
+  }
+  const spec=resolveSource(c.index,c.index.edition,key,c.load).trait
+  if(spec?.kind!=='waterHarm'||u.health.status==='dead') throw Error('WATER_HARM')
+  let hits:number
+  if('feet' in amount){
+    const feet=bounded(u.wetFeet??0,0,4)+bounded(amount.feet,1,5)
+    if(feet>5) throw Error('WATER_BOUNDARY')
+    u.wetFeet=feet%5
+    hits=Math.floor(feet/5)
+  }else hits=bounded(amount.gallons,1,256)
+  if(!hits&&!event) return
+  if(!event||event.hits.length!==hits) throw Error('WATER_EVIDENCE')
+  for(let i=0;i<hits;i++){
+    const {die,focus}=event.hits[i]
+    if(spec.roll!==!!die) throw Error('WATER_EVIDENCE')
+    const request=t.id+'/water/'+actor+'/'+i
+    const raw=spec.roll?execute(c.rules,c.index.edition,{op:'damageDice',id:request,
+      critical:false,modifier:0,pool:[{count:1,sides:6}]},die):1
+    if(typeof raw!=='number') throw Error('WATER_ROLL')
+    const damage=creatureDamage(c,u.statblock!,'Cold',raw,{attack:false,magic:false,weapon:false,
+      spell:false,silvered:false,adamantine:false,good:false,blessed:false},
+      {...event.defenses,resistant:event.defenses.resistant||protectedFrom(u,'Cold')||t.view(actor).status.resistant})
+    t.hit(actor,damage,false,focus,request+'/focus',{types:['Cold']})
+    if(t.get(actor).health.status==='dead') break
+  }
+}
+
+export function splashWater(c:Catalog,f:Frame,revision:number,actor:string,gallons:number,event:WaterExposure){
+  const t=new Transition(c,f,revision)
+  waterExposure(t,actor,{gallons},event)
+  return t.frame
 }
 
 function elementalHit(t:Transition,target:string,event:Exposure&{proof:Evidence},source:'entry'|'ongoing'){
