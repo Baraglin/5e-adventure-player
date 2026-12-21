@@ -184,3 +184,5 @@ Water Form permits hostile overlap and one-inch clearance. For straight burrowin
 Water Susceptibility tracks movement in water across segments. End each segment at or before the next five-foot boundary. Swimming supplies exposure automatically. For other movement the world identifies wet segments. Whole gallons use the splash operation. Resolve each increment separately, with fixed 2014 damage or recorded 2024 dice.
 
 Absorption requires a matching unconditional immunity in the same statblock. Apply healing to the adjusted component before immunity and before unrelated components reduce HP. Maximum HP and healing suppression still apply.
+
+When a strike displaces a target, the world supplies the legal endpoint and whether an obstruction curtailed movement. The attack checks the size cap, direction and distance, then releases out-of-reach holds. Hammer Throw can also move an object. Burn ignites creatures and flammable objects, including carried objects.

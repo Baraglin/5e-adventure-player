@@ -1958,7 +1958,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const baseDamage=maxima.get(action)!
       const expected=baseDamage+(critical?ordinary.flatMap(d=>d.faces).reduce((a,b)=>a+b,0):0)
       assert.ok(Number.isInteger(expected))
-      const swing={...move,energy:spec.energyChoice?'Lightning' as const:undefined,action,start,ranged:spec.reach||!spec.range?undefined:{threatened:false}}
+      const swing={...move,...(spec.displacement?{displacement:{to:state.units.b.position,blocked:true}}:{}),energy:spec.energyChoice?'Lightning' as const:undefined,action,start,ranged:spec.reach||!spec.range?undefined:{threatened:false}}
       if(!modern&&!row.multi&&get(String(row.data.parent)).name==='Goblin'&&spec.reach){
         const staged=structuredClone(state)
         staged.units.a.concealed={total:19,observers:['b']}
@@ -2120,6 +2120,26 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         run(feet,false,true)
         if(spec.prone) run(feet,false,false,true)
       }
+      if(spec.displacement&&!row.multi){
+        const pull=['Charged Tendril','Harpoon','Flame Whip'].includes(get(action).name)
+        const away=structuredClone(state)
+        const start=pull?5:1
+        away.units.b.position=[start,0,0]
+        const go=(x:number,y=0)=>creatureAttack(c,away,0,sight,{...swing,displacement:{to:[x,y,0],blocked:false}},proof)
+        const x=pull?0:11
+        const shifted=go(x)
+        assert.equal(shifted.kind,'hit')
+        assert.deepEqual(shifted.frame.units.b.position,[x,0,0])
+        assert.deepEqual(away.units.b.position,[start,0,0])
+        assert.throws(()=>go(1,1),/DISPLACEMENT/)
+        assert.throws(()=>go(pull?6:0),/DISPLACEMENT/)
+        assert.throws(()=>go(40),/DISPLACEMENT/)
+        if(get(action).name==='Charged Tendril') assert.throws(()=>go(2),/DISPLACEMENT/)
+        away.units.b.size='Gargantuan'
+        const large=go(x)
+        assert.equal(large.kind,'hit')
+        assert.deepEqual(large.frame.units.b.position,[get(action).name==='Hammer Throw'?x:start,0,0])
+      }
       if(spec.prone&&!spec.charge&&!prone){
         state.units.b.size='Tiny'
         state.units.b.strengthSave=0
@@ -2162,6 +2182,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const landed=creatureAttack(c,state,i,sight,swing,{...proof,
         save:spec.prone?.kind==='save'?{edition,id:'event/'+i+'/strength',faces:[spec.prone.dc-1]}:undefined})
       assert.equal(landed.kind,'hit')
+      if(get(action).name==='Burn'&&modern) assert(landed.frame.units.b.burning)
       if(spec.poisonRider&&!row.multi){
         const dc=Number(lines.slice(...row.span).join(' ').split('DC ')[1].split(' ')[0])
         const safe=creatureAttack(c,state,i,sight,swing,{...proof,poisonSave:{...poison.poisonSave!,faces:[dc]}})
@@ -2305,13 +2326,19 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.equal(objectHit.frame.objects!.wall.hp,800-(baseDamage-(venom?venom.count*venom.sides:0))*(siege?2:1))
         assert.equal(scenery.objects.wall.hp,800)
         assert.equal(objectHit.frame.objects!.wall.burning,false)
+        if(get(action).name==='Hammer Throw'&&modern){
+          const shifted=creatureAttack(c,scenery,i,sight,{...swing,target:'wall',displacement:{to:[15,0,0],blocked:false}},{attack,damage})
+          assert.equal(shifted.kind,'hit')
+          assert.deepEqual(shifted.frame.objects!.wall.position,[15,0,0])
+          assert.deepEqual(scenery.objects.wall.position,[0,0,0])
+        }
         if(spec.ignite){
           scenery.objects.wall.flammable=true
           for(const carriedOrWorn of [true,false]){
             scenery.objects.wall.carriedOrWorn=carriedOrWorn
             const lit=creatureAttack(c,scenery,i,sight,{...swing,target:'wall'},{attack,damage})
             assert.equal(lit.kind,'hit')
-            assert.equal(lit.frame.objects!.wall.burning,!carriedOrWorn)
+            assert.equal(lit.frame.objects!.wall.burning,get(action).name==='Burn'||!carriedOrWorn)
             assert.equal(scenery.objects.wall.burning,false)
           }
           const miss=creatureAttack(c,scenery,i,sight,{...swing,target:'wall'},{attack:{...attack,faces:[1]}})

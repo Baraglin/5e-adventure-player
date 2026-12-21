@@ -185,7 +185,9 @@
     "elemental-fire-form",
     "water-form-earth-glide-tunneling",
     "water-susceptibility",
-    "elemental-absorption"
+    "elemental-absorption",
+    "elemental-burn-multiattack",
+    "straight-creature-push-pull"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -463,10 +465,10 @@
         "strikeChecks": {
           "simple": 160,
           "paired": 98,
-          "multi": 90,
-          "ranged": 61,
-          "dual": 15,
-          "knockdowns": 35,
+          "multi": 94,
+          "ranged": 63,
+          "dual": 16,
+          "knockdowns": 36,
           "grips": 26
         },
         "traitChecks": {
@@ -541,7 +543,7 @@
           "gear": 1,
           "spell": 336,
           "statblock": 336,
-          "creaturePart": 844,
+          "creaturePart": 855,
           "condition": 14,
           "glossary": 15,
           "magicItem": 35,
@@ -557,14 +559,14 @@
           "inlineDefinition": 1,
           "feat": 4,
           "spell": 50,
-          "creaturePart": 844,
+          "creaturePart": 855,
           "condition": 5,
           "glossary": 11,
           "magicItem": 35,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1439,
+        "verifiedRows": 1450,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -702,7 +704,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "f32252ef6dcfda7ba45341e87b9d9ae525fd042dcfb3da2525c6591fdf5caab3"
+        "sourceCoverage": "eea4d297aa9c362323a42dbbd520ef0c8c971d30e496f8a721898a2840a78408"
       },
       "pages": 364,
       "differingPages": [],
@@ -771,13 +773,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1439,
+      "verifiedCompleteEntries": 1450,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "1e7f25d9dd661bca2568b0704d655d3e4baa6aa5cb7042a531ea63a03a651fa0",
-          "indexBytes": 1702407,
-          "partitionBytes": 3781152
+          "digest": "1e43dd4b8a6eaca3c48f9f3594b92314211299e74cae7cc853308a7f5081dcf4",
+          "indexBytes": 1703204,
+          "partitionBytes": 3783409
         },
         "bytes": 7922,
         "normalized": 4396,

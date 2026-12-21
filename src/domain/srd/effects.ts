@@ -964,7 +964,7 @@ type StrikeIntent=Parameters<typeof nextStrike>[3]
 type StrikeCommand=Pick<StrikeIntent,'energy'|'twoHanded'|'ranged'|'action'|'allies'|'advantage'|'disadvantage'|'source'>&
   Pick<Contest,'againstGrappler'|'againstCharmer'|'fearVisible'|'canSeeInvisible'|'coverAC'>&{
     // The world supplies an unobstructed endpoint, including any terrain restriction.
-    pushTo?:Point,actor:string,start?:string,followBite?:boolean,target:string,defenses:StrikeIntent['target']['defenses']
+    displacement?:{to:Point,blocked:boolean},pushTo?:Point,actor:string,start?:string,followBite?:boolean,target:string,defenses:StrikeIntent['target']['defenses']
   }
 
 // Open once with the Action record. Remaining steps are selected only from
@@ -1062,6 +1062,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     defenderDodging:state.battle.actors.find(x=>x.id===target)?.dodging??false}
   const attackRow=resolveSource(c.index,c.index.edition,cmd.action,c.load)
   const spec=attackRow.strike
+  if(cmd.displacement&&!spec?.displacement) throw Error('UNREQUESTED_DISPLACEMENT')
   if(attackRow.name==='Tail'&&victim?.effects.some(e=>e.kind==='condition'&&e.owner===actor&&e.hold?.exclusion==='tail'))
     throw Error('HELD_TARGET')
   if(spec?.spikes){
@@ -1168,14 +1169,34 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     else delete state.series
   }
   if(result.kind==='hit'){
+    let shift:Point|undefined
+    if(spec?.displacement){
+      const {max,feet,fixed,pull}=spec.displacement
+      if(max&&victim&&(!victim.size||!sizes.includes(victim.size))) throw Error('SIZE')
+      if(!max||victim&&sizes.indexOf(victim.size!)<=sizes.indexOf(max)){
+        if(!cmd.displacement) throw Error('DISPLACEMENT_CHOICE')
+        const {to,blocked}=cmd.displacement
+        const moved=distance(position,to)
+        const delta=distance(caster.position,to)-distance(caster.position,position)
+        if(typeof blocked!=='boolean'||moved>feet||fixed&&moved<feet&&!blocked||
+          Math.abs(delta-(pull?-moved:moved))>1e-8) throw Error('DISPLACEMENT')
+        shift=to
+      }
+    }
     if(obj){
+      if(shift) obj.position=[...shift]
       hurtObject(obj,result.amount)
-      if(spec?.ignite&&obj.flammable&&!obj.carriedOrWorn) obj.burning=true
+      if(spec?.ignite&&obj.flammable&&(spec.ignitesCreatures||!obj.carriedOrWorn)) obj.burning=true
     }else{
+      if(spec?.ignitesCreatures) t.get(target).burning=true
       if(!cmd.ranged&&spec?.reach) t.contact(target,actor)
       for(const part of result.components) t.absorb(target,part.damage,part.raw)
       t.hit(target,result.amount,result.roll.critical!,focus,undefined,
         {types:[...new Set(result.components.filter(p=>p.value>0).map(p=>p.damage))]})
+      if(shift&&victim){
+        victim.position=[...shift]
+        releaseBeyondReach(t,target)
+      }
       if(grapple&&victim&&!held&&victim.health.status!=='dead'&&sizes.indexOf(victim.size!)<=sizes.indexOf(grapple.max)&&
         (!victim.statblock||!conditionImmune(c,victim.statblock,grapple.condition,{}))){
         const hold={exclusion:grapple.exclusion,escapeDisadvantage:grapple.escapeDisadvantage,key:t.id,reach:spec!.reach,dc:grapple.dc}
