@@ -196,3 +196,5 @@ The 2014 Violet Fungus commits its d4 count before target selection. Hits and mi
 Melee-only Multiattack uses the owner’s printed melee attacks, including the melee use of dual-mode weapons. The Lizardfolk sequence removes used weapons. Choosing an alternate ranged sequence fixes its mode and count even when the same weapon permits melee attacks.
 
 The 2014 Gladiator chooses three melee attacks or two ranged spear attacks. Shield Bash requires a Strength save only for Medium or smaller targets. A thrown spear cannot use two-handed melee damage.
+
+Both legacy Veteran variants can add one Shortsword strike when the world confirms the weapon is drawn and the actor selects it. A drawn second weapon prevents two-handed Longsword attacks in that sequence.

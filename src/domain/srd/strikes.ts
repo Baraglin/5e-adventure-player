@@ -156,12 +156,12 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
 }
 
 type Battle=Parameters<typeof turn>[1]
-type Series={mode?:'melee'|'ranged',distinct?:true,requiredTarget?:string,owner:string,round:number,attacker:string,remaining:(string|readonly string[])[],id:string,step:number}
+type Series={oneHanded?:true,mode?:'melee'|'ranged',distinct?:true,requiredTarget?:string,owner:string,round:number,attacker:string,remaining:(string|readonly string[])[],id:string,step:number}
 
 // One attack action, one or more individually targeted rolls. Persist this
 // series with the battle. Interruptions resume against current target state.
 export function beginSeries(catalog:Catalog,battle:Battle,context:Parameters<typeof turn>[2],
-  attacker:string,action:string,id:string,first?:string,ranged=false){
+  attacker:string,action:string,id:string,first?:string,ranged=false,blade?:{drawn:boolean,use:boolean}){
   const row=resolveSource(catalog.index,catalog.rules.edition,action,catalog.load)
   if(row.data.parent!==attacker||!id||id.length>90||(!row.multi&&!row.strike)) throw Error('ACTION_BINDING')
   // The first declared attack commits the whole mutually exclusive sequence.
@@ -169,6 +169,12 @@ export function beginSeries(catalog:Catalog,battle:Battle,context:Parameters<typ
   const selected=secondary?row.alternateSeries:row.multi
   const series:Series={...(row.meleeSequence?{mode:secondary?'ranged' as const:'melee' as const}:{}),
     ...(row.meleeSequence==='distinct'?{distinct:true as const}:{}),id,attacker,owner:context.actor,round:battle.round,remaining:selected?.slice()??[action],step:0}
+  if(blade!==undefined){
+    if(!row.extraBlade||typeof blade.drawn!=='boolean'||typeof blade.use!=='boolean'||blade.use&&!blade.drawn)
+      throw Error('BLADE')
+    if(blade.drawn) series.oneHanded=true
+    if(blade.use) series.remaining.push(row.extraBlade)
+  }
   return {state:turn(catalog,battle,context,{kind:'attack'}),series}
 }
 
@@ -176,6 +182,7 @@ export function nextStrike(catalog:Catalog,battle:Battle,series:Series,
   intent:Omit<Intent,'attacker'|'id'>,proof?:Proof){
   if(battle.source!==catalog.index.source||battle.round!==series.round||battle.action||
     battle.actors[battle.current].id!==series.owner||!series.remaining.length) throw Error('SERIES')
+  if(series.oneHanded&&intent.twoHanded) throw Error('GRIP')
   if(series.requiredTarget&&series.requiredTarget!==intent.target.id) throw Error('FOLLOW_TARGET')
   const position=series.remaining.findIndex(slot=>typeof slot==='string'?
     slot===intent.action:slot.includes(intent.action))

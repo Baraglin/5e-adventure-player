@@ -201,6 +201,7 @@ export type SourceRow = {
   repulsion?:{length:number,dc:number,feet:number,prone?:string}
   breath?:Breath&{requiresFreeJaws?:true,recharge:5|6,steam:boolean,slow:boolean}
   alternateSeries?:string[]
+  extraBlade?:string
   meleeSequence?:'free'|'distinct'|'paired'|'alternative'
   repeat?:{sides:4,attack:string}
   multi?:(string|readonly string[])[]

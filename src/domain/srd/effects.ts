@@ -970,7 +970,7 @@ type StrikeIntent=Parameters<typeof nextStrike>[3]
 type StrikeCommand=Pick<StrikeIntent,'submerged'|'energy'|'twoHanded'|'ranged'|'action'|'allies'|'advantage'|'disadvantage'|'source'>&
   Pick<Contest,'againstGrappler'|'againstCharmer'|'fearVisible'|'canSeeInvisible'|'coverAC'>&{
     // The world supplies an unobstructed endpoint, including any terrain restriction.
-    displacement?:{to:Point,blocked:boolean},pushTo?:Point,actor:string,start?:string,followBite?:boolean,target:string,defenses:StrikeIntent['target']['defenses']
+    blade?:Parameters<typeof beginSeries>[8],displacement?:{to:Point,blocked:boolean},pushTo?:Point,actor:string,start?:string,followBite?:boolean,target:string,defenses:StrikeIntent['target']['defenses']
   }
 
 // Commit the rolled count before selecting any targets. Subsequent attacks
@@ -1002,10 +1002,11 @@ export function creatureAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd
   const a=t.view(actor)
   const state=t.frame
   if(!caster.statblock||a.status.incapacitated) throw Error('ATTACKER')
+  if(cmd.blade!==undefined&&cmd.start===undefined) throw Error('BLADE')
   if(cmd.start!==undefined){
     if(state.series) throw Error('SERIES')
     const opened=beginSeries(c,state.battle,{actor,speed:a.speed,incapacitated:false},
-      caster.statblock,cmd.start,t.id,action,!!cmd.ranged)
+      caster.statblock,cmd.start,t.id,action,!!cmd.ranged,cmd.blade)
     state.battle=opened.state
     state.series=opened.series
   }

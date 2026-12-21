@@ -193,7 +193,8 @@
     "rolled-fungus-series",
     "legacy-melee-multiattack-options",
     "alternative-melee-ranged-series",
-    "gladiator-shield-spear"
+    "gladiator-shield-spear",
+    "veteran-drawn-shortsword"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -215,7 +216,7 @@
         "strikeChecks": {
           "simple": 321,
           "paired": 45,
-          "multi": 93,
+          "multi": 95,
           "ranged": 51,
           "dual": 16,
           "knockdowns": 8,
@@ -299,7 +300,7 @@
           "magicItem": 32,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 1033,
+          "creaturePart": 1035,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -313,11 +314,11 @@
           "spell": 48,
           "magicItem": 32,
           "resistanceOption": 30,
-          "creaturePart": 1033,
+          "creaturePart": 1035,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1501,
+        "verifiedRows": 1503,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -376,7 +377,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "23b587dee9faf2688d8fecf896ee57fee12ff15e5b7a03c26e23c0b2b42facab"
+        "sourceCoverage": "fdd08118142156ec4abf0504a9dcc31cfbc9506f92e712e23f9d737c99a409d6"
       },
       "pages": 403,
       "differingPages": [
@@ -443,13 +444,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1501,
+      "verifiedCompleteEntries": 1503,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "87ca6ab1d7196c4821389c9e726b5063eb188eff3d96a8ef2678a9185ca6f1f2",
-          "indexBytes": 1519615,
-          "partitionBytes": 3548554
+          "digest": "c1809ea595f1cb7253d4e30bf01b79448f87df66ec6c8be4d3e2eed277ee0e77",
+          "indexBytes": 1519947,
+          "partitionBytes": 3548762
         },
         "bytes": 7899,
         "normalized": 4370,

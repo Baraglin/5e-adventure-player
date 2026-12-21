@@ -33,6 +33,16 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       const qty=row.meleeSequence==='alternative'?3:printed.split(' or uses ')[0].split(', using ')[0].split(':')[0].split(' and ').reduce((n,s)=>
         n+['zero','one','two','three','four','five','six'].indexOf(s.split(' ')[0]),0)
       assert.equal(series.remaining.length,qty,text)
+      if(row.extraBlade){
+        assert(printed.includes('shortsword drawn'))
+        assert.equal(load(index.primary[row.extraBlade]).values[row.extraBlade].name,'Shortsword')
+        assert(index.dependencies[row.id].includes(row.extraBlade)&&index.reverse[row.extraBlade].includes(row.id))
+        const select=(drawn:boolean,use:boolean):ReturnType<typeof beginSeries>['series']=>beginSeries(catalog,start.state,turn,String(row.data.parent),row.id,
+          'series',undefined,false,{drawn,use}).series
+        assert.throws(()=>select(false,true),/BLADE/)
+        assert.equal(select(true,false).remaining.length,2)
+        assert.equal(select(true,true).remaining.length,3)
+      }
       if(row.alternateSeries){
         const alternate=row.alternateSeries
         assert.equal(alternate.length,row.meleeSequence==='alternative'?2:qty)
@@ -303,7 +313,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     }
   }
   assert.deepEqual([simple,paired],edition==='2014'?[321,45]:[161,98])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[93,51,16,8,17]:[95,63,16,36,26])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[95,51,16,8,17]:[95,63,16,36,26])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }

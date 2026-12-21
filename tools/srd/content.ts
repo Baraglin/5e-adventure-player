@@ -474,7 +474,18 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     let meleeSequence:SourceRow['meleeSequence']
     const anyMelee=edition==='2014'&&/^multiattack\. the [a-z]+ makes two melee attacks(, each one with a different weapon)?\.$/.exec(text)
     const choice=edition==='2014'&&alternatives.get(text)
-    if(edition==='2014'&&text==='multiattack. the gladiator makes three melee attacks or two ranged attacks.'){
+    let extraBlade:string|undefined
+    if(edition==='2014'&&text==='multiattack. the veteran makes two longsword attacks. if it has a shortsword drawn, it can also make a shortsword attack.'){
+      const blades=['Longsword','Shortsword'].map(name=>{
+        const found=parts.filter(p=>p.name===name&&p.strike?.reach)
+        assert.equal(found.length,1)
+        return found[0].id
+      })
+      multi=[blades[0],blades[0]]
+      extraBlade=blades[1]
+      put(index.dependencies,row.id,extraBlade)
+      put(index.reverse,extraBlade,row.id)
+    }else if(edition==='2014'&&text==='multiattack. the gladiator makes three melee attacks or two ranged attacks.'){
       const melee=parts.filter(p=>p.strike?.reach)
       const shots=parts.filter(p=>p.strike?.range)
       assert.deepEqual(melee.map(p=>p.name),['Spear','Shield Bash'])
@@ -530,7 +541,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       multi=[bite[0].id,claw[0].id,claw[0].id]
     }else multi=compileMulti(row,lines,parts)
     if(!multi) continue
-    groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,multi,...(meleeSequence?{meleeSequence}:{}),...(alternateSeries?{alternateSeries}:{}),...(openingPresence?{openingPresence}:{})}
+    groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,multi,...(extraBlade?{extraBlade}:{}),...(meleeSequence?{meleeSequence}:{}),...(alternateSeries?{alternateSeries}:{}),...(openingPresence?{openingPresence}:{})}
     for(const key of new Set([...multi.flat(),...alternateSeries??[]])){
       put(index.dependencies,row.id,key)
       put(index.reverse,key,row.id)

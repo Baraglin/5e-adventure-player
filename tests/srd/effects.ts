@@ -1923,6 +1923,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         for(const sequence of paths) if(new Set(sequence).size===sequence.length) yield {id,row,sequence}
         continue
       }
+      if(row.extraBlade) paths.push([...paths[0],row.extraBlade])
       if(row.alternateSeries) paths.push(row.alternateSeries)
       for(const sequence of paths) yield {id,row,sequence}
     }
@@ -1998,7 +1999,8 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const expected=baseDamage+(critical?ordinary.flatMap(d=>d.faces).reduce((a,b)=>a+b,0):0)
       assert.ok(Number.isInteger(expected))
       const rangedSeries=row.meleeSequence==='alternative'&&sequence===row.alternateSeries
-      const swing={...move,...(spec.displacement?{displacement:{to:state.units.b.position,blocked:true}}:{}),energy:spec.energyChoice?'Lightning' as const:undefined,action,start,ranged:!rangedSeries&&(spec.reach||!spec.range)?undefined:{threatened:false}}
+      const dualBlade=!!row.extraBlade&&sequence.length===3
+      const swing={...move,...(dualBlade&&i===0?{blade:{drawn:true,use:true}}:{}),...(spec.displacement?{displacement:{to:state.units.b.position,blocked:true}}:{}),energy:spec.energyChoice?'Lightning' as const:undefined,action,start,ranged:!rangedSeries&&(spec.reach||!spec.range)?undefined:{threatened:false}}
       if(!modern&&!row.multi&&get(String(row.data.parent)).name==='Goblin'&&spec.reach){
         const staged=structuredClone(state)
         staged.units.a.concealed={total:19,observers:['b']}
@@ -2075,8 +2077,8 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
           assert.equal(tx.get('a').discharged,face===5?action:undefined)
         }
       }
-      if(spec.twoHanded&&rangedSeries) assert.throws(()=>creatureAttack(c,state,i,sight,{...swing,twoHanded:true},proof),/GRIP/)
-      if(spec.twoHanded&&!rangedSeries){
+      if(spec.twoHanded&&(rangedSeries||dualBlade)) assert.throws(()=>creatureAttack(c,state,i,sight,{...swing,twoHanded:true},proof),/GRIP/)
+      if(spec.twoHanded&&!rangedSeries&&!dualBlade){
         const alternate=spec.twoHanded.dice!
         const both=creatureAttack(c,state,i,sight,{...swing,twoHanded:true},{attack,
           damage:[{...damage[0],faces:Array(alternate.count).fill(alternate.sides)},...damage.slice(1)]})
