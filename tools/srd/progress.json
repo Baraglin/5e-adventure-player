@@ -192,7 +192,8 @@
     "pirate-rapier-underwater-bite",
     "rolled-fungus-series",
     "legacy-melee-multiattack-options",
-    "alternative-melee-ranged-series"
+    "alternative-melee-ranged-series",
+    "gladiator-shield-spear"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -214,10 +215,10 @@
         "strikeChecks": {
           "simple": 321,
           "paired": 45,
-          "multi": 92,
-          "ranged": 50,
-          "dual": 15,
-          "knockdowns": 7,
+          "multi": 93,
+          "ranged": 51,
+          "dual": 16,
+          "knockdowns": 8,
           "grips": 17
         },
         "traitChecks": {
@@ -298,7 +299,7 @@
           "magicItem": 32,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 1030,
+          "creaturePart": 1033,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -312,11 +313,11 @@
           "spell": 48,
           "magicItem": 32,
           "resistanceOption": 30,
-          "creaturePart": 1030,
+          "creaturePart": 1033,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1498,
+        "verifiedRows": 1501,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -375,7 +376,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "c5b053f122e5752e7c31af27dea271bba160963d304384f7c6eb350d3b65a1df"
+        "sourceCoverage": "23b587dee9faf2688d8fecf896ee57fee12ff15e5b7a03c26e23c0b2b42facab"
       },
       "pages": 403,
       "differingPages": [
@@ -442,13 +443,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1498,
+      "verifiedCompleteEntries": 1501,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "5bdaade38ff740f54522c3591ab8672de87c9a9e6cb8ea9a1bd85a960a979985",
-          "indexBytes": 1519395,
-          "partitionBytes": 3547773
+          "digest": "87ca6ab1d7196c4821389c9e726b5063eb188eff3d96a8ef2678a9185ca6f1f2",
+          "indexBytes": 1519615,
+          "partitionBytes": 3548554
         },
         "bytes": 7899,
         "normalized": 4370,

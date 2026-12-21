@@ -1154,7 +1154,9 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
   const rider=result.kind==='hit'&&victim?result.prone:undefined
   let falls=false,requested=false
   if(rider&&victim){
-    if(rider.kind==='size'){
+    if(rider.max&&(!victim.size||!sizes.includes(victim.size))) throw Error('SIZE')
+    if(rider.kind==='save'&&rider.max&&sizes.indexOf(victim.size!)>sizes.indexOf(rider.max)) falls=false
+    else if(rider.kind==='size'){
       if(!victim.size||!sizes.includes(victim.size)) throw Error('SIZE')
       falls=sizes.indexOf(victim.size)<=sizes.indexOf(rider.max)
     }else if(view!.status.automatic) falls=true

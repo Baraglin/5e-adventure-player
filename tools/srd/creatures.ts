@@ -573,7 +573,7 @@ export function compileTrait(row:SourceRow,lines:string[],edition:Edition,preven
 export function compileStrike(row:SourceRow,lines:string[],edition:Edition,conditionIds:Map<string,string>):Strike|undefined{
   if(row.data.section!=='Actions') return
   const body=lines.slice(...row.span).join(' ').replace(/- (?=[a-z])/g,'')
-  const normalized=body.replace(', ranged 150/600 ft.',', range 150/600 ft.').replace(' ft or range ',' ft. or range ').replace(' – ',' − ').replace(/(\d+) feet\./g,'$1 ft.').replace(/ ft\.\//g,'/').replace(/ ft\. one target\./,' ft., one target.')
+  const normalized=body.replace('reach 5 ft. and range 20/60 ft.','reach 5 ft. or range 20/60 ft.').replace(', ranged 150/600 ft.',', range 150/600 ft.').replace(' ft or range ',' ft. or range ').replace(' – ',' − ').replace(/(\d+) feet\./g,'$1 ft.').replace(/ ft\.\//g,'/').replace(/ ft\. one target\./,' ft., one target.')
   const header=edition==='2014'?
     /^[^.]+\. (Melee or Ranged|Melee|Ranged) (?:Weapon|Spell) Attack: ([+−-]\d+) to hit, (.+?), one (target|creature|prone creature)(?: in the swarm’s space)?\. Hit: (.+)\.$/:
     /^[^.]+\. (Melee or Ranged|Melee|Ranged) Attack Roll: ([+−-]\d+)(?: to hit)?, (.+?\.) Hit: (.+)\.$/
@@ -745,9 +745,9 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
       if(!max) return
       prone={kind:'size',condition,max}
     }else{
-      const clause=/^If the target is a creature, it must succeed on a DC (\d+) Strength saving throw or be knocked prone$/.exec(rider)
+      const clause=/^If the target is a (Medium or smaller )?creature, it must succeed on a DC (\d+) Strength saving throw or be knocked prone$/.exec(rider)
       if(!clause) return
-      prone={kind:'save',condition,dc:Number(clause[1])}
+      prone={kind:'save',condition,dc:Number(clause[2]),...(clause[1]?{max:'Medium' as const}:{})}
     }
   }
   const split=edition==='2014'?

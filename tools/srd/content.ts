@@ -474,7 +474,15 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     let meleeSequence:SourceRow['meleeSequence']
     const anyMelee=edition==='2014'&&/^multiattack\. the [a-z]+ makes two melee attacks(, each one with a different weapon)?\.$/.exec(text)
     const choice=edition==='2014'&&alternatives.get(text)
-    if(choice){
+    if(edition==='2014'&&text==='multiattack. the gladiator makes three melee attacks or two ranged attacks.'){
+      const melee=parts.filter(p=>p.strike?.reach)
+      const shots=parts.filter(p=>p.strike?.range)
+      assert.deepEqual(melee.map(p=>p.name),['Spear','Shield Bash'])
+      assert.deepEqual(shots.map(p=>p.name),['Spear'])
+      multi=Array.from({length:3},()=>melee.map(p=>p.id))
+      alternateSeries=[shots[0].id,shots[0].id]
+      meleeSequence='alternative'
+    }else if(choice){
       function pickMode(name:string,ranged:boolean){
         const matched=parts.filter(p=>p.name===name&&(ranged?p.strike?.range:p.strike?.reach))
         assert.equal(matched.length,1)

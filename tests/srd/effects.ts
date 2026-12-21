@@ -2027,7 +2027,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.equal(shot.frame.units.b.health.hp,state.units.b.health.hp-(spec.rangedDamage?8:expected))
       }
       if(i===1&&row.alternateSeries){
-        const forbidden=sequence===row.alternateSeries?String(row.multi![0]):row.alternateSeries[0]
+        const forbidden=sequence===row.alternateSeries?row.multi!.flat()[0]:row.alternateSeries[0]
         assert.throws(()=>creatureAttack(c,state,i,sight,{...swing,action:forbidden,ranged:row.meleeSequence==='alternative'?(rangedSeries?undefined:{threatened:false}):swing.ranged}),/BINDING/)
       }
       const hp=state.units.b.health.hp
@@ -2075,7 +2075,8 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
           assert.equal(tx.get('a').discharged,face===5?action:undefined)
         }
       }
-      if(spec.twoHanded){
+      if(spec.twoHanded&&rangedSeries) assert.throws(()=>creatureAttack(c,state,i,sight,{...swing,twoHanded:true},proof),/GRIP/)
+      if(spec.twoHanded&&!rangedSeries){
         const alternate=spec.twoHanded.dice!
         const both=creatureAttack(c,state,i,sight,{...swing,twoHanded:true},{attack,
           damage:[{...damage[0],faces:Array(alternate.count).fill(alternate.sides)},...damage.slice(1)]})
@@ -2189,6 +2190,13 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         state.units.b.size='Tiny'
         state.units.b.strengthSave=0
         if(spec.prone.kind==='save'){
+          if(spec.prone.max){
+            const larger=structuredClone(state)
+            larger.units.b.size='Large'
+            const safe=creatureAttack(c,larger,i,sight,swing,proof)
+            assert.equal(safe.kind,'hit')
+            assert(!project(c,safe.frame,'b').status.has('Prone'))
+          }
           assert.equal(creatureAttack(c,state,i,sight,swing,proof).kind,'save')
           const saved=creatureAttack(c,state,i,sight,swing,{...proof,
             save:{edition,id:'event/'+i+'/strength',faces:[spec.prone.dc]}})

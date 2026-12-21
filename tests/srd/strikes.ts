@@ -38,7 +38,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
         assert.equal(alternate.length,row.meleeSequence==='alternative'?2:qty)
         for(const key of alternate){
           const part=load(index.primary[key]).values[key]
-          if(row.meleeSequence==='alternative') assert(part.strike?.range&&text.includes(part.name.toLowerCase()))
+          if(row.meleeSequence==='alternative') assert(part.strike?.range&&(text.includes(part.name.toLowerCase())||text.includes('gladiator')&&part.name==='Spear'))
           else if(printed.includes('two ranged attacks')) assert(part.strike?.range&&!part.strike.reach)
           else assert.ok(printed.split(' or ')[1].includes(part.name.toLowerCase()))
           assert.ok(index.dependencies[row.id].includes(key))
@@ -53,7 +53,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
         if(typeof slot!=='string'){
           const names=slot.map(k=>load(index.primary[k]).values[k].name.toLowerCase())
           if(row.meleeSequence){
-            const expected=printed.includes('different weapon')?['bite','heavy club','javelin','spiked shield']:
+            const expected=text.includes('gladiator')?['spear','shield bash']:printed.includes('different weapon')?['bite','heavy club','javelin','spiked shield']:
               text.includes('sahuagin')?['claws','spear']:['slam','sword']
             assert.deepEqual(names,expected.filter(n=>!printed.includes('different weapon')||!step||n!=='bite'))
           }else assert.deepEqual(names,printed.split('using ')[1].split(' in any')[0].split(/ and | or /))
@@ -303,7 +303,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     }
   }
   assert.deepEqual([simple,paired],edition==='2014'?[321,45]:[161,98])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[92,50,15,7,17]:[95,63,16,36,26])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[93,51,16,8,17]:[95,63,16,36,26])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }
