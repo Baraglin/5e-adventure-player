@@ -295,7 +295,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     }
   }
   assert.deepEqual([simple,paired],edition==='2014'?[321,45]:[160,98])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[77,50,15,7,17]:[94,63,16,36,26])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[78,50,15,7,17]:[94,63,16,36,26])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }

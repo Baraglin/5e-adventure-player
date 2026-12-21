@@ -41,7 +41,7 @@ type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:str
   | {kind:'slowing'|'fearImmunity'|'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
 export type Ammunition=Partial<Record<import('./registry.ts').Missile,number>>
 export type Unit={
-  wetFeet?:number,elementalFire?:true,burning?:true,detectedLies?:string[],
+  wetFeet?:number,magminFire?:true,elementalFire?:true,burning?:true,detectedLies?:string[],
   concealed?:{total:number,observers:string[]},hidden?:{dc:number,invisible:string},
   frozenStatue?:{spell:string,at:number},
   ammunition?:Ammunition,expended?:Ammunition,throwables?:Record<string,number>,
@@ -206,7 +206,7 @@ type Placement={location:string,position:Point}&(
 type Exposure={defenses:Parameters<typeof creatureDamage>[5],submerged:boolean,focus?:Evidence}
 type FireAura={clear:Sight['clear'],targets:ReadonlyMap<string,Exposure>,proof?:Evidence}
 type Boundary={
-  elementalFire?:Exposure&{proof:Evidence},startAura?:FireAura,aura?:FireAura,burning?:Exposure&{proof:Evidence},
+  magminFire?:Exposure&{proof:Evidence},elementalFire?:Exposure&{proof:Evidence},startAura?:FireAura,aura?:FireAura,burning?:Exposure&{proof:Evidence},
   placements?:ReadonlyMap<string,Placement>,
   // Legacy paralysis saves are optional. Key by the current effect index.
   breathSaves?:ReadonlyMap<number,Evidence>,
@@ -451,6 +451,10 @@ export class Transition {
     const old=f.battle
     const actor=old.actors[old.current].id
     const u=this.get(actor)
+    if(endTurn&&u.magminFire&&u.health.status!=='dead'){
+      if(!boundary.magminFire||this.catalog.index.edition!=='2014') throw Error('MAGMIN_FIRE')
+      elementalHit(this,actor,boundary.magminFire,'magmin')
+    }else if(boundary.magminFire) throw Error('UNREQUESTED_MAGMIN_FIRE')
     if(endTurn) fireAura(this,actor,boundary.aura)
     else if(boundary.aura) throw Error('AURA_WINDOW')
     const request=endTurn?this.phaseRequest():null
@@ -946,7 +950,7 @@ export function groupHealing(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:C
   return {kind:'resolved',frame:t.frame} as const
 }
 
-type Scenery={magical?:boolean,position:Point,armor:number,hp:number,threshold:number,
+type Scenery={elementalFire?:true,magminFire?:true,magical?:boolean,position:Point,armor:number,hp:number,threshold:number,
   flammable:boolean,carriedOrWorn:boolean,burning:boolean}
 export function objectHealth(obj:Scenery){
   bounded(obj.hp,1,2147483647)
@@ -1186,9 +1190,17 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     if(obj){
       if(shift) obj.position=[...shift]
       hurtObject(obj,result.amount)
-      if(spec?.ignite&&obj.flammable&&(spec.ignitesCreatures||!obj.carriedOrWorn)) obj.burning=true
+      if(spec?.ignite&&obj.flammable){
+        const mode=spec.ignition
+        if(mode==='elementalFire'||mode==='magminFire') obj[mode]=true
+        else if(mode==='all'||!obj.carriedOrWorn) obj.burning=true
+      }
     }else{
-      if(spec?.ignitesCreatures) t.get(target).burning=true
+      if(spec?.ignition){
+        const mode=spec.ignition
+        if(mode==='elementalFire'||mode==='magminFire') t.get(target)[mode]=true
+        else t.get(target).burning=true
+      }
       if(!cmd.ranged&&spec?.reach) t.contact(target,actor)
       for(const part of result.components) t.absorb(target,part.damage,part.raw)
       t.hit(target,result.amount,result.roll.critical!,focus,undefined,
@@ -2355,20 +2367,21 @@ export function splashWater(c:Catalog,f:Frame,revision:number,actor:string,gallo
   return t.frame
 }
 
-function elementalHit(t:Transition,target:string,event:Exposure&{proof:Evidence},source:'entry'|'ongoing'){
+function elementalHit(t:Transition,target:string,event:Exposure&{proof:Evidence},source:'entry'|'ongoing'|'magmin'){
   const c=t.catalog
   const raw=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/'+source+'/'+target,
-    critical:false,modifier:0,pool:[{count:1,sides:10}]},event.proof)
+    critical:false,modifier:0,pool:[{count:1,sides:source==='magmin'?6:10}]},event.proof)
   if(typeof raw!=='number') throw Error('ELEMENTAL_ROLL')
   fireHit(t,target,raw,event,source)
 }
 
 export function douseElemental(c:Catalog,f:Frame,revision:number,actor:string,target:string,reachable:boolean){
   const t=new Transition(c,f,revision)
-  const u=t.get(target)
-  if(c.index.edition!=='2014'||!u.elementalFire||reachable!==true) throw Error('DOUSE')
+  const u=t.frame.objects&&Object.hasOwn(t.frame.objects,target)?t.frame.objects[target]:t.get(target)
+  if(c.index.edition!=='2014'||!(u.elementalFire||u.magminFire)||reachable!==true) throw Error('DOUSE')
   t.action(actor,'action')
   delete u.elementalFire
+  delete u.magminFire
   return t.frame
 }
 
@@ -2382,11 +2395,22 @@ function burnDamage(t:Transition,proof:Evidence){
 }
 
 // Objects have no initiative slot. Their world turn supplies the damage event.
-export function burnObject(c:Catalog,f:Frame,revision:number,id:string,proof:Evidence){
+export function burnObject(c:Catalog,f:Frame,revision:number,id:string,proof:Evidence,phase:'start'|'end'='start'){
   const t=new Transition(c,f,revision)
   const objects=t.frame.objects
-  if(!objects||!Object.hasOwn(objects,id)||!objects[id].burning) throw Error('BURNING_OBJECT')
-  hurtObject(objects[id],burnDamage(t,proof))
+  if(!objects||!Object.hasOwn(objects,id)) throw Error('BURNING_OBJECT')
+  const obj=objects[id]
+  if(c.index.edition==='2014'){
+    const sides=phase==='start'&&obj.elementalFire?10:phase==='end'&&obj.magminFire?6:0
+    if(!sides) throw Error('BURNING_OBJECT')
+    const damage=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/burning/'+id+'/'+phase,
+      critical:false,modifier:0,pool:[{count:1,sides}]},proof)
+    if(typeof damage!=='number') throw Error('BURN_ROLL')
+    hurtObject(obj,damage)
+  }else{
+    if(!obj.burning||phase!=='start') throw Error('BURNING_OBJECT')
+    hurtObject(obj,burnDamage(t,proof))
+  }
   return t.frame
 }
 

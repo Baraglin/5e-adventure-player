@@ -122,7 +122,7 @@ export type Strike={
   twoHanded?:Strike['components'][number]
   spellAttack?:true
   displacement?:{max:typeof sizes[number]|null,feet:number,pull:boolean,fixed:boolean}
-  ignite?:true,ignitesCreatures?:true
+  ignite?:true,ignition?:'all'|'unattended'|'elementalFire'|'magminFire'
   timed?:{phase:'start'|'end',turn:'attacker'|'target'}&(
     {kind:'condition',ids:string[],blocksHealing?:true}|{kind:'marked'|'sapped'|'immobile'|'noReaction'|'slow'})
   spikes?:{capacity:number,source:string}

@@ -2182,6 +2182,18 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const landed=creatureAttack(c,state,i,sight,swing,{...proof,
         save:spec.prone?.kind==='save'?{edition,id:'event/'+i+'/strength',faces:[spec.prone.dc-1]}:undefined})
       assert.equal(landed.kind,'hit')
+      if(get(action).name==='Touch'&&spec.ignition){
+        if(modern) assert(landed.frame.units.b.burning)
+        else{
+          const elemental=get(String(row.data.parent)).name==='Fire Elemental'
+          const f=elemental?landed.frame:advance(landed.frame,0,true)
+          const tr=new Transition(c,f,f.revision)
+          const tick={submerged:false,defenses:{immune:false,vulnerable:false,resistant:false},
+            proof:{edition,id:tr.id+(elemental?'/ongoing/b':'/magmin/b'),faces:[6]}}
+          tr.advance(0,true,undefined,[],undefined,elemental?{elementalFire:tick}:{magminFire:tick})
+          assert.equal(tr.get('b').health.hp,f.units.b.health.hp-6)
+        }
+      }
       if(get(action).name==='Burn'&&modern) assert(landed.frame.units.b.burning)
       if(spec.poisonRider&&!row.multi){
         const dc=Number(lines.slice(...row.span).join(' ').split('DC ')[1].split(' ')[0])
@@ -2338,7 +2350,16 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
             scenery.objects.wall.carriedOrWorn=carriedOrWorn
             const lit=creatureAttack(c,scenery,i,sight,{...swing,target:'wall'},{attack,damage})
             assert.equal(lit.kind,'hit')
-            assert.equal(lit.frame.objects!.wall.burning,get(action).name==='Burn'||!carriedOrWorn)
+            if(!modern&&get(action).name==='Touch'){
+              const elemental=get(String(row.data.parent)).name==='Fire Elemental'
+              const phase=elemental?'start':'end'
+              const frame=lit.frame
+              const rev=frame.revision
+              const proof={edition,id:'event/'+rev+'/burning/wall/'+phase,faces:[6]}
+              const scorched=burnObject(c,frame,rev,'wall',proof,phase)
+              assert.equal(scorched.objects!.wall.hp,frame.objects!.wall.hp-6)
+              assert.throws(()=>burnObject(c,frame,rev,'wall',proof,elemental?'end':'start'),/BURNING_OBJECT/)
+            }else assert.equal(lit.frame.objects!.wall.burning,get(action).name==='Burn'||!carriedOrWorn)
             assert.equal(scenery.objects.wall.burning,false)
           }
           const miss=creatureAttack(c,scenery,i,sight,{...swing,target:'wall'},{attack:{...attack,faces:[1]}})

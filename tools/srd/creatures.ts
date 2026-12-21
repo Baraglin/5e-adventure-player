@@ -650,9 +650,14 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   const ignition='. If the target is a flammable object that isn’t being worn or carried, it '+
     (edition==='2014'?'also catches fire':'starts burning')
   const burn='. If the target is a creature or a flammable object, it starts burning'
-  const ignitesCreatures=edition==='2024'&&printed.endsWith(burn)
-  const ignite=ignitesCreatures||printed.endsWith(ignition)
-  if(ignite) printed=printed.slice(0,-(ignitesCreatures?burn:ignition).length)
+  const legacyFlame='. If the target is a creature or a flammable object, it ignites. Until a creature takes an action to douse the fire, the target takes '
+  const rules:readonly [string,Strike['ignition']][]=edition==='2014'?
+    [[legacyFlame+'5 (1d10) fire damage at the start of each of its turns','elementalFire'],
+      [legacyFlame+'3 (1d6) fire damage at the end of each of its turns','magminFire']]:
+    [[burn,'all'],[burn.replace('object,','object that isn’t being worn or carried,'),'unattended']]
+  const matchFire=rules.find(([text])=>printed.endsWith(text))
+  const ignite=!!matchFire||printed.endsWith(ignition)
+  if(ignite) printed=printed.slice(0,-(matchFire?.[0]??ignition).length)
   const poison=edition==='2014'?/(?:, and the|\. The) target must make (?:on )?a DC (\d+) Constitution saving throw, taking (\d+) \((\d+)d(4|6|8|10|12)\) poison damage on a failed save, or half as much damage on a successful one$/.exec(printed):null
   const negate=edition==='2014'?/, and the target must succeed on a DC (\d+) Constitution saving throw or take (\d+) \((\d+)d4\) poison damage( and become poisoned for 1 minute\. The target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success)?$/.exec(printed):null
   const inflict=edition==='2014'?/(?:, and the|\. The) target must succeed on a DC (\d+) Constitution saving throw or (?:become|be) poisoned( for 1 minute\. The (?:target|creature) can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success|\. The poison lasts until it is removed by the lesser restoration spell or similar magic)$/.exec(printed):null
@@ -777,7 +782,7 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   if(ignite) assert(components.some(c=>c.damage==='Fire'))
   if(energyChoice) assert(components.length===2&&components[1].damage==='Lightning')
   return {...(poisonRider?{poisonRider}:{}),...(energyChoice?{energyChoice:true as const}:{}),...(thrown?{rangedDamage:variant}:{}),...(conditional?{alternateDamage:{when:hit.endsWith('Bloodied')?'bloodied':'advantage',
-    extra:hit.includes(', plus '),component:variant!}}:{}),...(rock?{recharge:6 as const}:{}),...(gore?{recharge:5 as const}:{}),...(charge?{charge}:{}),...(timed?{timed}:{}),...(spellAttack?{spellAttack:true as const}:{}),...(ignite?{ignite:true as const}:{}),...(ignitesCreatures?{ignitesCreatures:true as const}:{}),...(displacement?{displacement}:{}),
+    extra:hit.includes(', plus '),component:variant!}}:{}),...(rock?{recharge:6 as const}:{}),...(gore?{recharge:5 as const}:{}),...(charge?{charge}:{}),...(timed?{timed}:{}),...(spellAttack?{spellAttack:true as const}:{}),...(ignite?{ignite:true as const}:{}),...(matchFire?{ignition:matchFire[1]}:{}),...(displacement?{displacement}:{}),
     ...(grip?{twoHanded:variant}:{}),...(venom?{venom}:{}),...(sameSpace?{sameSpace:true as const}:{}),...(diminished?{diminished}:{}),grapple,prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
     ...(clause===opening?{openingRound:true as const}:{}),
     ...(clause===hold||clause===bite||clause===mimic?{advantageOnHold:conditionIds.get('Grappled')!}:{}),
