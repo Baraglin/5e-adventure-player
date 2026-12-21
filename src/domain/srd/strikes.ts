@@ -156,17 +156,19 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
 }
 
 type Battle=Parameters<typeof turn>[1]
-type Series={requiredTarget?:string,owner:string,round:number,attacker:string,remaining:(string|readonly string[])[],id:string,step:number}
+type Series={mode?:'melee'|'ranged',distinct?:true,requiredTarget?:string,owner:string,round:number,attacker:string,remaining:(string|readonly string[])[],id:string,step:number}
 
 // One attack action, one or more individually targeted rolls. Persist this
 // series with the battle. Interruptions resume against current target state.
 export function beginSeries(catalog:Catalog,battle:Battle,context:Parameters<typeof turn>[2],
-  attacker:string,action:string,id:string,first?:string){
+  attacker:string,action:string,id:string,first?:string,ranged=false){
   const row=resolveSource(catalog.index,catalog.rules.edition,action,catalog.load)
   if(row.data.parent!==attacker||!id||id.length>90||(!row.multi&&!row.strike)) throw Error('ACTION_BINDING')
   // The first declared attack commits the whole mutually exclusive sequence.
-  const selected=first&&row.alternateSeries?.includes(first)?row.alternateSeries:row.multi
-  const series:Series={id,attacker,owner:context.actor,round:battle.round,remaining:selected?.slice()??[action],step:0}
+  const secondary=row.meleeSequence==='alternative'?ranged:first&&row.alternateSeries?.includes(first)
+  const selected=secondary?row.alternateSeries:row.multi
+  const series:Series={...(row.meleeSequence?{mode:secondary?'ranged' as const:'melee' as const}:{}),
+    ...(row.meleeSequence==='distinct'?{distinct:true as const}:{}),id,attacker,owner:context.actor,round:battle.round,remaining:selected?.slice()??[action],step:0}
   return {state:turn(catalog,battle,context,{kind:'attack'}),series}
 }
 
@@ -177,11 +179,15 @@ export function nextStrike(catalog:Catalog,battle:Battle,series:Series,
   if(series.requiredTarget&&series.requiredTarget!==intent.target.id) throw Error('FOLLOW_TARGET')
   const position=series.remaining.findIndex(slot=>typeof slot==='string'?
     slot===intent.action:slot.includes(intent.action))
-  if(position<0) throw Error('ACTION_BINDING')
+  if(position<0||series.mode&&!!intent.ranged!==(series.mode==='ranged')) throw Error('ACTION_BINDING')
   const result=strike(catalog,{...intent,round:battle.round,attacker:series.attacker,id:series.id+'/'+series.step},proof)
   if(result.kind==='attack'||result.kind==='damage') return {result,series}
   const remaining=series.remaining.slice()
   remaining.splice(position,1)
+  if(series.distinct) for(const [i,slot] of remaining.entries()){
+    if(typeof slot==='string') throw Error('DISTINCT_SLOT')
+    remaining[i]=slot.filter(id=>id!==intent.action)
+  }
   return {result,series:{...series,remaining,step:series.step+1}}
 }
 

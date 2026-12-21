@@ -119,7 +119,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const verifiedByCategory:Record<string,number>={}
   const coverage=records.map(r=>{
     const row=resolveSource(index,edition,r.id,load)
-    const {shot,ranged,melee,recipe,scroll,tariff,transport,trap,severity,copper,capacity,durability,quarters,creation,creature,trait,chargeAttack,strike,repeat,multi,alternateSeries,openingPresence,presence,repulsion,slowing,controlBreath,breath,legendary,teleport,saveHit,glare,agility,holyBurst,casting,...sourceRow}=row
+    const {shot,ranged,melee,recipe,scroll,tariff,transport,trap,severity,copper,capacity,durability,quarters,creation,creature,trait,chargeAttack,strike,repeat,meleeSequence,multi,alternateSeries,openingPresence,presence,repulsion,slowing,controlBreath,breath,legendary,teleport,saveHit,glare,agility,holyBurst,casting,...sourceRow}=row
     assert.deepEqual(sourceRow,r)
     assert.equal(Boolean(casting),r.category==='spell')
     assert.equal(Boolean(creature),r.category==='statblock')

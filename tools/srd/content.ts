@@ -70,6 +70,11 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
   }
   const dressing=edition==='2014'?tableRows.get(sorted.find(r=>r.category==='table'&&r.name==='Donning and Doffing Armor')!.id):undefined
   if(edition==='2014') assert.equal(dressing?.length,4)
+  const alternatives=new Map<string,[string[],string]>([
+    ['multiattack. the devil makes three melee attacks: one with its tail and two with its claws. alternatively, it can use hurl flame twice.',[['Tail','Claw','Claw'],'Hurl Flame']],
+    ['multiattack. the medusa makes either three melee attacks—one with its snake hair and two with its shortsword—or two ranged attacks with its longbow.',[['Snake Hair','Shortsword','Shortsword'],'Longbow']],
+    ['multiattack. the captain makes three melee attacks: two with its scimitar and one with its dagger. or the captain makes two ranged attacks with its daggers.',[['Scimitar','Scimitar','Dagger'],'Dagger']]
+  ])
   const prevention=new Map<string,string>()
   for(const row of sorted) if(row.category==='spell'&&['Wish','Dispel Evil and Good','Bless'].includes(row.name)||
     row.category==='gear'&&row.name==='Holy Water'){
@@ -466,7 +471,35 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     const split=edition==='2014'&&/^multiattack\. the \w+ makes (two|three) attacks: one with its (\w+) and (one|two) with its (hooves|claws) or (two|three) with its (longbow|tail spikes)\.$/.exec(text)
     const efreeti=edition==='2014'&&text==='multiattack. the efreeti makes two scimitar attacks or uses its hurl flame twice.'
     const scout=edition==='2014'&&text==='multiattack. the scout makes two melee attacks or two ranged attacks.'
-    if(split||efreeti||scout){
+    let meleeSequence:SourceRow['meleeSequence']
+    const anyMelee=edition==='2014'&&/^multiattack\. the [a-z]+ makes two melee attacks(, each one with a different weapon)?\.$/.exec(text)
+    const choice=edition==='2014'&&alternatives.get(text)
+    if(choice){
+      function pickMode(name:string,ranged:boolean){
+        const matched=parts.filter(p=>p.name===name&&(ranged?p.strike?.range:p.strike?.reach))
+        assert.equal(matched.length,1)
+        return matched[0].id
+      }
+      multi=choice[0].map(name=>pickMode(name,false))
+      alternateSeries=Array<string>(2).fill(pickMode(choice[1],true))
+      meleeSequence='alternative'
+    }else if(anyMelee){
+      const melee=parts.filter(p=>p.data.section==='Actions'&&/\. Melee (?:or Ranged )?(Weapon|Spell) Attack:/.test(lines.slice(...p.span).join(' ')))
+      assert(melee.length&&melee.every(p=>p.strike?.reach))
+      const options=melee.map(p=>p.id)
+      meleeSequence=anyMelee[1]?'distinct':'free'
+      assert(meleeSequence!=='distinct'||options.length>=2)
+      const slot=options.length===1?options[0]:options
+      multi=[slot,slot]
+    }else if(edition==='2014'&&text==='multiattack. the sahuagin makes two melee attacks: one with its bite and one with its claws or spear.'){
+      const attacks=['Bite','Claws','Spear'].map(name=>{
+        const found=parts.filter(p=>p.name===name&&p.strike?.reach)
+        assert.equal(found.length,1)
+        return found[0].id
+      })
+      meleeSequence='paired'
+      multi=[attacks[0],attacks.slice(1)]
+    }else if(split||efreeti||scout){
       const pick=(title:string)=>{
         const matches=parts.filter(p=>p.name.toLowerCase()===title&&p.strike)
         assert(matches.length===1)
@@ -489,7 +522,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       multi=[bite[0].id,claw[0].id,claw[0].id]
     }else multi=compileMulti(row,lines,parts)
     if(!multi) continue
-    groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,multi,...(alternateSeries?{alternateSeries}:{}),...(openingPresence?{openingPresence}:{})}
+    groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,multi,...(meleeSequence?{meleeSequence}:{}),...(alternateSeries?{alternateSeries}:{}),...(openingPresence?{openingPresence}:{})}
     for(const key of new Set([...multi.flat(),...alternateSeries??[]])){
       put(index.dependencies,row.id,key)
       put(index.reverse,key,row.id)

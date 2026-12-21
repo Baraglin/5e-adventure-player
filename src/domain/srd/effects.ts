@@ -1005,7 +1005,7 @@ export function creatureAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd
   if(cmd.start!==undefined){
     if(state.series) throw Error('SERIES')
     const opened=beginSeries(c,state.battle,{actor,speed:a.speed,incapacitated:false},
-      caster.statblock,cmd.start,t.id,action)
+      caster.statblock,cmd.start,t.id,action,!!cmd.ranged)
     state.battle=opened.state
     state.series=opened.series
   }

@@ -1919,6 +1919,10 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       // Exercise every ordering, including repetition of the same selected strike.
       const paths=slots.reduce<string[][]>((paths,slot)=>paths.flatMap(path=>
         (typeof slot==='string'?[slot]:slot).map(action=>[...path,action])),[[]])
+      if(row.meleeSequence==='distinct'){
+        for(const sequence of paths) if(new Set(sequence).size===sequence.length) yield {id,row,sequence}
+        continue
+      }
       if(row.alternateSeries) paths.push(row.alternateSeries)
       for(const sequence of paths) yield {id,row,sequence}
     }
@@ -1993,7 +1997,8 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const baseDamage=maxima.get(action)!
       const expected=baseDamage+(critical?ordinary.flatMap(d=>d.faces).reduce((a,b)=>a+b,0):0)
       assert.ok(Number.isInteger(expected))
-      const swing={...move,...(spec.displacement?{displacement:{to:state.units.b.position,blocked:true}}:{}),energy:spec.energyChoice?'Lightning' as const:undefined,action,start,ranged:spec.reach||!spec.range?undefined:{threatened:false}}
+      const rangedSeries=row.meleeSequence==='alternative'&&sequence===row.alternateSeries
+      const swing={...move,...(spec.displacement?{displacement:{to:state.units.b.position,blocked:true}}:{}),energy:spec.energyChoice?'Lightning' as const:undefined,action,start,ranged:!rangedSeries&&(spec.reach||!spec.range)?undefined:{threatened:false}}
       if(!modern&&!row.multi&&get(String(row.data.parent)).name==='Goblin'&&spec.reach){
         const staged=structuredClone(state)
         staged.units.a.concealed={total:19,observers:['b']}
@@ -2010,7 +2015,12 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.throws(()=>advance(strike.frame,0),/CONTACT_PENDING/)
         hiddenAttacks++
       }
-      if(spec.range&&spec.reach){
+      if(row.meleeSequence==='distinct'&&i===1)
+        assert.throws(()=>creatureAttack(c,state,i,sight,{...swing,action:sequence[0]}),/ACTION_BINDING/)
+      if(spec.range&&spec.reach&&row.meleeSequence){
+        if(i||row.meleeSequence!=='alternative')
+          assert.throws(()=>creatureAttack(c,state,i,sight,{...swing,ranged:rangedSeries?undefined:{threatened:false}}),/ACTION_BINDING/)
+      }else if(spec.range&&spec.reach){
         const thrown=spec.rangedDamage?[{...damage[0],faces:[6]}]:damage
         const shot=creatureAttack(c,state,i,sight,{...swing,ranged:{threatened:false}},{attack,damage:thrown})
         assert.equal(shot.kind,'hit')
@@ -2018,7 +2028,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       }
       if(i===1&&row.alternateSeries){
         const forbidden=sequence===row.alternateSeries?String(row.multi![0]):row.alternateSeries[0]
-        assert.throws(()=>creatureAttack(c,state,i,sight,{...swing,action:forbidden}),/BINDING/)
+        assert.throws(()=>creatureAttack(c,state,i,sight,{...swing,action:forbidden,ranged:row.meleeSequence==='alternative'?(rangedSeries?undefined:{threatened:false}):swing.ranged}),/BINDING/)
       }
       const hp=state.units.b.health.hp
       assert.equal(creatureAttack(c,state,i,sight,swing).kind,'attack')
