@@ -29,7 +29,7 @@ type Energy=typeof energies[number]
 type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:string}&(
   | {kind:'condition',id:string,concealsGear?:true,blocksHealing?:true,dustRound?:number,breathStage?:'initial'|'sleep'|'paralysis',presence?:true,net?:{key:string,hp:number,armor:10},endSave?:number,repeat?:'venom'|'sensory',hold?:{exclusion?:'tail'|'teleport',escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
   | {kind:'invulnerability'|'vitality'|'falseLife'|'retreat'|'seeInvisible'}
-  | {kind:'marked'|'mocked'|'sapped'}
+  | {kind:'marked'|'mocked'|'sapped'|'momentum'}
   | {kind:'vex',target:string}
   | {kind:'barkskin'|'spider'}
   | {kind:'blur'}
@@ -77,13 +77,15 @@ export function unnoticed(u:Unit|undefined,observer:string){
 export function nextAttack(attacker:Unit,victim:Unit|undefined,target:string){
   delete attacker.concealed
   delete attacker.hidden
+  const momentum=attacker.effects.some(e=>e.kind==='momentum')
+  if(momentum) attacker.effects=attacker.effects.filter(e=>e.kind!=='momentum')
   const vex=attacker.effects.some(e=>e.kind==='vex'&&e.target===target)
   if(vex) attacker.effects=attacker.effects.filter(e=>e.kind!=='vex'||e.target!==target)
   const disadvantage=attacker.effects.some(e=>e.kind==='mocked'||e.kind==='sapped')
   const advantage=!!victim?.effects.some(e=>e.kind==='marked')
   if(disadvantage) attacker.effects=attacker.effects.filter(e=>e.kind!=='mocked'&&e.kind!=='sapped')
   if(advantage&&victim) victim.effects=victim.effects.filter(e=>e.kind!=='marked')
-  return {advantage:advantage||vex,disadvantage}
+  return {advantage:advantage||vex||momentum,disadvantage}
 }
 
 export function elusive(c:Catalog,u?:Unit){
@@ -965,7 +967,7 @@ export function cover(value:number){
   return value
 }
 type StrikeIntent=Parameters<typeof nextStrike>[3]
-type StrikeCommand=Pick<StrikeIntent,'energy'|'twoHanded'|'ranged'|'action'|'allies'|'advantage'|'disadvantage'|'source'>&
+type StrikeCommand=Pick<StrikeIntent,'submerged'|'energy'|'twoHanded'|'ranged'|'action'|'allies'|'advantage'|'disadvantage'|'source'>&
   Pick<Contest,'againstGrappler'|'againstCharmer'|'fearVisible'|'canSeeInvisible'|'coverAC'>&{
     // The world supplies an unobstructed endpoint, including any terrain restriction.
     displacement?:{to:Point,blocked:boolean},pushTo?:Point,actor:string,start?:string,followBite?:boolean,target:string,defenses:StrikeIntent['target']['defenses']
@@ -1173,6 +1175,8 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     else delete state.series
   }
   if(result.kind==='hit'){
+    if(spec?.momentum) t.add(actor,{kind:'momentum',source:cmd.action,owner:actor,
+      until:{kind:'end',actor:state.battle.actors[state.battle.current].id,round:state.battle.round}})
     let shift:Point|undefined
     if(spec?.displacement){
       const {max,feet,fixed,pull}=spec.displacement

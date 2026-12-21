@@ -188,7 +188,8 @@
     "elemental-absorption",
     "elemental-burn-multiattack",
     "straight-creature-push-pull",
-    "elemental-magmin-touch"
+    "elemental-magmin-touch",
+    "pirate-rapier-underwater-bite"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -464,9 +465,9 @@
           "blocked": 5
         },
         "strikeChecks": {
-          "simple": 160,
+          "simple": 161,
           "paired": 98,
-          "multi": 94,
+          "multi": 95,
           "ranged": 63,
           "dual": 16,
           "knockdowns": 36,
@@ -544,7 +545,7 @@
           "gear": 1,
           "spell": 336,
           "statblock": 336,
-          "creaturePart": 856,
+          "creaturePart": 859,
           "condition": 14,
           "glossary": 15,
           "magicItem": 35,
@@ -560,14 +561,14 @@
           "inlineDefinition": 1,
           "feat": 4,
           "spell": 50,
-          "creaturePart": 856,
+          "creaturePart": 859,
           "condition": 5,
           "glossary": 11,
           "magicItem": 35,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1451,
+        "verifiedRows": 1454,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -705,7 +706,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "0c1fa10c733594746fdb5da449dec0ad5acce322af6b31baa00b475d9b9c4e4e"
+        "sourceCoverage": "7ba55358c6315f017e62c7d793070e826546d86c79c57b87c0c904a72aa66e81"
       },
       "pages": 364,
       "differingPages": [],
@@ -774,13 +775,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1451,
+      "verifiedCompleteEntries": 1454,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "862c70488919573e59d190f3c55f4f4f792f5b2d42b000fbdf06858866898256",
-          "indexBytes": 1703258,
-          "partitionBytes": 3783581
+          "digest": "305c2caf32848d77cdbacea3d68bb20d4b9b2bd54ab104b0ffcb48e7cee11c9c",
+          "indexBytes": 1703424,
+          "partitionBytes": 3784163
         },
         "bytes": 7922,
         "normalized": 4396,

@@ -84,7 +84,9 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     assert.equal(!!row.strike.ignite,printed.includes('flammable object'))
     const versatile=printed.includes('if used with two hands')
     assert.equal(!!row.strike.twoHanded,versatile)
-    const single=versatile?printed.split(', or ')[0]+(printed.includes(', plus ')?' plus '+printed.split(', plus ')[1]:'.'):printed
+    assert.equal(!!row.strike.underwaterFire,printed.includes('Being underwater'))
+    assert.equal(!!row.strike.momentum,printed.includes('the pirate has Advantage'))
+    const single=printed.includes('the pirate has Advantage')?printed.split(', and the pirate')[0]+'.':versatile?printed.split(', or ')[0]+(printed.includes(', plus ')?' plus '+printed.split(', plus ')[1]:'.'):printed
     const timed=printed.includes(' next turn.')||printed.includes('next turn has Advantage')
     assert.equal(!!row.strike.timed,timed)
     const moving=printed.includes('straight toward')&&!printed.includes('pulls the target')
@@ -191,7 +193,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(hold.dc,parseInt(rider.split('escape DC ')[1]))
       assert.equal(!!hold.restrained,hit.includes('Restrained'))
       assert.equal(hold.parts,rider.includes('one of ten')?10:rider.includes('one of four')?4:rider.includes('one of two')?2:1)
-    }else if(rider&&!row.strike.ignite&&(!force||rider.includes('Prone'))){
+    }else if(rider&&!row.strike.underwaterFire&&!row.strike.ignite&&(!force||rider.includes('Prone'))){
       knockdowns++
       assert.ok(row.strike.prone)
       if(row.strike.prone.kind==='size') assert.equal(row.strike.prone.max,rider.split(' or smaller')[0].split(' ').at(-1))
@@ -294,8 +296,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
-  assert.deepEqual([simple,paired],edition==='2014'?[321,45]:[160,98])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[78,50,15,7,17]:[94,63,16,36,26])
+  assert.deepEqual([simple,paired],edition==='2014'?[321,45]:[161,98])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[78,50,15,7,17]:[95,63,16,36,26])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }

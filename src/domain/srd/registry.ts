@@ -121,6 +121,7 @@ export type Strike={
   venom?:{negate?:true,condition?:string,dc:number,count:number,sides:4|6|8|10|12}
   twoHanded?:Strike['components'][number]
   spellAttack?:true
+  momentum?:true,underwaterFire?:true
   displacement?:{max:typeof sizes[number]|null,feet:number,pull:boolean,fixed:boolean}
   ignite?:true,ignition?:'all'|'unattended'|'elementalFire'|'magminFire'
   timed?:{phase:'start'|'end',turn:'attacker'|'target'}&(

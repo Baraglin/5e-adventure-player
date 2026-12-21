@@ -1951,7 +1951,8 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const critical=status.has('Paralyzed')
       const frenzy=get(String(row.data.parent)).creature!.traits.frenzy
       const woundedTarget=state.units.b.health.hp<800
-      const attack={edition,id:'event/0/'+i+'/attack',faces:prone||critical||status.has('Blinded')||spec.openingRound||spec.advantageAgainstWounded&&woundedTarget||frenzy&&woundedTarget&&(modern||spec.reach)?[15,2]:[15]}
+      const priorRapier=modern&&i>0&&get(sequence[i-1]).name==='Rapier'&&get(String(row.data.parent)).name.startsWith('Pirate')
+      const attack={edition,id:'event/0/'+i+'/attack',faces:priorRapier||prone||critical||status.has('Blinded')||spec.openingRound||spec.advantageAgainstWounded&&woundedTarget||frenzy&&woundedTarget&&(modern||spec.reach)?[15,2]:[15]}
       const ordinary=spec.components.filter(x=>x.dice).map((x,j)=>({edition,id:'event/0/'+i+'/damage/'+j,
         faces:Array(x.dice!.count).fill(x.dice!.sides)}))
       const damage=critical?ordinary.map(d=>({...d,faces:d.faces.concat(d.faces)})):ordinary
@@ -2182,6 +2183,22 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const landed=creatureAttack(c,state,i,sight,swing,{...proof,
         save:spec.prone?.kind==='save'?{edition,id:'event/'+i+'/strength',faces:[spec.prone.dc-1]}:undefined})
       assert.equal(landed.kind,'hit')
+      if(spec.momentum){
+        const {a,b}=structuredClone(landed.frame.units)
+        assert(nextAttack(a,b,'b').advantage)
+        assert(!nextAttack(a,b,'b').advantage)
+        assert(!advance(landed.frame,0,true).units.a.effects.some(e=>e.kind==='momentum'))
+      }
+      if(!row.multi&&(spec.underwaterFire||get(action).name==='Burn')){
+        const wet=creatureAttack(c,state,i,sight,{...swing,submerged:true},proof)
+        assert.equal(wet.kind,'hit')
+        const fire=spec.underwaterFire?12:15
+        assert.equal(wet.frame.units.b.health.hp,hp-expected+(spec.underwaterFire?0:Math.ceil(fire/2)))
+        const resistant=creatureAttack(c,state,i,sight,{...swing,submerged:true,
+          defenses:{...defenses,Fire:{resistant:true,vulnerable:false,immune:false}}},proof)
+        assert.equal(resistant.kind,'hit')
+        assert.equal(resistant.frame.units.b.health.hp,hp-expected+Math.ceil(fire/2))
+      }
       if(get(action).name==='Touch'&&spec.ignition){
         if(modern) assert(landed.frame.units.b.burning)
         else{
@@ -2332,7 +2349,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
           state=landed.frame
           continue
         }
-        const objectHit=creatureAttack(c,scenery,i,sight,{...swing,target:'wall'},{attack:{...attack,faces:spec.openingRound?[15,2]:[15]},damage:ordinary})
+        const objectHit=creatureAttack(c,scenery,i,sight,{...swing,target:'wall'},{attack:{...attack,faces:priorRapier||spec.openingRound?[15,2]:[15]},damage:ordinary})
         assert.equal(objectHit.kind,'hit')
         const siege=get(String(row.data.parent)).creature!.traits.siege
         assert.equal(objectHit.frame.objects!.wall.hp,800-(baseDamage-(venom?venom.count*venom.sides:0))*(siege?2:1))

@@ -600,6 +600,11 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   let printed=match.at(-1)!
   const energyChoice=edition==='2014'&&printed.endsWith(' lightning or thunder damage (djinni’s choice)')
   if(energyChoice) printed=printed.replace(' lightning or thunder damage (djinni’s choice)',' lightning damage')
+  const steam='. Being underwater doesn’t grant Resistance to this Fire damage'
+  const pirate=', and the pirate has Advantage on the next attack roll it makes before the end of this turn'
+  const underwaterFire=edition==='2024'&&printed.endsWith(steam)
+  const momentum=edition==='2024'&&printed.endsWith(pirate)
+  if(underwaterFire||momentum) printed=printed.slice(0,-(momentum?pirate:steam).length)
   let displacement:Strike['displacement']
   const force=edition==='2024'?/\. If the target is a (Medium|Large|Huge) or smaller creature, the (?:balor|merrow|satyr|shambling mound|tough) (pulls|pushes) the target (up to )?(\d+) feet straight (toward|away from) itself(, and the target has the Prone condition)?$/.exec(printed):null
   if(force){
@@ -779,10 +784,10 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   const diminished=split?variant:undefined
   if(clause===mimic) components[0].heldCount=2
   assert(components.length<=2)
-  if(ignite) assert(components.some(c=>c.damage==='Fire'))
+  if(ignite||underwaterFire) assert(components.some(c=>c.damage==='Fire'))
   if(energyChoice) assert(components.length===2&&components[1].damage==='Lightning')
   return {...(poisonRider?{poisonRider}:{}),...(energyChoice?{energyChoice:true as const}:{}),...(thrown?{rangedDamage:variant}:{}),...(conditional?{alternateDamage:{when:hit.endsWith('Bloodied')?'bloodied':'advantage',
-    extra:hit.includes(', plus '),component:variant!}}:{}),...(rock?{recharge:6 as const}:{}),...(gore?{recharge:5 as const}:{}),...(charge?{charge}:{}),...(timed?{timed}:{}),...(spellAttack?{spellAttack:true as const}:{}),...(ignite?{ignite:true as const}:{}),...(matchFire?{ignition:matchFire[1]}:{}),...(displacement?{displacement}:{}),
+    extra:hit.includes(', plus '),component:variant!}}:{}),...(rock?{recharge:6 as const}:{}),...(gore?{recharge:5 as const}:{}),...(charge?{charge}:{}),...(timed?{timed}:{}),...(spellAttack?{spellAttack:true as const}:{}),...(ignite?{ignite:true as const}:{}),...(matchFire?{ignition:matchFire[1]}:{}),...(displacement?{displacement}:{}),...(momentum?{momentum:true as const}:{}),...(underwaterFire?{underwaterFire:true as const}:{}),
     ...(grip?{twoHanded:variant}:{}),...(venom?{venom}:{}),...(sameSpace?{sameSpace:true as const}:{}),...(diminished?{diminished}:{}),grapple,prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
     ...(clause===opening?{openingRound:true as const}:{}),
     ...(clause===hold||clause===bite||clause===mimic?{advantageOnHold:conditionIds.get('Grappled')!}:{}),

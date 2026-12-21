@@ -19,7 +19,7 @@ type Intent={
   // The caller authorizes the free second hand before selecting this grip.
   twoHanded?:boolean
   energy?:'Lightning'|'Thunder',charging?:boolean,attackerHealth?:Health,round?:number,heldByAttacker?:boolean,
-  halve?:{roundUp:number[]},id:string,attacker:string,sunlight?:boolean,bright?:boolean,form?:string,ranged?:{threatened:boolean},action:string,actor:Parameters<typeof attack>[1],
+  halve?:{roundUp:number[]},id:string,attacker:string,submerged?:boolean,sunlight?:boolean,bright?:boolean,form?:string,ranged?:{threatened:boolean},action:string,actor:Parameters<typeof attack>[1],
   allies:Parameters<typeof packAdvantage>[2],context:Parameters<typeof attack>[3],
   advantage:boolean,disadvantage:boolean,exhaustion:number,source:Parameters<typeof creatureDamage>[4],
   target:Target
@@ -140,7 +140,9 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
     const raw=adjusted[i]
     const flags=target.defenses[damage]
     if(!flags) throw Error('DEFENSE_CONTEXT')
-    const effects={...flags,resistant:flags.resistant||target.status.resistant}
+    if(intent.submerged!==undefined&&typeof intent.submerged!=='boolean') throw Error('SUBMERSION')
+    const effects={...flags,resistant:flags.resistant||target.status.resistant||
+      intent.submerged===true&&damage==='Fire'&&!spec.underwaterFire}
     const value=target.statblock?creatureDamage(catalog,target.statblock,damage,raw,traits.source,effects):
       execute(rules,index.edition,{...effects,op:'defenses',damage:raw}) as number
     amount=bounded(amount+value,0,2147483647)

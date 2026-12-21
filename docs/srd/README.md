@@ -188,3 +188,5 @@ Absorption requires a matching unconditional immunity in the same statblock. App
 When a strike displaces a target, the world supplies the legal endpoint and whether an obstruction curtailed movement. The attack checks the size cap, direction and distance, then releases out-of-reach holds. Hammer Throw can also move an object. Burn ignites creatures and flammable objects, including carried objects.
 
 Touch attacks preserve each source’s ignition exclusions and timing. Legacy Fire Elemental fire ticks at turn start, Magmin fire at turn end. The 2024 Magmin excludes worn or carried objects. Legacy object turns must supply the matching damage phase.
+
+Pirate Rapier advantage is spent on the next attack roll and expires at the current turn end. Pass submersion separately from independent resistance. Dragon Turtle Bite ignores only the former for its Fire component.
