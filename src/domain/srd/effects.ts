@@ -973,6 +973,25 @@ type StrikeCommand=Pick<StrikeIntent,'submerged'|'energy'|'twoHanded'|'ranged'|'
     displacement?:{to:Point,blocked:boolean},pushTo?:Point,actor:string,start?:string,followBite?:boolean,target:string,defenses:StrikeIntent['target']['defenses']
   }
 
+// Commit the rolled count before selecting any targets. Subsequent attacks
+// consume the persisted series exactly like a fixed-length Multiattack.
+export function rollSeries(c:Catalog,f:Frame,revision:number,actor:string,action:string,proof?:Evidence){
+  const t=new Transition(c,f,revision)
+  const attacker=t.get(actor).statblock
+  const row=resolveSource(c.index,c.index.edition,action,c.load)
+  if(!attacker||row.data.parent!==attacker||!row.repeat||f.series) throw Error('REPEAT_BINDING')
+  const {status,speed}=t.view(actor)
+  const {sides,attack}=row.repeat
+  const opened=beginSeries(c,f.battle,{actor,speed,incapacitated:status.incapacitated},attacker,attack,t.id)
+  const request={edition:c.index.edition,id:t.id+'/count',quantity:1,sides}
+  if(!proof) return {kind:'count',request} as const
+  if(proof.id!==request.id||proof.edition!==request.edition||proof.faces.length!==1) throw Error('COUNT_BINDING')
+  const count=bounded(proof.faces[0],1,sides)
+  t.frame.battle=opened.state
+  t.frame.series={...opened.series,remaining:Array<string>(count).fill(attack)}
+  return {kind:'resolved',frame:t.frame} as const
+}
+
 // Open once with the Action record. Remaining steps are selected only from
 // the stored sequence. Resolve a Shield interruption before requesting damage.
 export function creatureAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:StrikeCommand,

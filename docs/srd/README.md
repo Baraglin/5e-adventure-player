@@ -190,3 +190,5 @@ When a strike displaces a target, the world supplies the legal endpoint and whet
 Touch attacks preserve each source’s ignition exclusions and timing. Legacy Fire Elemental fire ticks at turn start, Magmin fire at turn end. The 2024 Magmin excludes worn or carried objects. Legacy object turns must supply the matching damage phase.
 
 Pirate Rapier advantage is spent on the next attack roll and expires at the current turn end. Pass submersion separately from independent resistance. Dragon Turtle Bite ignores only the former for its Fire component.
+
+The 2014 Violet Fungus commits its d4 count before target selection. Hits and misses each consume one stored Rotting Touch attempt.

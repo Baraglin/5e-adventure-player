@@ -189,7 +189,8 @@
     "elemental-burn-multiattack",
     "straight-creature-push-pull",
     "elemental-magmin-touch",
-    "pirate-rapier-underwater-bite"
+    "pirate-rapier-underwater-bite",
+    "rolled-fungus-series"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -295,7 +296,7 @@
           "magicItem": 32,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 1015,
+          "creaturePart": 1016,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -309,11 +310,11 @@
           "spell": 48,
           "magicItem": 32,
           "resistanceOption": 30,
-          "creaturePart": 1015,
+          "creaturePart": 1016,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1483,
+        "verifiedRows": 1484,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -372,7 +373,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "bb799f39855c7fac07df25091ac8145de00bb1a5a0fd30b6b0f249e930db632f"
+        "sourceCoverage": "6204e98a56b61b6a52f72d2862e333af45f655e9991deb9d5c12132d74ac7326"
       },
       "pages": 403,
       "differingPages": [
@@ -439,13 +440,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1483,
+      "verifiedCompleteEntries": 1484,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "0f6916c5cfcbb78b5edf0b09ea2aab1eba67674067e62ca6d5879773a1a55f85",
-          "indexBytes": 1517237,
-          "partitionBytes": 3545915
+          "digest": "7f8889d121e62738c14f6227edd9e677a64dac408d6862c05cd25c068e820a9d",
+          "indexBytes": 1517320,
+          "partitionBytes": 3545972
         },
         "bytes": 7899,
         "normalized": 4370,

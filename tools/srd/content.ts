@@ -450,6 +450,15 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     const owner=rows.get(String(row.data.parent))
     assert(owner?.category==='statblock')
     const parts=(owner.data.parts as string[]).map(k=>compiled(rows.get(k)!))
+    if(edition==='2014'&&lines.slice(...row.span).join(' ')==='Multiattack. The fungus makes 1d4 Rotting Touch attacks.'){
+      const strikes=parts.filter(p=>p.name==='Rotting Touch'&&p.strike)
+      assert.equal(strikes.length,1)
+      const attack=strikes[0].id
+      put(index.dependencies,row.id,attack)
+      put(index.reverse,attack,row.id)
+      groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,repeat:{sides:4,attack}}
+      continue
+    }
     const dragon=edition==='2014'&&lines.slice(...row.span).join(' ').replace(/- (?=[a-z])/g,'')===
       'Multiattack. The dragon can use its Frightful Presence. It then makes three attacks: one with its bite and two with its claws.'
     let multi:SourceRow['multi'],openingPresence:string|undefined,alternateSeries:string[]|undefined

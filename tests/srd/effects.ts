@@ -25,7 +25,7 @@ import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {deathThroes,saveHit,deathGlare,teleportBurst,holyBurst,clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
-import {splashWater,douseElemental,contactHeat,burnObject,extinguish,heartProfile,damageHeart,mummyReturn,rebuildBody,timedReturn,preventReturn,planarRestoration,checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
+import {rollSeries,splashWater,douseElemental,contactHeat,burnObject,extinguish,heartProfile,damageHeart,mummyReturn,rebuildBody,timedReturn,preventReturn,planarRestoration,checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 import {opportunity,initiative} from '../../src/domain/srd/combat.ts'
 
@@ -1158,6 +1158,40 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         }
       }
       verified.set(row.id,'teleport')
+    }
+    if(row.repeat){
+      assert(!modern)
+      assert.equal(get(row.repeat.attack).name,'Rotting Touch')
+      assert(index.dependencies[id].includes(row.repeat.attack))
+      const start=structuredClone(base)
+      start.units.a.statblock=String(row.data.parent)
+      start.units.b.position=[5,0,0]
+      start.units.b.armor=10
+      const request=rollSeries(c,start,0,'a',id)
+      assert.deepEqual(request,{kind:'count',request:{edition,id:'event/0/count',quantity:1,sides:4}})
+      const begin=(n:number)=>rollSeries(c,start,0,'a',id,{edition,id:'event/0/count',faces:[n]})
+      assert.throws(()=>begin(0))
+      assert.throws(()=>begin(5))
+      for(const count of [1,2,3,4]){
+        const opening=begin(count)
+        assert(opening.kind==='resolved')
+        let frame=opening.frame
+        assert(!frame.battle.action)
+        assert.throws(()=>rollSeries(c,frame,1,'a',id),/REPEAT_BINDING/)
+        const swing={...move,action:row.repeat.attack}
+        for(let i=0;i<count;i++){
+          assert.equal(frame.series?.remaining.length,count-i)
+          const proof={attack:{edition,id:'event/0/'+i+'/attack',faces:[i===0?1:12]},
+            damage:i===0?undefined:[{edition,id:'event/0/'+i+'/damage/0',faces:[4]}]}
+          const out=creatureAttack(c,frame,frame.revision,sight,swing,proof)
+          assert(out.kind==='hit'||out.kind==='miss')
+          frame=out.frame
+        }
+        assert.equal(frame.units.b.health.hp,30-(count-1)*4)
+        assert(!frame.series)
+        assert.throws(()=>creatureAttack(c,frame,frame.revision,sight,swing),/SERIES/)
+      }
+      verified.set(id,'rollSeries')
     }
     if(row.trait){
       const creature=structuredClone(base)
