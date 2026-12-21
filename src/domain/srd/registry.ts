@@ -128,6 +128,7 @@ export type Strike={
     {kind:'condition',ids:string[],blocksHealing?:true}|{kind:'marked'|'sapped'|'immobile'|'noReaction'|'slow'})
   spikes?:{capacity:number,source:string}
   rangedDamage?:Strike['components'][number]
+  tripleCritical?:true
   energyChoice?:true
   recharge?:5|6
   alternateDamage?:{when:'advantage'|'bloodied',extra:boolean,component:Strike['components'][number]}

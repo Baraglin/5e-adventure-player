@@ -193,6 +193,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     const conditional=/, (?:plus|or) .+ if (?:the chimera had Advantage|the attack roll had Advantage|the target is Bloodied)/.test(primary)
     assert.equal(Boolean(row.strike.alternateDamage),conditional)
     const [main,rider]=(conditional?primary.split(', ')[0]+'.':primary).slice(0,-1).replace('damage, and the target has the Grappled condition','damage. The target has the Grappled condition').replace('damage, and the target is grappled','damage. The target is grappled').split('. ')
+    const triple=printed.includes("rolls damage dice three times")
+    assert.equal(!!row.strike.tripleCritical,triple)
     const parts=main.replace(/—or .*?—plus /,' plus ').split(' plus ')
     if(edition==='2014'&&hit.includes('escape DC')){
       grips++
@@ -209,7 +211,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(hold.dc,parseInt(rider.split('escape DC ')[1]))
       assert.equal(!!hold.restrained,hit.includes('Restrained'))
       assert.equal(hold.parts,rider.includes('one of ten')?10:rider.includes('one of four')?4:rider.includes('one of two')?2:1)
-    }else if(rider&&!row.strike.underwaterFire&&!row.strike.ignite&&(!force||rider.includes('Prone'))){
+    }else if(rider&&!triple&&!row.strike.underwaterFire&&!row.strike.ignite&&(!force||rider.includes('Prone'))){
       knockdowns++
       assert.ok(row.strike.prone)
       if(row.strike.prone.kind==='size') assert.equal(row.strike.prone.max,rider.split(' or smaller')[0].split(' ').at(-1))
@@ -271,7 +273,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
         let raw=parseInt(part)
         if(body){
           const [count,sides,delta]=body.match(/\d+/g)!.map(Number)
-          const quantity=face===20?count*2:count
+          const quantity=face===20?count*(triple?3:2):count
           damage.push({id:'a/damage/'+damage.length,edition,faces:Array(quantity).fill(sides)})
           const modifier=(delta??0)*(/[−–-]/.test(body)?-1:1)
           raw=quantity*sides+modifier

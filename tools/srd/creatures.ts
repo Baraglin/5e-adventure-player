@@ -598,6 +598,9 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   if(row.name.includes('(')&&!restriction&&!renamed&&!gore&&!rock) return
   const components:Strike['components']=[]
   let printed=match.at(-1)!
+  const exception=". If the balor scores a critical hit, it rolls damage dice three times, instead of twice"
+  const tripleCritical=edition==="2014"&&row.name==="Longsword"&&printed.endsWith(exception)
+  if(tripleCritical) printed=printed.slice(0,-exception.length)
   const energyChoice=edition==='2014'&&printed.endsWith(' lightning or thunder damage (djinni’s choice)')
   if(energyChoice) printed=printed.replace(' lightning or thunder damage (djinni’s choice)',' lightning damage')
   const steam='. Being underwater doesn’t grant Resistance to this Fire damage'
@@ -786,7 +789,7 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   assert(components.length<=2)
   if(ignite||underwaterFire) assert(components.some(c=>c.damage==='Fire'))
   if(energyChoice) assert(components.length===2&&components[1].damage==='Lightning')
-  return {...(poisonRider?{poisonRider}:{}),...(energyChoice?{energyChoice:true as const}:{}),...(thrown?{rangedDamage:variant}:{}),...(conditional?{alternateDamage:{when:hit.endsWith('Bloodied')?'bloodied':'advantage',
+  return {...(tripleCritical?{tripleCritical:true as const}:{}),...(poisonRider?{poisonRider}:{}),...(energyChoice?{energyChoice:true as const}:{}),...(thrown?{rangedDamage:variant}:{}),...(conditional?{alternateDamage:{when:hit.endsWith('Bloodied')?'bloodied':'advantage',
     extra:hit.includes(', plus '),component:variant!}}:{}),...(rock?{recharge:6 as const}:{}),...(gore?{recharge:5 as const}:{}),...(charge?{charge}:{}),...(timed?{timed}:{}),...(spellAttack?{spellAttack:true as const}:{}),...(ignite?{ignite:true as const}:{}),...(matchFire?{ignition:matchFire[1]}:{}),...(displacement?{displacement}:{}),...(momentum?{momentum:true as const}:{}),...(underwaterFire?{underwaterFire:true as const}:{}),
     ...(grip?{twoHanded:variant}:{}),...(venom?{venom}:{}),...(sameSpace?{sameSpace:true as const}:{}),...(diminished?{diminished}:{}),grapple,prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
     ...(clause===opening?{openingRound:true as const}:{}),

@@ -96,8 +96,9 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
     const {count,sides,modifier}=component.dice!
     const evidence=proof?.damage?.[i]
     if(proof?.damage&&!evidence) throw Error('DAMAGE_EVIDENCE')
+    const triple=roll.critical&&spec.tripleCritical
     const result=execute(rules,index.edition,{op:'damageDice',id:id+'/damage/'+i,
-      critical:roll.critical,modifier,pool:[{count:held?component.heldCount??count:count,sides},...(i===0&&charge?.extra?[charge.extra]:[])]},evidence)
+      critical:roll.critical&&!triple,modifier,pool:[{count:triple?3*count:held?component.heldCount??count:count,sides},...(i===0&&charge?.extra?[charge.extra]:[])]},evidence)
     if(typeof result==='number') amounts.push(result)
     else pending.push(result)
   }
