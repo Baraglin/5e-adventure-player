@@ -443,14 +443,28 @@ export function deathGlare(c:Catalog,f:Frame,revision:number,actor:string,action
 }
 
 export function holyBurst(c:Catalog,f:Frame,revision:number,actor:string,action:string,center:Point,
-  world:Pick<Sight,'visible'|'clear'>&{enemy:(actor:string,target:string)=>boolean},responses:ReadonlyMap<string,Response>,damage?:Evidence){
+  world:Pick<Sight,'visible'|'clear'>&{enemy:(actor:string,target:string)=>boolean},responses:ReadonlyMap<string,Response>,damage?:Evidence,start?:string){
   const t=new Transition(c,f,revision)
   const row=resolveSource(c.index,'2024',action,c.load)
   const spec=row.holyBurst
   const u=t.get(actor)
   if(!spec||row.data.parent!==u.statblock||distance(u.position,center)>spec.range||
     t.view(actor).status.has('Blinded')||!world.visible(actor,center)) throw Error('HOLY_BURST')
-  t.action(actor,'action')
+  if(start!==undefined){
+    if(f.series) throw Error('SERIES')
+    const {status,speed}=t.view(actor)
+    const opened=beginSeries(c,f.battle,{actor,speed,incapacitated:status.incapacitated},u.statblock!,start,t.id,action)
+    if(opened.series.remaining.length!==2||!opened.series.remaining.every(slot=>slot===action))
+      throw Error('BURST_SERIES')
+    t.frame.battle=opened.state
+    t.frame.series={...opened.series,step:1,remaining:[action]}
+  }else if(f.series){
+    const s=f.series
+    if(s.owner!==actor||s.attacker!==u.statblock||s.round!==f.battle.round||f.battle.action||
+      f.battle.actors[f.battle.current].id!==actor||t.view(actor).status.incapacitated||
+      s.remaining.length!==1||s.remaining[0]!==action) throw Error('BURST_SERIES')
+    delete t.frame.series
+  }else t.action(actor,'action')
   return impact(t,{ability:'Dex',dc:spec.dc,count:7,sides:6,damage:'Radiant'},false,
     (id,p)=>actor!==id&&distance(center,p)<=spec.radius&&world.clear(center,p)&&world.enemy(actor,id),responses,damage)
 }

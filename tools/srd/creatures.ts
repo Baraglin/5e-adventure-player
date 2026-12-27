@@ -611,6 +611,11 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   const momentum=edition==='2024'&&printed.endsWith(pirate)
   if(underwaterFire||momentum) printed=printed.slice(0,-(momentum?pirate:steam).length)
   let displacement:Strike['displacement']
+  const hook='. If the target is a Huge or smaller creature, it must succeed on a Strength contest against the merrow or be pulled up to 20 feet toward the merrow'
+  if(edition==='2014'&&row.name==='Harpoon'&&printed.endsWith(hook)){
+    displacement={max:'Huge',feet:20,pull:true,fixed:false,strengthContest:true}
+    printed=printed.slice(0,-hook.length)
+  }
   const turtle='pushed up to 10 feet away from the dragon turtle and knocked prone'
   if(edition==='2014'&&row.name==='Tail'&&printed.endsWith(turtle)){
     displacement={max:null,feet:10,pull:false,fixed:false,onFailedSave:true}

@@ -60,7 +60,7 @@ export type Unit={
 }
 export type Frame={tunnels?:{from:Point,to:Point,diameter:10}[],flameEntries?:string[],contact?:{source:string,target:string},raisedHoods?:string[],pounce?:{actor:string,target:string,action:string},chargeTargets?:string[],run?:{actor:string,from:Point},slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
   light?:{instance:string,hand?:'left'|'right'}[],extra?:boolean},loadedShots?:string[],landings?:{weapon:string,actor:string,at:Point,hp?:number}[],bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
-export type Sight={bright?:(position:Point)=>boolean,sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
+export type Sight={flying?:(actor:string)=>boolean,bright?:(position:Point)=>boolean,sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
 
 export function unit(frame:Frame,key:string){
@@ -967,9 +967,10 @@ export function cover(value:number){
   return value
 }
 type StrikeIntent=Parameters<typeof nextStrike>[3]
-type StrikeCommand=Pick<StrikeIntent,'submerged'|'energy'|'twoHanded'|'ranged'|'action'|'allies'|'advantage'|'disadvantage'|'source'>&
+type StrikeCommand={substitute?:{replace:string}}&Pick<StrikeIntent,'submerged'|'energy'|'twoHanded'|'ranged'|'action'|'allies'|'advantage'|'disadvantage'|'source'>&
   Pick<Contest,'againstGrappler'|'againstCharmer'|'fearVisible'|'canSeeInvisible'|'coverAC'>&{
     // The world supplies an unobstructed endpoint, including any terrain restriction.
+    pull?:{active:Omit<CheckInput,'modifier'>,passive:CheckInput},
     blade?:Parameters<typeof beginSeries>[8],displacement?:{to:Point,blocked:boolean},pushTo?:Point,actor:string,start?:string,followBite?:boolean,target:string,defenses:StrikeIntent['target']['defenses']
   }
 
@@ -1006,7 +1007,7 @@ export function creatureAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd
   if(cmd.start!==undefined){
     if(state.series) throw Error('SERIES')
     const opened=beginSeries(c,state.battle,{actor,speed:a.speed,incapacitated:false},
-      caster.statblock,cmd.start,t.id,action,!!cmd.ranged,cmd.blade)
+      caster.statblock,cmd.start,t.id,cmd.substitute?.replace??action,!!cmd.ranged,cmd.blade)
     state.battle=opened.state
     state.series=opened.series
   }
@@ -1088,6 +1089,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     defenderDodging:state.battle.actors.find(x=>x.id===target)?.dodging??false}
   const attackRow=resolveSource(c.index,c.index.edition,cmd.action,c.load)
   const spec=attackRow.strike
+  if(cmd.pull&&!spec?.displacement?.strengthContest) throw Error('UNREQUESTED_CONTEST')
   if(cmd.displacement&&!spec?.displacement) throw Error('UNREQUESTED_DISPLACEMENT')
   if(attackRow.name==='Tail'&&victim?.effects.some(e=>e.kind==='condition'&&e.owner===actor&&e.hold&&(spec?.excludesOwnGrapple||e.hold.exclusion==='tail')))
     throw Error('HELD_TARGET')
@@ -1125,7 +1127,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
       !!victim&&sizes.indexOf(victim.size!)<=sizes.indexOf(spec.prone.max))
   }
   if(cmd.followBite&&(!spec?.followBite||!charging)) throw Error('FOLLOW_BITE')
-  const intent:StrikeIntent={...cmd,charging,attackerHealth:caster.health,round:state.battle.round,
+  const intent:StrikeIntent={...cmd,substitute:cmd.substitute?{replace:cmd.substitute.replace,flying:sight.flying?.(actor)}:undefined,charging,attackerHealth:caster.health,round:state.battle.round,
     heldByAttacker:!!victim?.effects.some(e=>e.kind==='condition'&&e.hold&&e.owner===actor&&e.id===spec?.advantageOnHold),
     advantage:cmd.advantage||extra.advantage,halve:undefined,sunlight:sight.sunlit?.(caster.position),bright:sight.bright?.(caster.position),form:caster.form,context,actor:a.status,exhaustion:caster.exhaustion,
     disadvantage:cmd.disadvantage||extra.disadvantage||blurred(c,sight,actor,target,victim)||caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target),
@@ -1205,13 +1207,26 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
       const {max,feet,fixed,pull}=spec.displacement
       if(max&&victim&&(!victim.size||!sizes.includes(victim.size))) throw Error('SIZE')
       if(!max||victim&&sizes.indexOf(victim.size!)<=sizes.indexOf(max)){
-        if(!cmd.displacement) throw Error('DISPLACEMENT_CHOICE')
-        const {to,blocked}=cmd.displacement
-        const moved=distance(position,to)
-        const delta=distance(caster.position,to)-distance(caster.position,position)
-        if(typeof blocked!=='boolean'||moved>feet||fixed&&moved<feet&&!blocked||
-          Math.abs(delta-(pull?-moved:moved))>1e-8) throw Error('DISPLACEMENT')
-        shift=to
+        let moves=true
+        if(spec.displacement.strengthContest){
+          if(!cmd.pull||!victim) throw Error('STR_CONTEST')
+          const strength=(block:string)=>(resolveSource(c.index,'2014',block,c.load).data.abilities as
+            {Str:{modifier:number}}).Str.modifier
+          const outcome=contest(t,actor,target,{...cmd.pull.active,modifier:strength(caster.statblock!)},
+            victim.statblock?{...cmd.pull.passive,modifier:strength(victim.statblock)}:cmd.pull.passive)
+          if(outcome.kind==='roll') return outcome
+          if(typeof outcome.success!=='boolean') throw Error('CONTEST')
+          moves=outcome.success
+        }
+        if(moves){
+          if(!cmd.displacement) throw Error('DISPLACEMENT_CHOICE')
+          const {to,blocked}=cmd.displacement
+          const moved=distance(position,to)
+          const delta=distance(caster.position,to)-distance(caster.position,position)
+          if(typeof blocked!=='boolean'||moved>feet||fixed&&moved<feet&&!blocked||
+            Math.abs(delta-(pull?-moved:moved))>1e-8) throw Error('DISPLACEMENT')
+          shift=to
+        }
       }
     }
     if(obj){

@@ -122,7 +122,7 @@ export type Strike={
   twoHanded?:Strike['components'][number]
   spellAttack?:true
   momentum?:true,underwaterFire?:true
-  displacement?:{max:typeof sizes[number]|null,feet:number,pull:boolean,fixed:boolean,onFailedSave?:true}
+  displacement?:{max:typeof sizes[number]|null,feet:number,pull:boolean,fixed:boolean,onFailedSave?:true,strengthContest?:true}
   ignite?:true,ignition?:'all'|'unattended'|'elementalFire'|'magminFire'
   timed?:{phase:'start'|'end',turn:'attacker'|'target'}&(
     {kind:'condition',ids:string[],blocksHealing?:true}|{kind:'marked'|'sapped'|'immobile'|'noReaction'|'slow'})
@@ -204,6 +204,7 @@ export type SourceRow = {
   breath?:Breath&{requiresFreeJaws?:true,recharge:5|6,steam:boolean,slow:boolean}
   followOnHit?:string
   differentTargets?:true
+  strikeSwap?:{action:string,flying:boolean}
   breathSwap?:{action:string,eligible:string[],cost:1|2}
   alternateSeries?:string[]
   extraBlade?:string

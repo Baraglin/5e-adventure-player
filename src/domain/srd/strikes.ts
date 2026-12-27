@@ -157,7 +157,7 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
 }
 
 type Battle=Parameters<typeof turn>[1]
-type Series={followOnHit?:string,differentTargets?:true,previousTarget?:string,breathSwap?:import('./registry.ts').SourceRow['breathSwap'],alternative?:string[],oneHanded?:true,mode?:'melee'|'ranged',distinct?:true,requiredTarget?:string,owner:string,round:number,attacker:string,remaining:(string|readonly string[])[],id:string,step:number}
+type Series={strikeSwap?:import('./registry.ts').SourceRow['strikeSwap'],followOnHit?:string,differentTargets?:true,previousTarget?:string,breathSwap?:import('./registry.ts').SourceRow['breathSwap'],alternative?:string[],oneHanded?:true,mode?:'melee'|'ranged',distinct?:true,requiredTarget?:string,owner:string,round:number,attacker:string,remaining:(string|readonly string[])[],id:string,step:number}
 
 // One attack action, one or more individually targeted rolls. Persist this
 // series with the battle. Interruptions resume against current target state.
@@ -169,7 +169,7 @@ export function beginSeries(catalog:Catalog,battle:Battle,context:Parameters<typ
   const shared=row.alternateSeries?.some(key=>row.multi?.includes(key))
   const secondary=row.meleeSequence==='alternative'?ranged:!shared&&first&&row.alternateSeries?.includes(first)
   const selected=secondary?row.alternateSeries:row.multi
-  const series:Series={...(row.followOnHit?{followOnHit:row.followOnHit}:{}),...(row.differentTargets?{differentTargets:true as const}:{}),...(row.breathSwap?{breathSwap:row.breathSwap}:{}),...(shared?{alternative:row.alternateSeries}:{}),...(row.meleeSequence?{mode:secondary?'ranged' as const:'melee' as const}:{}),
+  const series:Series={...(row.strikeSwap?{strikeSwap:row.strikeSwap}:{}),...(row.followOnHit?{followOnHit:row.followOnHit}:{}),...(row.differentTargets?{differentTargets:true as const}:{}),...(row.breathSwap?{breathSwap:row.breathSwap}:{}),...(shared?{alternative:row.alternateSeries}:{}),...(row.meleeSequence?{mode:secondary?'ranged' as const:'melee' as const}:{}),
     ...(row.meleeSequence==='distinct'?{distinct:true as const}:{}),id,attacker,owner:context.actor,round:battle.round,remaining:selected?.slice()??[action],step:0}
   if(blade!==undefined){
     if(!row.extraBlade||typeof blade.drawn!=='boolean'||typeof blade.use!=='boolean'||blade.use&&!blade.drawn)
@@ -181,15 +181,19 @@ export function beginSeries(catalog:Catalog,battle:Battle,context:Parameters<typ
 }
 
 export function nextStrike(catalog:Catalog,battle:Battle,series:Series,
-  intent:Omit<Intent,'attacker'|'id'>,proof?:Proof){
+  intent:Omit<Intent,'attacker'|'id'>&{substitute?:{replace:string,flying?:boolean}},proof?:Proof){
   if(battle.source!==catalog.index.source||battle.round!==series.round||battle.action||
     battle.actors[battle.current].id!==series.owner||!series.remaining.length) throw Error('SERIES')
   if(series.oneHanded&&intent.twoHanded) throw Error('GRIP')
   if(series.differentTargets&&series.previousTarget===intent.target.id) throw Error('SAME_TARGET')
   if(series.requiredTarget&&series.requiredTarget!==intent.target.id) throw Error('FOLLOW_TARGET')
+  const swap=intent.substitute
+  if(swap&&(!series.strikeSwap||series.strikeSwap.action!==intent.action||
+      series.strikeSwap.flying&&swap.flying!==true)) throw Error('STRIKE_SWAP')
+  const spent=swap?swap.replace:intent.action
   const position=series.remaining.findIndex(slot=>typeof slot==='string'?
-    slot===intent.action:slot.includes(intent.action))
-  const alternate=series.alternative?.indexOf(intent.action)??-1
+    slot===spent:slot.includes(spent))
+  const alternate=series.alternative?.indexOf(spent)??-1
   if(position<0&&alternate<0||series.mode&&!!intent.ranged!==(series.mode==='ranged')) throw Error('ACTION_BINDING')
   const result=strike(catalog,{...intent,round:battle.round,attacker:series.attacker,id:series.id+'/'+series.step},proof)
   if(result.kind==='attack'||result.kind==='damage') return {result,series}
@@ -200,6 +204,11 @@ export function nextStrike(catalog:Catalog,battle:Battle,series:Series,
   if(series.distinct) for(const [i,slot] of remaining.entries()){
     if(typeof slot==='string') throw Error('DISTINCT_SLOT')
     remaining[i]=slot.filter(id=>id!==intent.action)
+  }
+  if(swap){
+    const next={...series,remaining,alternative,step:series.step+1}
+    delete next.strikeSwap
+    return {result,series:next}
   }
   if(series.followOnHit&&result.kind==='hit'){
     remaining.push(series.followOnHit)

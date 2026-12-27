@@ -488,7 +488,29 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       text==='multiattack. the chimera makes one ram attack, one bite attack, and one claw attack. it can replace the claw attack with a use of fire breath if available.'
     const differentTargets=edition==='2014'&&text==='multiattack. the tyrannosaurus makes two attacks: one with its bite and one with its tail. it can’t make both attacks against the same target.'
     let followOnHit:string|undefined
-    if(edition==='2014'&&text==='multiattack. the grick makes one attack with its tentacles. if that attack hits, the grick can make one beak attack against the same target.'){
+    let strikeSwap:SourceRow['strikeSwap']
+    if(edition==='2014'&&text==='multiattack. the merrow makes two attacks: one with its bite and one with its claws or harpoon.'){
+      const bite=strikeId('bite'),claws=strikeId('claws'),hook=strikeId('harpoon')
+      assert(bite&&claws&&hook)
+      multi=[bite,[claws,hook]]
+    }else if(edition==='2024'&&text==='multiattack. the planetar makes three radiant sword attacks or uses holy burst twice.'){
+      const sword=strikeId('radiant sword')
+      const burst=parts.filter(p=>p.name==='Holy Burst'&&p.data.section==='Actions')
+      assert(sword&&burst.length===1)
+      multi=[sword,sword,sword]
+      alternateSeries=[burst[0].id,burst[0].id]
+    }else if(edition==='2014'&&text==='multiattack. the wyvern makes two attacks: one with its bite and one with its stinger. while flying, it can use its claws in place of one other attack.'){
+      const bite=strikeId('bite'),sting=strikeId('stinger'),claws=strikeId('claws')
+      assert(bite&&sting&&claws)
+      multi=[bite,sting]
+      strikeSwap={action:claws,flying:true}
+    }else if(edition==='2014'&&text==='multiattack. the drider makes three attacks, either with its longsword or its longbow. it can replace one of those attacks with a bite attack.'){
+      const bite=strikeId('bite'),sword=strikeId('longsword'),bow=strikeId('longbow')
+      assert(bite&&sword&&bow)
+      multi=[sword,sword,sword]
+      alternateSeries=[bow,bow,bow]
+      strikeSwap={action:bite,flying:false}
+    }else if(edition==='2014'&&text==='multiattack. the grick makes one attack with its tentacles. if that attack hits, the grick can make one beak attack against the same target.'){
       const tentacles=strikeId('tentacles')
       followOnHit=strikeId('beak')
       assert(tentacles&&followOnHit)
@@ -598,8 +620,8 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       multi=[bite[0].id,claw[0].id,claw[0].id]
     }else multi=compileMulti(row,lines,parts)
     if(!multi) continue
-    groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,multi,...(followOnHit?{followOnHit}:{}),...(differentTargets?{differentTargets:true as const}:{}),...(breathSwap?{breathSwap}:{}),...(extraBlade?{extraBlade}:{}),...(meleeSequence?{meleeSequence}:{}),...(alternateSeries?{alternateSeries}:{}),...(openingPresence?{openingPresence}:{})}
-    for(const key of new Set([...multi.flat(),...alternateSeries??[],...(followOnHit?[followOnHit]:[]),...(breathSwap?[breathSwap.action]:[])])){
+    groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,multi,...(strikeSwap?{strikeSwap}:{}),...(followOnHit?{followOnHit}:{}),...(differentTargets?{differentTargets:true as const}:{}),...(breathSwap?{breathSwap}:{}),...(extraBlade?{extraBlade}:{}),...(meleeSequence?{meleeSequence}:{}),...(alternateSeries?{alternateSeries}:{}),...(openingPresence?{openingPresence}:{})}
+    for(const key of new Set([...multi.flat(),...alternateSeries??[],...(strikeSwap?[strikeSwap.action]:[]),...(followOnHit?[followOnHit]:[]),...(breathSwap?[breathSwap.action]:[])])){
       put(index.dependencies,row.id,key)
       put(index.reverse,key,row.id)
     }

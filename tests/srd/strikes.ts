@@ -46,7 +46,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       if(row.alternateSeries){
         const alternate=row.alternateSeries
         const turtle=printed.includes('in place of its two claw attacks')
-        assert.equal(alternate.length,turtle||row.meleeSequence==='alternative'?2:qty)
+        assert.equal(alternate.length,printed.includes('holy burst twice')||turtle||row.meleeSequence==='alternative'?2:qty)
         if(turtle){
           const [bite,tail]=alternate
           const claw=row.multi[1] as string
@@ -88,7 +88,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
               assert(swapped.series.remaining.every(k=>k===slot[0]))
             }
           }else if(text.includes('erinyes')) assert.deepEqual(names,['longsword','longbow'])
-          else if(text.includes('merrow')) assert.deepEqual(names,['bite','claw','harpoon'])
+          else if(text.includes('merrow')) assert.deepEqual(names,edition==='2014'?['claws','harpoon']:['bite','claw','harpoon'])
           else assert.deepEqual(names,printed.split('using ')[1].split(' in any')[0].split(/ and | or /))
           for(const k of slot){
             assert.ok(index.dependencies[row.id].includes(k))
@@ -133,7 +133,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     assert.equal(!!row.strike.timed,timed)
     const moving=printed.includes('straight toward')&&!printed.includes('pulls the target')
     const force=/ (pulls|pushes) the target (up to )?(\d+) feet/.exec(printed)
-    assert.equal(!!row.strike.displacement,printed.includes('away from the dragon turtle')||!!force||printed.includes('pushed up to 15 feet straight away'))
+    assert.equal(!!row.strike.displacement,printed.includes('Strength contest')||printed.includes('away from the dragon turtle')||!!force||printed.includes('pushed up to 15 feet straight away'))
     if(force){
       assert.equal(row.strike.displacement!.feet,Number(force[3]))
       assert.equal(row.strike.displacement!.pull,force[1]==='pulls')
@@ -238,7 +238,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(hold.dc,parseInt(rider.split('escape DC ')[1]))
       assert.equal(!!hold.restrained,hit.includes('Restrained'))
       assert.equal(hold.parts,rider.includes('one of ten')?10:rider.includes('one of four')?4:rider.includes('one of two')?2:1)
-    }else if(rider&&!triple&&!row.strike.underwaterFire&&!row.strike.ignite&&(!force||rider.includes('Prone'))){
+    }else if(rider&&!printed.includes('Strength contest')&&!triple&&!row.strike.underwaterFire&&!row.strike.ignite&&(!force||rider.includes('Prone'))){
       knockdowns++
       assert.ok(row.strike.prone)
       if(row.strike.prone.kind==='size') assert.equal(row.strike.prone.max,rider.split(' or smaller')[0].split(' ').at(-1))
@@ -342,7 +342,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     }
   }
   assert.deepEqual([simple,paired],edition==='2014'?[321,45]:[161,98])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[101,51,16,10,17]:[105,63,16,36,26])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[104,52,17,10,17]:[106,63,16,36,26])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }
