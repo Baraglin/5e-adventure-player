@@ -194,6 +194,8 @@ export type SourceRow = {
   saveHit?:{dc:number,count:number,bonus:number}&(
     {kind:'trample',sides:10}|{kind:'pummel',sides:6}|{kind:'lightning',sides:10})
   glare?:{dc:11,range:30}&({mutual:true}|{mutual:false,recharge:5,threshold:20})
+  shape?:{cost:'action'|'bonus',natural:'Tiny'|'Medium'|'Large',reverts:boolean,original:string,changesGlaive:boolean,
+    seenOnly:boolean,animalProfile:boolean,losesFlight:boolean,forms:[string,'Tiny'|'Small'|'Medium'|'Large',Record<'walk'|'fly'|'swim'|'climb'|'burrow',number>?][]}
   agility?:true
   holyBurst?:{range:120,radius:20,dc:20}
   legendary?:{cost:number,flash?:'arrival'|'departure',wing?:{radius:number,dc:number,bonus:number,prone:string},skill?:string,attack?:string,move:boolean}

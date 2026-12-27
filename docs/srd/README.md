@@ -206,3 +206,5 @@ Multiattack tracks fixed and interchangeable slots. The 2014 Tyrannosaurus must 
 The legacy Drider can exchange one declared weapon slot for Bite. Wyvern Claws require flight confirmed by the world at substitution time. A legacy Merrow’s Harpoon pulls Huge or smaller creatures only on a winning Strength contest. A tie preserves position. The 2024 Planetar commits either three sword attacks or two independently targeted Holy Bursts.
 
 Legacy weapon damage uses the Oni’s current form size and the Duergar’s world-confirmed enlargement status. Missing context fails closed. A cramped space can limit the Duergar’s size without removing the additional weapon die. These bindings cover the attacks only.
+
+Shape actions keep the original statblock and apply the printed size, equipment, movement and armor exceptions. Legacy Doppelganger likenesses require world-confirmed prior sight. Legacy Wererat and Weretiger animal sizes come from the Giant Rat and Tiger entries. Their hybrids retain Medium size because no different hybrid size is specified. Legacy death reversion is explicit. Vampire forms remain outside this binding.

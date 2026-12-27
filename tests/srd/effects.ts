@@ -25,7 +25,7 @@ import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {deathThroes,saveHit,deathGlare,teleportBurst,holyBurst,clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
-import {rollSeries,splashWater,douseElemental,contactHeat,burnObject,extinguish,heartProfile,damageHeart,mummyReturn,rebuildBody,timedReturn,preventReturn,planarRestoration,checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
+import {changeShape,rollSeries,splashWater,douseElemental,contactHeat,burnObject,extinguish,heartProfile,damageHeart,mummyReturn,rebuildBody,timedReturn,preventReturn,planarRestoration,checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
 import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 import {opportunity,initiative} from '../../src/domain/srd/combat.ts'
 
@@ -1040,6 +1040,83 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.equal(victim.health.hp,hp)
       }
       verified.set(id,'deathGlare')
+    }
+    if(row.shape){
+      const start=structuredClone(base)
+      const block=String(row.data.parent)
+      const name=get(block).name
+      const natural=name==='Oni'?'Large':['Imp','Quasit'].includes(name)?'Tiny':'Medium'
+      const original=name.startsWith('Were')?'Humanoid':name==='Succubus/Incubus'?'Fiend':name
+      const expected:Record<string,string[]>={
+        Imp:['Rat Tiny','Raven Tiny','Spider Tiny'],Quasit:['Bat Tiny','Centipede Tiny','Toad Tiny'],
+        Oni:['Humanoid Small','Humanoid Medium','Giant Large'],
+        Mimic:['Object Small','Object Medium'],Werebear:['Hybrid Large','Bear Large'],
+        Wereboar:['Hybrid Medium','Boar Small'],Wererat:['Hybrid Medium','Rat Small'],
+        Weretiger:['Hybrid Large','Tiger Large'],Werewolf:['Hybrid Large','Wolf Medium']}
+      if(!modern){
+        expected.Mimic=['Object Medium']
+        expected.Werewolf=['Hybrid Medium','Wolf Medium']
+        expected.Wereboar=['Hybrid Medium','Boar Medium']
+        expected.Weretiger=['Hybrid Medium','Tiger Large']
+      }
+      const forms=expected[name]??['Humanoid Small','Humanoid Medium']
+      assert.deepEqual(row.shape.forms.map(parts=>parts.slice(0,2).join(' ')),forms)
+      assert.throws(()=>changeShape(c,start,0,'a',id,{kind:'return'}),/SHAPE_BINDING/)
+      start.units.a.statblock=block
+      start.units.a.size=natural
+      assert.throws(()=>changeShape(c,start,0,'a',id,{kind:'assume',form:'Dragon',size:'Large'}),/SHAPE_FORM/)
+      for(const [form,size] of row.shape.forms){
+        if(!modern&&name==='Doppelganger')
+          assert.throws(()=>changeShape(c,start,0,'a',id,{kind:'assume',form,size}),/UNSEEN_FORM/)
+        const next=changeShape(c,start,0,'a',id,{kind:'assume',form,size,likeness:'known'},(_,key)=>key==='known')
+        if(!modern&&name.startsWith('Were')){
+          const changed=project(c,next,'a')
+          assert.equal(changed.armor,start.units.a.armor+(['Werebear','Wereboar','Werewolf'].includes(name)?1:0))
+          assert.equal(changed.speed,name==='Wererat'||form==='Hybrid'&&name!=='Werebear'?30:40)
+          assert.equal(project(c,next,'a','climb').speed,name==='Werebear'?30:0)
+        }
+        const u=next.units.a
+        assert.equal(u.form,form)
+        assert.equal(u.size,size)
+        assert.equal(next.battle.action,modern&&natural==='Medium')
+        assert.equal(next.battle.bonus,!modern||natural!=='Medium')
+        assert.deepEqual(u.health,start.units.a.health)
+        assert.equal(u.transformed?.glaive,modern||name!=='Oni'?undefined:form==='Humanoid'?'reduced':'normal')
+        if(natural==='Tiny'){
+          const speeds:Record<string,number[]>={Rat:[20,0,0,0],Raven:[20,60,0,0],Spider:[20,0,20,0],
+            Bat:[10,40,0,0],Centipede:[40,0,40,0],Toad:[40,0,0,40]}
+          assert.deepEqual((['walk','fly','climb','swim'] as const).map(mode=>project(c,next,'a',mode).speed),speeds[form])
+        }
+        if(name.startsWith('Succubus')){
+          assert(project(c,start,'a','fly').speed>0)
+          assert.equal(project(c,next,'a','fly').speed,0)
+        }
+        assert.throws(()=>changeShape(c,next,1,'a',id,{kind:'return'}),/ACTION/)
+        if(name==='Werebear'){
+          const parts=(get(block).data.parts as string[]).map(get)
+          const weapon=parts.find(p=>p.name.startsWith(modern?'Handaxe':'Greataxe'))!
+          const ready={...next,battle:base.battle}
+          ready.units.b.position=[2,0,0]
+          const attack=()=>creatureAttack(c,ready,1,sight,{...move,start:weapon.id,action:weapon.id})
+          if(form==='Hybrid') assert.equal(attack().kind,'attack')
+          else assert.throws(attack,/FORM/)
+        }
+        const restored=changeShape(c,{...next,battle:base.battle},1,'a',id,{kind:'return'})
+        assert.equal(restored.units.a.size,natural)
+        assert.equal(restored.units.a.form,original)
+        assert(!restored.units.a.transformed)
+        assert.equal(start.units.a.size,natural)
+        if(!modern){
+          const fatal=new Transition(c,next,1)
+          fatal.hit('a',10000,false,undefined,undefined,{types:['Radiant']})
+          const dead=fatal.get('a')
+          assert.equal(dead.health.status,'dead')
+          assert.equal(dead.form,original)
+          assert.equal(dead.size,natural)
+          assert(!dead.transformed)
+        }
+      }
+      verified.set(id,'changeShape')
     }
     if(row.agility){
       const start=structuredClone(base)
@@ -3461,5 +3538,6 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     n==='Goodberry'?'goodberry':n==='Color Spray'?'colorSpray':n==='Blindness/Deafness'?'sensoryLoss':n==='Misty Step'?'mistyStep':n==='Ray of Sickness'?'rays':n==='Acid Splash'?'acidSplash':n==='Inflict Wounds'?modern?'inflictWounds':'rays':n==='Magic Missile'?'missiles':beams.includes(n)?'rays':n==='Vicious Mockery'?'mockery':boosts.includes(n)?'augment':n==='Revivify'?'revivify':n==='Spare the Dying'?'stabilize':n.startsWith('Power Word')?'powerWord':n==='Feather Fall'?'descend':areas.includes(n)?'areaSpell':offensive.includes(n)?'castCantrip':n==='Shield'?'incoming':
       ['Mass Healing Word','Mass Cure Wounds'].includes(n)?'groupHealing':'resolveSpell')
   if(!modern) assert(hiddenAttacks>0)
+  assert.equal([...verified.values()].filter(op=>op==='changeShape').length,modern?12:11)
   return verified
 }

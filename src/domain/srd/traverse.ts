@@ -58,6 +58,7 @@ export function traverse(c:Catalog,f:Frame,revision:number,actor:string,path:Rou
 
   if(!view.speed||view.status.has('Prone')||distance(u.position,destination)>feet) throw Error('MOVEMENT')
   const special=surface?0:Math.max(gear?.grantSpeed?view.speed:0,mode==='Swimming'?gear?.swimSpeed??0:0,
+    u.transformed?.movement?project(c,f,actor,mode==='Swimming'?'swim':'climb').speed:
     path.specialSpeed===null?0:bounded(path.specialSpeed,1,2147483647))
   const natural=mode==='Climbing'&&u.statblock&&spiderClimb(c,u.statblock,special>0)
   const ice=mode==='Climbing'&&u.statblock&&iceWalk(c,u.statblock)

@@ -3,7 +3,7 @@ import {exchange,restoreSorcery} from './sorcery.ts'
 import {execute} from './rules.ts'
 import type {Damage} from './registry.ts'
 import {damageTypes,sizes} from './registry.ts'
-import {fireForm,bloodiedEdge,relentless,regeneration,incorporeal,swarmMember,sunPenalty,reactive,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,jumpCost,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
+import {creatureProfile,fireForm,bloodiedEdge,relentless,regeneration,incorporeal,swarmMember,sunPenalty,reactive,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,jumpCost,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
 import {character,changeSlots,spellTraining,prepareClass} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {turn} from './combat.ts'
@@ -41,6 +41,8 @@ type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:str
   | {kind:'slowing'|'fearImmunity'|'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
 export type Ammunition=Partial<Record<import('./registry.ts').Missile,number>>
 export type Unit={
+  transformed?:{source:string,likeness?:string,armorDelta?:number,revert?:{form:string,size:'Tiny'|'Medium'|'Large'},
+    movement?:Record<'walk'|'fly'|'swim'|'climb'|'burrow',number>,glaive?:'reduced'|'normal',grounded?:true}
   wetFeet?:number,magminFire?:true,elementalFire?:true,burning?:true,detectedLies?:string[],
   concealed?:{total:number,observers:string[]},hidden?:{dc:number,invisible:string},
   frozenStatue?:{spell:string,at:number},
@@ -111,7 +113,7 @@ export function distance(a:Point,b:Point){
   if(a.length!==3||b.length!==3||![...a,...b].every(Number.isFinite)) throw Error('POSITION')
   return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
 }
-export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'|'burrow'|'swim'='walk'){
+export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'|'burrow'|'swim'|'climb'='walk'){
   const u=unit(f,key)
   const ids=new Set<string>()
   const bonuses=new Map<string,number>()
@@ -147,7 +149,7 @@ export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'|'burrow'|
   }
   const status=conditions(c,[...ids],u.health.hp===0)
   if(u.effects.some(e=>e.kind==='invulnerability'&&e.until.kind==='time'&&f.time<e.until.at)) status.resistant=true
-  let armor=u.armor+(shield?5:0),speed=mode==='walk'?u.speed:
+  let armor=u.armor+(u.transformed?.armorDelta??0)+(shield?5:0),speed=u.transformed?.movement?u.transformed.movement[mode]:mode==='walk'?u.speed:
     resolveSource(c.index,c.index.edition,u.statblock!,c.load).creature!.movement[mode]
   for(const [k,v] of bonuses) if(k.startsWith('speed:')) speed+=v
   else armor+=v
@@ -156,6 +158,7 @@ export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'|'burrow'|
     if(typeof limit!=='object'||!('dead' in limit)) throw Error('EXHAUSTION')
     speed=limit.dead?0:limit.speed!
   }
+  if(mode==='fly'&&u.transformed?.grounded) speed=0
   const slowed=u.effects.some(e=>e.kind==='slowing')
   if(slowed){speed=Math.floor(speed/2);noReaction=true}
   const seeInvisible=u.effects.some(e=>e.kind==='seeInvisible')
@@ -365,7 +368,7 @@ export class Transition {
     }
     if(amount>0) u.effects=u.effects.filter(e=>e.kind!=='condition'||e.breathStage!=='sleep')
     if(regen?.mode==='troll'&&!u.health.hp) u.health={...u.health,status:'stable',successes:0,failures:0}
-    if(u.health.status==='dead') u.diedAt=this.frame.time
+    if(u.health.status==='dead') recordDeath(u,this.frame.time)
     this.refresh(target)
     if(u.focus&&amount>0) this.focus(target,{kind:'damage',amount,id:request,
       modifier:u.constitutionSave,advantage:u.saveAdvantage||!!u.statblock&&bloodiedEdge(this.catalog,u.statblock,u.health,'save'),disadvantage:u.saveDisadvantage,exhaustion:u.exhaustion},proof)
@@ -634,7 +637,7 @@ export class Transition {
       delete active.regenerationBlocked
       if(regen.mode==='troll'&&!active.health.hp){
         active.health={...active.health,status:'dead',successes:0,failures:0}
-        active.diedAt=f.time
+        recordDeath(active,f.time)
       }
       this.refresh(next)
     }
@@ -653,7 +656,7 @@ export class Transition {
       if(typeof result!=='object'||!('status' in result)) throw Error('DEATH_SAVE')
       if(death.wake&&result.status!=='stable') throw Error('UNREQUESTED')
       switch(result.status){
-        case 'dead':active.diedAt=f.time;active.health={...h,status:'dead',successes:0,failures:0};break
+        case 'dead':recordDeath(active,f.time);active.health={...h,status:'dead',successes:0,failures:0};break
         case 'revived':this.heal(next,1);break
         case 'stable':
           if(!death.wake) throw Error('WAKE_BINDING')
@@ -1467,6 +1470,48 @@ export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest
 
 // A segment has one terrain cost. The world owner splits paths at changes
 // in terrain, occupancy and interruption boundaries before applying them.
+// The statblock stays fixed. Form labels select printed attack restrictions.
+export function changeShape(c:Catalog,f:Frame,revision:number,actor:string,action:string,
+  choice:{kind:'return'}|{kind:'assume',form:string,size:'Tiny'|'Small'|'Medium'|'Large',likeness?:string},
+  seen?: (actor:string,humanoid:string,size:string)=>boolean){
+  const t=new Transition(c,f,revision)
+  const u=t.get(actor)
+  const row=resolveSource(c.index,c.index.edition,action,c.load)
+  const spec=row.shape
+  if(!spec||row.data.parent!==u.statblock) throw Error('SHAPE_BINDING')
+  t.action(actor,spec.cost)
+  if(choice.kind==='return'){
+    u.form=spec.original
+    u.size=spec.natural
+    delete u.transformed
+  }else{
+    const selected=spec.forms.find(([name,size])=>choice.form===name&&choice.size===size)
+    if(choice.kind!=='assume'||!selected)
+      throw Error('SHAPE_FORM')
+    if(spec.seenOnly&&(!choice.likeness||choice.likeness.length>128||seen?.(actor,choice.likeness,choice.size)!==true))
+      throw Error('UNSEEN_FORM')
+    const profile=spec.animalProfile?creatureProfile(c,u.statblock!,{body:choice.form==='Hybrid'?'hybrid':'animal'}):null
+    u.form=choice.form
+    u.size=choice.size
+    u.transformed={source:action,...(spec.seenOnly?{likeness:choice.likeness}:{}),
+      ...(profile?{movement:profile.speed,armorDelta:profile.armor-creatureProfile(c,u.statblock!,{body:'normal'}).armor}:{}),
+      ...(selected[2]?{movement:{...selected[2]}}:{}),
+      ...(spec.reverts?{revert:{form:spec.original,size:spec.natural}}:{}),
+      ...(spec.changesGlaive?{glaive:choice.form==='Humanoid'?'reduced' as const:'normal' as const}:{}),
+      ...(spec.losesFlight?{grounded:true as const}:{})}
+  }
+  return t.frame
+}
+
+export function recordDeath(u:Unit,time:number){
+  u.diedAt=time
+  if(u.transformed?.revert){
+    u.form=u.transformed.revert.form
+    u.size=u.transformed.revert.size
+    delete u.transformed
+  }
+}
+
 export function deathlessAgility(c:Catalog,f:Frame,revision:number,actor:string,action:string,effect:'Dash'|'Disengage'){
   const t=new Transition(c,f,revision)
   const row=resolveSource(c.index,'2024',action,c.load)
@@ -1764,7 +1809,7 @@ export function powerWord(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast
             if(input.ruling.priority==='regeneration') break
             if(input.ruling.priority!=='instantDeath') throw Error('RULING')
           }
-          u.diedAt=f.time
+          recordDeath(u,f.time)
           u.health={...u.health,hp:0,status:'dead',successes:0,failures:0}
         }
         break

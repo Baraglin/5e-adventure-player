@@ -1,4 +1,4 @@
-import {Transition,pay,syncMaximum} from './effects.ts'
+import {recordDeath,Transition,pay,syncMaximum} from './effects.ts'
 import type {Frame,Catalog,Unit} from './effects.ts'
 import {bounded,resolveSource,sizes} from './registry.ts'
 import {character} from './character.ts'
@@ -127,7 +127,7 @@ export function provision(c:Catalog,f:Frame,revision:number,actor:string,s:Suppl
     u.exhaustion+=n
     if(u.exhaustion===6){
       u.health={...u.health,hp:0,status:'dead',successes:0,failures:0}
-      u.diedAt=f.time
+      recordDeath(u,f.time)
       break
     }
   }

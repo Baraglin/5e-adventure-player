@@ -412,6 +412,94 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         'Death Glare (Recharge 5–6). Wisdom Saving Throw: DC 11, one Frightened creature the hag can see within 30 feet. Failure: If the target has 20 Hit Points or fewer, it drops to 0 Hit Points. Otherwise, the target takes 13 (3d8) Psychic damage.')
       compiled(row).glare=legacy?{dc:11,range:30,mutual:true}:{dc:11,range:30,mutual:false,recharge:5,threshold:20}
     }
+    if(row.name==='Shape-Shift'||row.name==='Change Shape'||row.name==='Shapechanger'){
+      const text=lines.slice(...row.span).join(' ').replaceAll('- ','')
+      const owner=rows.get(String(row.data.parent))!
+      const natural=String(owner.data.identity).split(' ')[0]
+      const legacy=edition==='2014'
+      const unchanged='. Any equipment it is wearing or carrying isn’t transformed.'
+      const forms:NonNullable<SourceRow['shape']>['forms']=[]
+      const beast=owner.name==='Imp'||owner.name==='Quasit'
+      if(beast){
+        const subject=owner.name.toLowerCase()
+        const prefix=legacy?'Shapechanger. The '+subject+' can use its action to polymorph into a beast form that resembles a ':
+          'Shape-Shift. The '+subject+' shape-shifts to resemble a '
+        const suffix=legacy?', or back into its true form. Its statistics are the same in each form, except for the speed changes noted'+unchanged+' It reverts to its true form if it dies.':
+          ', or it returns to its true form. Its game statistics are the same in each form, except for its Speed'+unchanged
+        assert(text.startsWith(prefix)&&text.endsWith(suffix))
+        const choices=text.slice(prefix.length,-suffix.length).toLowerCase().split(/, (?:or )?a /)
+        assert.equal(choices.length,3)
+        for(const entry of choices){
+          const m=/^([a-z]+) \((?:speed )?(\d+) ft\.(?:,? (fly|climb|swim) (\d+) ft\.)?\)$/.exec(entry)
+          assert(m)
+          const profile={walk:Number(m[2]),fly:0,climb:0,swim:0,burrow:0}
+          if(m[3]) profile[m[3] as 'fly'|'climb'|'swim']=Number(m[4])
+          forms.push([m[1][0].toUpperCase()+m[1].slice(1),'Tiny',profile])
+        }
+      }else if(legacy&&row.name==='Shapechanger'&&owner.name!=='Vampire'){
+        const source=text.replace(/[-\u00ad\u2010\u2011]+humanoid/g,'-humanoid')
+        const end=unchanged+' It reverts to its true form if it dies.'
+        assert(source.endsWith(end))
+        const clause=source.slice(0,-end.length)
+        if(owner.name==='Doppelganger'){
+          assert.equal(clause,'Shapechanger. The doppelganger can use its action to polymorph into a Small or Medium humanoid it has seen, or back into its true form. Its statistics, other than its size, are the same in each form')
+          forms.push(['Humanoid','Small'],['Humanoid','Medium'])
+        }else if(owner.name==='Mimic'){
+          assert.equal(clause,'Shapechanger. The mimic can use its action to polymorph into an object or back into its true, amorphous form. Its statistics are the same in each form')
+          forms.push(['Object','Medium'])
+        }else if(owner.name==='Succubus/Incubus'){
+          assert.equal(clause,'Shapechanger. The fiend can use its action to polymorph into a Small or Medium humanoid, or back into its true form. Without wings, the fiend loses its flying speed. Other than its size and speed, its statistics are the same in each form')
+          forms.push(['Humanoid','Small'],['Humanoid','Medium'])
+        }else{
+          const were=/^Shapechanger\. The were(bear|rat|tiger|wolf|boar) can use its action to polymorph into a (Large )?\1-humanoid hybrid or into a (Large |giant )?\1, or back into its true form, which is humanoid\. Its statistics, other than its (size and AC|AC|size), are the same in each form$/.exec(clause)
+          assert(were,owner.name)
+          const animal=were[1][0].toUpperCase()+were[1].slice(1)
+          let size:'Small'|'Medium'|'Large'=were[3]==='Large '?'Large':'Medium'
+          if(were[4]==='size'){
+            const title=were[3]?'Giant '+animal:animal
+            const refs=sorted.filter(p=>p.category==='statblock'&&p.name===title)
+            assert.equal(refs.length,1)
+            const ref=refs[0]
+            const printed=String(ref.data.identity).split(' ')[0]
+            assert(printed==='Small'||printed==='Large')
+            size=printed
+            put(index.dependencies,row.id,ref.id)
+            put(index.reverse,ref.id,row.id)
+          }
+          forms.push(['Hybrid',were[2]?'Large':'Medium'],[animal,size])
+        }
+      }else if(legacy&&owner.name==='Oni'){
+        assert.equal(text,'Change Shape. The oni magically polymorphs into a Small or Medium humanoid, into a Large giant, or back into its true form. Other than its size, its statistics are the same in each form. The only equipment that is transformed is its glaive, which shrinks so that it can be wielded in humanoid form. If the oni dies, it reverts to its true form, and its glaive reverts to its normal size.')
+        forms.push(['Humanoid','Small'],['Humanoid','Medium'],['Giant','Large'])
+      }else if(!legacy&&text.endsWith(unchanged)){
+        const clause=text.slice(0,-unchanged.length)
+        const were=/^Shape-Shift\. The were(bear|boar|rat|tiger|wolf) shape-shifts into a (Large|Medium) \1-humanoid hybrid(?: form)? or a (Large|Medium|Small) \1, or it returns to its true humanoid form\. Its game statistics, other than its size, are the same in each form$/.exec(clause)
+        if(were){
+          const animal=were[1][0].toUpperCase()+were[1].slice(1)
+          forms.push(['Hybrid',were[2] as 'Medium'|'Large'],[animal,were[3] as 'Small'|'Medium'|'Large'])
+        }else if(['Oni','Doppelganger','Night Hag','Succubus'].includes(owner.name)){
+          const label=owner.name==='Night Hag'?'hag':owner.name.toLowerCase()
+          const order=['Oni','Night Hag'].includes(owner.name)
+          const changes=owner.name==='Succubus'?'Its game statistics are the same in each form, except its Fly Speed is available only in its true form':
+            order?'Other than its size, its game statistics are the same in each form':'Its game statistics, other than its size, are the same in each form'
+          assert.equal(clause,'Shape-Shift. The '+label+' shape-shifts into a '+(order?'Small or Medium':'Medium or Small')+
+            ' Humanoid'+(owner.name==='Oni'?' or a Large Giant':'')+', or it returns to its true form. '+changes)
+          forms.push(['Humanoid','Small'],['Humanoid','Medium'])
+          if(owner.name==='Oni') forms.push(['Giant','Large'])
+        }else if(owner.name==='Mimic'){
+          assert.equal(clause,'Shape-Shift. The mimic shape-shifts to resemble a Medium or Small object while retaining its game statistics, or it returns to its true blob form')
+          forms.push(['Object','Small'],['Object','Medium'])
+        }
+      }
+      if(forms.length){
+        assert(natural==='Medium'||natural==='Large'||natural==='Tiny')
+        const cost=legacy||beast||owner.name==='Oni'?'action':'bonus'
+        assert.equal(row.data.section,legacy&&row.name==='Shapechanger'?'Traits':cost==='action'?'Actions':'Bonus Actions')
+        compiled(row).shape={cost,forms,natural,original:owner.name.startsWith('Were')?'Humanoid':owner.name==='Succubus/Incubus'?'Fiend':owner.name,
+          changesGlaive:legacy&&owner.name==='Oni',reverts:legacy,losesFlight:owner.name.startsWith('Succubus'),
+          seenOnly:legacy&&owner.name==='Doppelganger',animalProfile:legacy&&owner.name.startsWith('Were')}
+      }
+    }
     if(edition==='2024'&&row.name==='Deathless Agility'){
       assert(row.data.section==='Bonus Actions'&&/^Deathless Agility\. The (?:vampire|familiar) takes the Dash or Disengage action\.$/.test(lines.slice(...row.span).join(' ').replaceAll('- ','')))
       compiled(row).agility=true

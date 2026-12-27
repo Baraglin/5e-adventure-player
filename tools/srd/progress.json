@@ -202,7 +202,9 @@
     "drider-and-airborne-wyvern-substitutions",
     "planetar-double-burst",
     "merrow-harpoon-contest",
-    "legacy-weapon-form-damage"
+    "legacy-weapon-form-damage",
+    "shape-actions-and-death-reversion",
+    "shape-speed-armor-and-weapon-restrictions"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -308,7 +310,7 @@
           "magicItem": 32,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 1051,
+          "creaturePart": 1062,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -322,11 +324,11 @@
           "spell": 48,
           "magicItem": 32,
           "resistanceOption": 30,
-          "creaturePart": 1051,
+          "creaturePart": 1062,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1519,
+        "verifiedRows": 1530,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -385,7 +387,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "d480bc3825665e41c5d0bcfb682a1857be65ff0f1d56073a75d81387e546ce4b"
+        "sourceCoverage": "608c360caa446d7886bdf8420cf947a9fb539ceca0f9f481df0077b7bef6ee76"
       },
       "pages": 403,
       "differingPages": [
@@ -452,13 +454,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1519,
+      "verifiedCompleteEntries": 1530,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "e6eef3e4b5e844f2952ff260951eee77c94ddadc60b01a42850947edc6e34319",
-          "indexBytes": 1522047,
-          "partitionBytes": 3551938
+          "digest": "9cc1765bc1595b8f22ae75701cf61d3b54da57ca13a14aa9904b68a16f951acd",
+          "indexBytes": 1522155,
+          "partitionBytes": 3554574
         },
         "bytes": 7899,
         "normalized": 4370,
@@ -558,7 +560,7 @@
           "gear": 1,
           "spell": 336,
           "statblock": 336,
-          "creaturePart": 870,
+          "creaturePart": 882,
           "condition": 14,
           "glossary": 15,
           "magicItem": 35,
@@ -574,14 +576,14 @@
           "inlineDefinition": 1,
           "feat": 4,
           "spell": 50,
-          "creaturePart": 870,
+          "creaturePart": 882,
           "condition": 5,
           "glossary": 11,
           "magicItem": 35,
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1465,
+        "verifiedRows": 1477,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -719,7 +721,7 @@
             8400
           ]
         ],
-        "sourceCoverage": "81d70c5a02a8d3aea590fab9d05ae1d6809d37b0675792eb386483b330e66fef"
+        "sourceCoverage": "51819bb22d6555ed739b646fd8019f91bd1ac933d657bd5aa20668e1b81df0e6"
       },
       "pages": 364,
       "differingPages": [],
@@ -788,13 +790,13 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1465,
+      "verifiedCompleteEntries": 1477,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "bad425d31dd77a46a3ced1c0ef5caf8befea5fad6366450f053a05a0e672af0f",
+          "digest": "3d71d6b05320ef80dfa8c16cda8725e321a4e19ba36175250196d4a1ad35949e",
           "indexBytes": 1705665,
-          "partitionBytes": 3786002
+          "partitionBytes": 3788884
         },
         "bytes": 7922,
         "normalized": 4396,
