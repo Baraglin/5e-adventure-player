@@ -201,7 +201,8 @@
     "grick-conditional-beak",
     "drider-and-airborne-wyvern-substitutions",
     "planetar-double-burst",
-    "merrow-harpoon-contest"
+    "merrow-harpoon-contest",
+    "legacy-weapon-form-damage"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -221,11 +222,11 @@
           "blocked": 0
         },
         "strikeChecks": {
-          "simple": 321,
+          "simple": 323,
           "paired": 45,
           "multi": 104,
-          "ranged": 52,
-          "dual": 17,
+          "ranged": 53,
+          "dual": 18,
           "knockdowns": 10,
           "grips": 17
         },
@@ -307,7 +308,7 @@
           "magicItem": 32,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 1048,
+          "creaturePart": 1051,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -321,11 +322,11 @@
           "spell": 48,
           "magicItem": 32,
           "resistanceOption": 30,
-          "creaturePart": 1048,
+          "creaturePart": 1051,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1516,
+        "verifiedRows": 1519,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -384,7 +385,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "68bbed9adfbd67b497ef45fcd881b965d084869e4fe9c973242400fd98d82948"
+        "sourceCoverage": "d480bc3825665e41c5d0bcfb682a1857be65ff0f1d56073a75d81387e546ce4b"
       },
       "pages": 403,
       "differingPages": [
@@ -451,13 +452,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1516,
+      "verifiedCompleteEntries": 1519,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "5adeded74b46e569165f9a8ddd62d35627a1102f16ddac0ceb7a55756b00c2ce",
+          "digest": "e6eef3e4b5e844f2952ff260951eee77c94ddadc60b01a42850947edc6e34319",
           "indexBytes": 1522047,
-          "partitionBytes": 3551102
+          "partitionBytes": 3551938
         },
         "bytes": 7899,
         "normalized": 4370,

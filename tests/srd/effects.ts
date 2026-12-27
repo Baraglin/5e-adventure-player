@@ -66,7 +66,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const base:Frame={revision:0,time:0,battle:init.state,units:{a:make(),b:make()}}
   base.units.b.position=[3,4,0]
   const before=structuredClone(base)
-  const sight:Sight={bright:()=>false,sunlit:()=>false,clear:()=>true,visible:()=>true,touch:()=>true}
+  const sight:Sight={enlarged:()=>false,bright:()=>false,sunlit:()=>false,clear:()=>true,visible:()=>true,touch:()=>true}
   const cmd=(name:string,rank=Number(spell(name).data.level))=>({...ready[names.indexOf(name)],actor:'a',slot:{pool:'spell' as const,rank}})
   const b={target:'b'},a={target:'a'}
   const run=(f:Frame,name:string,targets:Parameters<typeof resolveSpell>[5]=[b],rank?:number,faces?:number[])=>{
@@ -2297,6 +2297,17 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         run(feet-1,false)
         run(feet,false,true)
         if(spec.prone) run(feet,false,false,true)
+      }
+      if(spec.formDamage){
+        const smaller=get(action).name==='Glaive'
+        const die=smaller?10:get(action).name==='Javelin'?6:8
+        const shifted=structuredClone(state)
+        shifted.units.a.size='Medium'
+        const alt=creatureAttack(c,shifted,i,{...sight,enlarged:()=>true},swing,{attack,
+          damage:[{...damage[0],faces:smaller?[die]:[die,die]}]})
+        assert.equal(alt.kind,'hit')
+        assert.equal(alt.frame.units.b.health.hp,hp-(smaller?14:2*die+2))
+        assert.equal(shifted.units.b.health.hp,hp)
       }
       if(spec.displacement?.onFailedSave&&!row.multi){
         const away=structuredClone(state)

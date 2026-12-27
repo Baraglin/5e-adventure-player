@@ -204,3 +204,5 @@ In SRD 5.1 the Dragon Turtle may replace both Claws with one Tail. Bite leaves t
 Multiattack tracks fixed and interchangeable slots. The 2014 Tyrannosaurus must choose different targets even after a miss. A Grick’s Tentacles hit opens an optional same-target Beak strike. A breath replacement identifies the strike it consumes. Both Chimeras and the supported 2024 dragon sequences enforce the printed eligible attacks, slot cost and availability. Pending rolls leave the original sequence intact.
 
 The legacy Drider can exchange one declared weapon slot for Bite. Wyvern Claws require flight confirmed by the world at substitution time. A legacy Merrow’s Harpoon pulls Huge or smaller creatures only on a winning Strength contest. A tie preserves position. The 2024 Planetar commits either three sword attacks or two independently targeted Holy Bursts.
+
+Legacy weapon damage uses the Oni’s current form size and the Duergar’s world-confirmed enlargement status. Missing context fails closed. A cramped space can limit the Duergar’s size without removing the additional weapon die. These bindings cover the attacks only.

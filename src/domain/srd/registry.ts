@@ -127,6 +127,7 @@ export type Strike={
   timed?:{phase:'start'|'end',turn:'attacker'|'target'}&(
     {kind:'condition',ids:string[],blocksHealing?:true}|{kind:'marked'|'sapped'|'immobile'|'noReaction'|'slow'})
   spikes?:{capacity:number,source:string}
+  formDamage?:{when:'enlarged'|'smallerForm',component:Strike['components'][number]}
   rangedDamage?:Strike['components'][number]
   excludesOwnGrapple?:true
   tripleCritical?:true

@@ -775,7 +775,8 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   const ram=edition==='2024'?/^(.+? damage), or (.+? damage) if the [a-z]+ moved (\d+)\+ feet straight toward the target immediately before the hit$/.exec(hit):null
   const conditional=edition==='2024'?/^(.+? damage), (?:or|plus) (.+? damage) if (?:the chimera had Advantage on the attack roll|the attack roll had Advantage|the target is Bloodied)$/.exec(hit):null
   const thrown=edition==='2014'&&reach&&range?/^(.+ damage) in melee or (.+ damage) at range$/.exec(hit):null
-  const alternate=split??grip??ram??conditional??thrown
+  const changed=edition==='2014'?/^(.+ damage), or (.+ damage) (?:while enlarged|in Small or Medium form)$/.exec(hit):null
+  const alternate=split??grip??ram??conditional??thrown??changed
   const parts=alternate?[alternate[2],alternate[1],...(!ram&&alternate[3]?[alternate[3]]:[])]:hit.split(' plus ')
   for(const part of parts){
     const m=/^(\d+) (?:\((\d+)d(\d+)(?: ([+−-]) (\d+))?\) )?([A-Za-z]+) damage$/.exec(part)
@@ -801,7 +802,7 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   assert(components.length<=2)
   if(ignite||underwaterFire) assert(components.some(c=>c.damage==='Fire'))
   if(energyChoice) assert(components.length===2&&components[1].damage==='Lightning')
-  return {...(excludesOwnGrapple?{excludesOwnGrapple:true as const}:{}),...(tripleCritical?{tripleCritical:true as const}:{}),...(poisonRider?{poisonRider}:{}),...(energyChoice?{energyChoice:true as const}:{}),...(thrown?{rangedDamage:variant}:{}),...(conditional?{alternateDamage:{when:hit.endsWith('Bloodied')?'bloodied':'advantage',
+  return {...(changed?{formDamage:{when:hit.endsWith('enlarged')?'enlarged':'smallerForm',component:variant!}}:{}),...(excludesOwnGrapple?{excludesOwnGrapple:true as const}:{}),...(tripleCritical?{tripleCritical:true as const}:{}),...(poisonRider?{poisonRider}:{}),...(energyChoice?{energyChoice:true as const}:{}),...(thrown?{rangedDamage:variant}:{}),...(conditional?{alternateDamage:{when:hit.endsWith('Bloodied')?'bloodied':'advantage',
     extra:hit.includes(', plus '),component:variant!}}:{}),...(rock?{recharge:6 as const}:{}),...(gore?{recharge:5 as const}:{}),...(charge?{charge}:{}),...(timed?{timed}:{}),...(spellAttack?{spellAttack:true as const}:{}),...(ignite?{ignite:true as const}:{}),...(matchFire?{ignition:matchFire[1]}:{}),...(displacement?{displacement}:{}),...(momentum?{momentum:true as const}:{}),...(underwaterFire?{underwaterFire:true as const}:{}),
     ...(grip?{twoHanded:variant}:{}),...(venom?{venom}:{}),...(sameSpace?{sameSpace:true as const}:{}),...(diminished?{diminished}:{}),grapple,prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
     ...(clause===opening?{openingRound:true as const}:{}),

@@ -128,7 +128,10 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     assert.equal(!!row.strike.twoHanded,versatile)
     assert.equal(!!row.strike.underwaterFire,printed.includes('Being underwater'))
     assert.equal(!!row.strike.momentum,printed.includes('the pirate has Advantage'))
-    const single=printed.includes('the pirate has Advantage')?printed.split(', and the pirate')[0]+'.':versatile?printed.split(', or ')[0]+(printed.includes(', plus ')?' plus '+printed.split(', plus ')[1]:'.'):printed
+    const enlarged=printed.endsWith('while enlarged.')
+    const smaller=printed.endsWith('in Small or Medium form.')
+    assert.equal(row.strike.formDamage?.when,enlarged?'enlarged':smaller?'smallerForm':undefined)
+    const single=enlarged||smaller?printed.split(', or ')[0]+'.':printed.includes('the pirate has Advantage')?printed.split(', and the pirate')[0]+'.':versatile?printed.split(', or ')[0]+(printed.includes(', plus ')?' plus '+printed.split(', plus ')[1]:'.'):printed
     const timed=printed.includes(' next turn.')||printed.includes('next turn has Advantage')
     assert.equal(!!row.strike.timed,timed)
     const moving=printed.includes('straight toward')&&!printed.includes('pulls the target')
@@ -161,7 +164,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     const prone=header.includes('one prone creature.')
     assert.equal(!!row.strike.requiresProne,prone)
     const victim=prone?{...target,status:conditions(catalog,[row.strike.requiresProne!])}:target
-    const intent={...base,energy:choice?'Lightning' as const:undefined,target:victim,form,ranged:reach||!normal?undefined:{threatened:false},attacker:String(row.data.parent),action,context:{...context,distance:header.includes('in the swarm’s space')?0:reach||normal}}
+    const intent={...base,enlarged:false,formSize:'Large',energy:choice?'Lightning' as const:undefined,target:victim,form,ranged:reach||!normal?undefined:{threatened:false},attacker:String(row.data.parent),action,context:{...context,distance:header.includes('in the swarm’s space')?0:reach||normal}}
     assert.equal(!!row.strike.advantageAgainstWounded,header.includes('doesn’t have all its Hit Points'))
     assert.equal(!!row.strike.openingRound,header.includes('first round of each combat'))
     assert.equal(!!row.strike.advantageOnHold,header.includes('Grappled by the '))
@@ -308,6 +311,16 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
         expected.push({type,raw})
       }
       if(damage.length) assert.equal(strike(catalog,intent,{attack}).kind,'damage')
+      if(enlarged||smaller){
+        const body=printed.split(', or ')[1].split('(')[1]
+        const [n,die,bonus]=body.match(/\d+/g)!.map(Number)
+        const qty=n*(face===20?2:1)
+        const variant={...intent,enlarged:true,formSize:'Small'}
+        assert.throws(()=>strike(catalog,{...variant,enlarged:undefined,formSize:undefined},{attack}),/FORM_CONTEXT/)
+        const res=strike(catalog,variant,{attack,damage:[{...damage[0],faces:Array(qty).fill(die)}]})
+        assert.equal(res.kind,'hit')
+        assert.equal(res.amount,qty*die+bonus)
+      }
       if(versatile){
         const [n,die,bonus=0]=printed.split(', or ')[1].split('(')[1].match(/\d+/g)!.map(Number)
         const qty=face===20?2*n:n
@@ -341,8 +354,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
-  assert.deepEqual([simple,paired],edition==='2014'?[321,45]:[161,98])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[104,52,17,10,17]:[106,63,16,36,26])
+  assert.deepEqual([simple,paired],edition==='2014'?[323,45]:[161,98])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[104,53,18,10,17]:[106,63,16,36,26])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }

@@ -17,6 +17,7 @@ type Target={
 }
 type Intent={
   // The caller authorizes the free second hand before selecting this grip.
+  enlarged?:boolean,formSize?:string
   twoHanded?:boolean
   energy?:'Lightning'|'Thunder',charging?:boolean,attackerHealth?:Health,round?:number,heldByAttacker?:boolean,
   halve?:{roundUp:number[]},id:string,attacker:string,submerged?:boolean,sunlight?:boolean,bright?:boolean,form?:string,ranged?:{threatened:boolean},action:string,actor:Parameters<typeof attack>[1],
@@ -49,6 +50,12 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   if(intent.twoHanded&&(!spec.twoHanded||ranged)) throw Error('GRIP')
   let damageSpec=intent.twoHanded?[spec.twoHanded!,...spec.components.slice(1)]:spec.components
   if(ranged&&spec.rangedDamage) damageSpec=[spec.rangedDamage]
+  if(spec.formDamage){
+    const small=spec.formDamage.when==='smallerForm'
+    if(small?!['Small','Medium','Large'].includes(intent.formSize!):typeof intent.enlarged!=='boolean')
+      throw Error('FORM_CONTEXT')
+    if(small?intent.formSize!=='Large':intent.enlarged) damageSpec=[spec.formDamage.component]
+  }
   if(spec.energyChoice){
     if(intent.energy!=='Lightning'&&intent.energy!=='Thunder') throw Error('ENERGY_CHOICE')
     damageSpec=[damageSpec[0],{...damageSpec[1],damage:intent.energy}]
