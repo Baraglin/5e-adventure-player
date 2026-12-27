@@ -475,7 +475,56 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     const anyMelee=edition==='2014'&&/^multiattack\. the [a-z]+ makes two melee attacks(, each one with a different weapon)?\.$/.exec(text)
     const choice=edition==='2014'&&alternatives.get(text)
     let extraBlade:string|undefined
-    if(edition==='2014'&&text==='multiattack. the dragon turtle makes three attacks: one with its bite and two with its claws. it can make one tail attack in place of its two claw attacks.'){
+    const swap=edition==='2024'&&/^multiattack\. the [a-z]+ makes (two|three) ([a-z ]+) attacks\. it can replace one attack with a ([a-z ]+) attack\.$/.exec(text)
+    const either=edition==='2024'&&/^multiattack\. the [a-z]+ makes (one|two) ([a-z ]+) attacks? and one ([a-z ]+) attack, or it makes (two|three) ([a-z ]+) attacks\.$/.exec(text)
+    const strikeId=(name:string)=>{
+      const matches=parts.filter(p=>p.name.toLowerCase()===name&&p.strike&&!p.strike.forms)
+      return matches.length===1?matches[0].id:undefined
+    }
+    let breathSwap:SourceRow['breathSwap']
+    const cone=edition==='2024'&&/^multiattack\. the dragon makes three rend attacks\. it can replace (one attack|two attacks) with a use of (sleep|repulsion|slowing|paralyzing) breath\.$/.exec(text)
+    const chimera=edition==='2014'?
+      text==='multiattack. the chimera makes three attacks: one with its bite, one with its horns, and one with its claws. when its fire breath is available, it can use the breath in place of its bite or horns.':
+      text==='multiattack. the chimera makes one ram attack, one bite attack, and one claw attack. it can replace the claw attack with a use of fire breath if available.'
+    const differentTargets=edition==='2014'&&text==='multiattack. the tyrannosaurus makes two attacks: one with its bite and one with its tail. it can’t make both attacks against the same target.'
+    let followOnHit:string|undefined
+    if(edition==='2014'&&text==='multiattack. the grick makes one attack with its tentacles. if that attack hits, the grick can make one beak attack against the same target.'){
+      const tentacles=strikeId('tentacles')
+      followOnHit=strikeId('beak')
+      assert(tentacles&&followOnHit)
+      multi=[tentacles]
+    }else if(differentTargets){
+      const bite=strikeId('bite'),tail=strikeId('tail')
+      assert(bite&&tail)
+      multi=[bite,tail]
+    }else if(cone||chimera){
+      const label=cone?cone[2]+' breath':'fire breath (recharge 5–6)'
+      const breaths=parts.filter(p=>p.name.toLowerCase()===label&&(p.breath||p.controlBreath||p.repulsion||p.slowing))
+      assert.equal(breaths.length,1)
+      const names=cone?['rend','rend','rend']:edition==='2014'?['bite','horns','claws']:['ram','bite','claw']
+      const strikes=names.map(name=>{
+        const key=strikeId(name)
+        assert(key)
+        return key
+      })
+      multi=strikes
+      breathSwap={action:breaths[0].id,eligible:cone?[strikes[0]]:edition==='2014'?strikes.slice(0,2):[strikes[2]],
+        cost:cone&&cone[1]==='two attacks'?2:1}
+    }else if(swap){
+      const base=strikeId(swap[2]),sub=strikeId(swap[3])
+      if(!base||!sub) continue
+      // Spend the fixed slots first so the substitution remains available.
+      multi=[...Array<string>(swap[1]==='two'?1:2).fill(base),[base,sub]]
+    }else if(either){
+      const a=strikeId(either[2]),b=strikeId(either[3]),alt=strikeId(either[5])
+      if(!a||!b||!alt) continue
+      multi=either[1]==='two'?[a,a,b]:[a,b]
+      alternateSeries=Array<string>(either[4]==='two'?2:3).fill(alt)
+    }else if(edition==='2014'&&text==='multiattack. the erinyes makes three attacks.'){
+      const bow=strikeId('longbow'),blade=strikeId('longsword')
+      assert(bow&&blade)
+      multi=Array.from({length:3},()=>[blade,bow])
+    }else if(edition==='2014'&&text==='multiattack. the dragon turtle makes three attacks: one with its bite and two with its claws. it can make one tail attack in place of its two claw attacks.'){
       const [bite,claw,tail]=['Bite','Claw','Tail'].map(name=>{
         const found=parts.filter(p=>p.name===name&&p.strike?.reach)
         assert.equal(found.length,1)
@@ -549,8 +598,8 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       multi=[bite[0].id,claw[0].id,claw[0].id]
     }else multi=compileMulti(row,lines,parts)
     if(!multi) continue
-    groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,multi,...(extraBlade?{extraBlade}:{}),...(meleeSequence?{meleeSequence}:{}),...(alternateSeries?{alternateSeries}:{}),...(openingPresence?{openingPresence}:{})}
-    for(const key of new Set([...multi.flat(),...alternateSeries??[]])){
+    groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,multi,...(followOnHit?{followOnHit}:{}),...(differentTargets?{differentTargets:true as const}:{}),...(breathSwap?{breathSwap}:{}),...(extraBlade?{extraBlade}:{}),...(meleeSequence?{meleeSequence}:{}),...(alternateSeries?{alternateSeries}:{}),...(openingPresence?{openingPresence}:{})}
+    for(const key of new Set([...multi.flat(),...alternateSeries??[],...(followOnHit?[followOnHit]:[]),...(breathSwap?[breathSwap.action]:[])])){
       put(index.dependencies,row.id,key)
       put(index.reverse,key,row.id)
     }

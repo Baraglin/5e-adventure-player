@@ -202,6 +202,9 @@ export type SourceRow = {
   controlBreath?:{dc:number,length:number,seconds:number,first?:string,condition:string,prone?:string}
   repulsion?:{length:number,dc:number,feet:number,prone?:string}
   breath?:Breath&{requiresFreeJaws?:true,recharge:5|6,steam:boolean,slow:boolean}
+  followOnHit?:string
+  differentTargets?:true
+  breathSwap?:{action:string,eligible:string[],cost:1|2}
   alternateSeries?:string[]
   extraBlade?:string
   meleeSequence?:'free'|'distinct'|'paired'|'alternative'

@@ -29,8 +29,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       const text=corpus.lines.slice(...row.span).join(' ').toLowerCase().replaceAll('- ','')
       const opened=beginSeries(catalog,start.state,turn,String(row.data.parent),row.id,'series')
       let series=opened.series
-      const printed=text.split(' makes ')[1]
-      const qty=row.meleeSequence==='alternative'?3:printed.split(' or uses ')[0].split(', using ')[0].split(':')[0].split(' and ').reduce((n,s)=>
+      const printed=text.slice(text.indexOf(' makes ')+7)
+      const qty=row.meleeSequence==='alternative'?3:printed.split(', or it makes ')[0].split(' or uses ')[0].split(', using ')[0].split(':')[0].split(/, and |, (?=one )| and /).reduce((n,s)=>
         n+['zero','one','two','three','four','five','six'].indexOf(s.split(' ')[0]),0)
       assert.equal(series.remaining.length,qty,text)
       if(row.extraBlade){
@@ -79,7 +79,17 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
             const expected=text.includes('gladiator')?['spear','shield bash']:printed.includes('different weapon')?['bite','heavy club','javelin','spiked shield']:
               text.includes('sahuagin')?['claws','spear']:['slam','sword']
             assert.deepEqual(names,expected.filter(n=>!printed.includes('different weapon')||!step||n!=='bite'))
-          }else assert.deepEqual(names,printed.split('using ')[1].split(' in any')[0].split(/ and | or /))
+          }else if(printed.includes('replace one attack with a ')){
+            assert.deepEqual(names,[printed.split(' attacks.')[0].split(' ').slice(1).join(' '),printed.split('with a ')[1].split(' attack.')[0]])
+            if(!step){
+              const swapped=nextStrike(catalog,opened.state,series,{...base,action:slot[1]},
+                {attack:{edition,id:'series/0/attack',faces:[1]}})
+              assert.throws(()=>nextStrike(catalog,opened.state,swapped.series,{...base,action:slot[1]}),/BINDING/)
+              assert(swapped.series.remaining.every(k=>k===slot[0]))
+            }
+          }else if(text.includes('erinyes')) assert.deepEqual(names,['longsword','longbow'])
+          else if(text.includes('merrow')) assert.deepEqual(names,['bite','claw','harpoon'])
+          else assert.deepEqual(names,printed.split('using ')[1].split(' in any')[0].split(/ and | or /))
           for(const k of slot){
             assert.ok(index.dependencies[row.id].includes(k))
             assert.ok(index.reverse[k].includes(row.id))
@@ -89,8 +99,11 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
         assert.equal(part.data.parent,row.data.parent)
         if(row.meleeSequence) assert(part.strike!.reach)
         else if(printed.includes('two melee attacks or two ranged attacks')) assert(part.strike!.reach&&!part.strike!.range)
-        else assert(text.includes(part.name.toLowerCase()))
-        const event={...base,action:key,energy:part.strike?.energyChoice?'Lightning' as const:undefined,ranged:part.strike!.reach?undefined:{threatened:false}}
+        else assert(text.includes('erinyes')||text.includes(part.name.toLowerCase()))
+        const distinct=printed.includes('can’t make both attacks against the same target')
+        assert.equal(!!row.differentTargets,distinct)
+        if(distinct&&step) assert.throws(()=>nextStrike(catalog,opened.state,series,{...base,action:key}),/SAME_TARGET/)
+        const event={...base,target:distinct&&step?{...target,id:'other'}:target,action:key,energy:part.strike?.energyChoice?'Lightning' as const:undefined,ranged:part.strike!.reach?undefined:{threatened:false}}
         const pending=nextStrike(catalog,opened.state,series,event)
         assert.equal(pending.series,series)
         const done=nextStrike(catalog,opened.state,series,event,{attack:{edition,id:'series/'+step+'/attack',faces:[1]}})
@@ -329,7 +342,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     }
   }
   assert.deepEqual([simple,paired],edition==='2014'?[321,45]:[161,98])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[97,51,16,10,17]:[95,63,16,36,26])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[101,51,16,10,17]:[105,63,16,36,26])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }

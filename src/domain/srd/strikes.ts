@@ -157,7 +157,7 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
 }
 
 type Battle=Parameters<typeof turn>[1]
-type Series={alternative?:string[],oneHanded?:true,mode?:'melee'|'ranged',distinct?:true,requiredTarget?:string,owner:string,round:number,attacker:string,remaining:(string|readonly string[])[],id:string,step:number}
+type Series={followOnHit?:string,differentTargets?:true,previousTarget?:string,breathSwap?:import('./registry.ts').SourceRow['breathSwap'],alternative?:string[],oneHanded?:true,mode?:'melee'|'ranged',distinct?:true,requiredTarget?:string,owner:string,round:number,attacker:string,remaining:(string|readonly string[])[],id:string,step:number}
 
 // One attack action, one or more individually targeted rolls. Persist this
 // series with the battle. Interruptions resume against current target state.
@@ -169,7 +169,7 @@ export function beginSeries(catalog:Catalog,battle:Battle,context:Parameters<typ
   const shared=row.alternateSeries?.some(key=>row.multi?.includes(key))
   const secondary=row.meleeSequence==='alternative'?ranged:!shared&&first&&row.alternateSeries?.includes(first)
   const selected=secondary?row.alternateSeries:row.multi
-  const series:Series={...(shared?{alternative:row.alternateSeries}:{}),...(row.meleeSequence?{mode:secondary?'ranged' as const:'melee' as const}:{}),
+  const series:Series={...(row.followOnHit?{followOnHit:row.followOnHit}:{}),...(row.differentTargets?{differentTargets:true as const}:{}),...(row.breathSwap?{breathSwap:row.breathSwap}:{}),...(shared?{alternative:row.alternateSeries}:{}),...(row.meleeSequence?{mode:secondary?'ranged' as const:'melee' as const}:{}),
     ...(row.meleeSequence==='distinct'?{distinct:true as const}:{}),id,attacker,owner:context.actor,round:battle.round,remaining:selected?.slice()??[action],step:0}
   if(blade!==undefined){
     if(!row.extraBlade||typeof blade.drawn!=='boolean'||typeof blade.use!=='boolean'||blade.use&&!blade.drawn)
@@ -185,6 +185,7 @@ export function nextStrike(catalog:Catalog,battle:Battle,series:Series,
   if(battle.source!==catalog.index.source||battle.round!==series.round||battle.action||
     battle.actors[battle.current].id!==series.owner||!series.remaining.length) throw Error('SERIES')
   if(series.oneHanded&&intent.twoHanded) throw Error('GRIP')
+  if(series.differentTargets&&series.previousTarget===intent.target.id) throw Error('SAME_TARGET')
   if(series.requiredTarget&&series.requiredTarget!==intent.target.id) throw Error('FOLLOW_TARGET')
   const position=series.remaining.findIndex(slot=>typeof slot==='string'?
     slot===intent.action:slot.includes(intent.action))
@@ -200,7 +201,13 @@ export function nextStrike(catalog:Catalog,battle:Battle,series:Series,
     if(typeof slot==='string') throw Error('DISTINCT_SLOT')
     remaining[i]=slot.filter(id=>id!==intent.action)
   }
-  return {result,series:{...series,remaining,alternative,step:series.step+1}}
+  if(series.followOnHit&&result.kind==='hit'){
+    remaining.push(series.followOnHit)
+    const next={...series,remaining,requiredTarget:intent.target.id,step:series.step+1}
+    delete next.followOnHit
+    return {result,series:next}
+  }
+  return {result,series:{...series,...(series.differentTargets?{previousTarget:intent.target.id}:{}),remaining,alternative,step:series.step+1}}
 }
 
 // Halve one hit before applying type defenses. When more than one component

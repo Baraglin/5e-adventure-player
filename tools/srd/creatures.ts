@@ -811,6 +811,14 @@ export function compileMulti(row:SourceRow,lines:string[],parts:SourceRow[]){
   const clause=/^multiattack\. [^.]+? makes ([^.]+)\.$/.exec(text)?.[1]
   if(!clause) return
   const numbers=new Map([['one',1],['two',2],['three',3],['four',4],['five',5],['six',6]])
+  if(text==='multiattack. the merrow makes two attacks, using bite, claw, or harpoon in any combination.'){
+    const options=['Bite','Claw','Harpoon'].map(name=>{
+      const found=parts.filter(p=>p.name===name&&p.strike)
+      assert.equal(found.length,1)
+      return found[0].id
+    })
+    return [options,options]
+  }
   const flexible=/^(two|three|four|five|six) attacks, using (.+?) (?:and|or) (.+?) in any combination$/.exec(clause)
   if(flexible){
     const choices:string[]=[]

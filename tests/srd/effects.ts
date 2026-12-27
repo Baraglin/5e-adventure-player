@@ -1923,12 +1923,72 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         for(const sequence of paths) if(new Set(sequence).size===sequence.length) yield {id,row,sequence}
         continue
       }
+      if(row.followOnHit){
+        assert.equal(get(row.followOnHit).name,'Beak')
+        assert.equal(get(paths[0][0]).name,'Tentacles')
+        assert(index.dependencies[id].includes(row.followOnHit)&&index.reverse[row.followOnHit].includes(id))
+        paths[0].push(row.followOnHit)
+      }
       if(row.extraBlade) paths.push([...paths[0],row.extraBlade])
       if(row.alternateSeries) paths.push(row.alternateSeries)
       for(const sequence of paths) yield {id,row,sequence}
     }
   }
   let hiddenAttacks=0
+  let swaps=0
+  for(const id of index.category.creaturePart){
+    const row=get(id)
+    if(!row.breathSwap) continue
+    swaps++
+    const {action,eligible,cost}=row.breathSwap
+    const breath=get(action)
+    const printed=lines.slice(...row.span).join(' ').replaceAll('- ','')
+    const fire=printed.toLowerCase().includes('fire breath')
+    assert(printed.toLowerCase().includes(breath.name.split(' (')[0].toLowerCase()))
+    assert.equal(cost,printed.includes('replace two attacks')?2:1)
+    assert.deepEqual(eligible.map(k=>get(k).name),fire?modern?['Claw']:['Bite','Horns']:['Rend'])
+    assert(index.dependencies[id].includes(action)&&index.reverse[action].includes(id))
+    for(const replace of eligible){
+      const initial=structuredClone(base)
+      initial.units.a.statblock=String(row.data.parent)
+      initial.units.b.position=[2,0,0]
+      initial.units.b.health.hp=800
+      function use(f:Frame,first:boolean,roll=true,key=replace){
+        const choice={start:first?id:undefined,replace:key}
+        const save=roll?{edition,id:'event/'+f.revision+'/save/0',faces:[1]}:undefined
+        const responses=new Map([['b',{modifier:0,advantage:false,disadvantage:false,cover:0 as const,
+          defenses:{immune:false,vulnerable:false,resistant:false},save}]])
+        if(breath.breath) return exhale(c,f,f.revision,'a',action,[1,0,0],sight.clear,responses,
+          roll?{edition,id:'event/'+f.revision+'/damage',faces:Array(breath.breath.count).fill(1)}:undefined,choice)
+        if(breath.repulsion) return repel(c,f,f.revision,'a',action,[1,0,0],{clear:sight.clear,
+          push:()=>({feet:1,path:{kind:'clear'}})},responses,choice)
+        return controlCone(c,f,f.revision,'a',action,[1,0,0],sight.clear,responses,choice)
+      }
+      assert.equal(use(initial,true,false).kind,'saves')
+      assert(initial.battle.action&&!initial.series)
+      assert.throws(()=>use(initial,true,true,action),/BREATH_SWAP/)
+      const done=use(initial,true)
+      assert.equal(done.kind,'resolved')
+      assert.equal(done.frame.series?.remaining.length,3-cost)
+      assert(!done.frame.battle.action)
+      assert.throws(()=>use(done.frame,false),/BREATH/)
+      if(fire) assert.equal(done.frame.units.a.discharged,action)
+      const attacks=(row.multi as string[]).slice()
+      for(let j=0;j<cost;j++) attacks.splice(attacks.indexOf(replace),1)
+      assert.deepEqual(done.frame.series?.remaining,attacks)
+      let frame=initial
+      for(const [step,key] of attacks.entries()){
+        const miss=creatureAttack(c,frame,frame.revision,sight,{...move,start:step?undefined:id,action:key},
+          {attack:{edition,id:'event/0/'+step+'/attack',faces:[1]}})
+        assert.equal(miss.kind,'miss')
+        frame=miss.frame
+      }
+      const last=use(frame,false)
+      assert.equal(last.kind,'resolved')
+      assert(!last.frame.series&&!last.frame.battle.action)
+    }
+  }
+  assert.equal(swaps,modern?5:1)
   for(const {id,row,sequence} of attackPaths()){
     let state=structuredClone(base)
     state.units.a.statblock=String(row.data.parent)
@@ -1939,7 +1999,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     state.units.b.armor=1
     state.units.b.health.hp=800
     state.units.b.position=[0,0,0]
-    if(row.multi&&(get(sequence[0]).strike?.grapple?.exclusion==='tail'||sequence.some(key=>get(key).strike?.excludesOwnGrapple))){
+    if(row.multi&&(row.differentTargets||get(sequence[0]).strike?.grapple?.exclusion==='tail'||sequence.some(key=>get(key).strike?.excludesOwnGrapple))){
       state.units.c=structuredClone(state.units.b)
       state.battle.actors.push({...state.battle.actors[1],id:'c'})
     }
@@ -1968,16 +2028,24 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     }
     for(const [i,action] of sequence.entries()){
       const spec=get(action).strike!
+      if(row.followOnHit){
+        if(!i){
+          const miss=creatureAttack(c,state,i,sight,{...move,start:id,action},{attack:{edition,id:'event/0/0/attack',faces:[1]}})
+          assert.equal(miss.kind,'miss')
+          assert(!miss.frame.series)
+          assert.throws(()=>creatureAttack(c,state,i,sight,{...move,start:id,action:row.followOnHit!}),/BINDING/)
+        }else assert.throws(()=>creatureAttack(c,state,i,sight,{...move,action,target:'a'}),/FOLLOW_TARGET/)
+      }
       if(i===1&&state.units.c&&get(action).name==='Tail'){
-        assert.throws(()=>creatureAttack(c,state,i,sight,{...move,action}),/HELD_TARGET/)
+        assert.throws(()=>creatureAttack(c,state,i,sight,{...move,action}),row.differentTargets?/SAME_TARGET/:/HELD_TARGET/)
         const attack={edition,id:'event/0/1/attack',faces:[15]}
         const damage=spec.components.filter(x=>x.dice).map((x,j)=>({edition,id:'event/0/1/damage/'+j,
           faces:Array(x.dice!.count).fill(x.dice!.sides)}))
         if(!modern) state.units.c.strengthSave=0
         const separate=creatureAttack(c,state,i,sight,{...move,action,target:'c'},{attack,damage,
-          save:modern?undefined:{edition,id:'event/1/strength',faces:[15]}})
+          save:modern||row.differentTargets?undefined:{edition,id:'event/1/strength',faces:[15]}})
         assert.equal(separate.kind,'hit')
-        if(!modern) assert(project(c,separate.frame,'c').status.has('Prone'))
+        if(!modern) assert.equal(project(c,separate.frame,'c').status.has('Prone'),!row.differentTargets)
         assert.equal(separate.frame.units.c.health.hp,800-maxima.get(action)!)
         assert.equal(separate.frame.units.b.health.hp,state.units.b.health.hp)
         assert.equal(separate.frame.series,undefined)
@@ -1997,9 +2065,11 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       const attack={edition,id:'event/0/'+i+'/attack',faces:priorRapier||prone||critical||status.has('Blinded')||spec.openingRound||spec.advantageAgainstWounded&&woundedTarget||frenzy&&woundedTarget&&(modern||spec.reach)?[15,2]:[15]}
       const ordinary=spec.components.filter(x=>x.dice).map((x,j)=>({edition,id:'event/0/'+i+'/damage/'+j,
         faces:Array(x.dice!.count).fill(x.dice!.sides)}))
-      const damage=critical?ordinary.map(d=>({...d,faces:d.faces.concat(d.faces)})):ordinary
+      const damage=critical?ordinary.map(d=>({...d,faces:d.faces.concat(d.faces)})):ordinary.slice()
       const baseDamage=maxima.get(action)!
-      const expected=baseDamage+(critical?ordinary.flatMap(d=>d.faces).reduce((a,b)=>a+b,0):0)
+      const enhancedBite=modern&&prone&&get(action).name==='Bite'&&get(String(row.data.parent)).name==='Chimera'
+      if(enhancedBite) damage[0]={...damage[0],faces:[6,6,6,6]}
+      const expected=baseDamage+(enhancedBite?12:0)+(critical?ordinary.flatMap(d=>d.faces).reduce((a,b)=>a+b,0):0)
       assert.ok(Number.isInteger(expected))
       const rangedSeries=row.meleeSequence==='alternative'&&sequence===row.alternateSeries
       const dualBlade=!!row.extraBlade&&sequence.length===3
@@ -2417,7 +2487,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       if(sharedBite) assert.deepEqual(landed.frame.series?.alternative,row.alternateSeries!.slice(1))
       assert.equal(landed.frame.series?.remaining.length??0,sharedBite?2:sequence.length-i-1)
       assert.equal(state.units.b.health.hp,hp)
-      if(!spec.creatureOnly){
+      if(!spec.creatureOnly&&!(i&&row.followOnHit)){
         const scenery={...state,objects:{wall:{flammable:false,burning:false,carriedOrWorn:false,hp:800,threshold:0,armor:1,position:[0,0,0] as const}}}
         if(spec.grapple?.parts===1&&state.units.b.effects.some(e=>e.source===action&&e.kind==='condition'&&e.hold)){
           assert.throws(()=>creatureAttack(c,scenery,i,sight,{...swing,target:'wall'}),/OCCUPIED_GRIP/)
@@ -2459,7 +2529,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
           assert.equal(miss.frame.objects!.wall.burning,false)
         }
       }
-      if(!interrupted&&i===0&&row.multi){
+      if(!interrupted&&i===0&&row.multi&&!row.followOnHit){
         const trial=structuredClone(state)
         trial.units.b.armor=15+spec.modifier
         const denied=creatureAttack(c,trial,i,sight,swing,{attack},shield)

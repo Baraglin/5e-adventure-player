@@ -1,3 +1,4 @@
+import {beginSeries} from './strikes.ts'
 import {freeCast} from './rays.ts'
 import {character} from './character.ts'
 import type {Breath} from './registry.ts'
@@ -18,8 +19,42 @@ type Response={
 
 // Point positions in feet. The authoritative world supplies unobstructed
 // paths and any applicable cover, save bonuses and external defenses.
+type Replacement={start?:string,replace:string}
+
+// Pay only after ownership and availability checks. Pending saves and damage
+// return requests without committing the working frame or consuming slots.
+function payBreath(t:Transition,actor:string,action:string,choice?:Replacement){
+  if(!choice) return t.action(actor,'action')
+  const f=t.frame
+  const attacker=t.get(actor).statblock
+  const {status,speed}=t.view(actor)
+  if(!attacker||status.incapacitated) throw Error('BREATH_ACTOR')
+  if(choice.start!==undefined){
+    if(f.series) throw Error('SERIES')
+    const opened=beginSeries(t.catalog,f.battle,{actor,speed,incapacitated:false},attacker,choice.start,t.id)
+    f.battle=opened.state
+    f.series=opened.series
+  }
+  const series=f.series
+  const swap=series?.breathSwap
+  if(!series||series.owner!==actor||series.attacker!==attacker||series.round!==f.battle.round||
+    f.battle.actors[f.battle.current].id!==actor||f.battle.action||!swap||swap.action!==action||
+    !swap.eligible.includes(choice.replace)) throw Error('BREATH_SWAP')
+  const remaining=series.remaining.slice()
+  for(let n=0;n<swap.cost;n++){
+    const slot=remaining.indexOf(choice.replace)
+    if(slot<0) throw Error('BREATH_SLOT')
+    remaining.splice(slot,1)
+  }
+  if(!remaining.length) delete f.series
+  else{
+    f.series={...series,remaining}
+    delete f.series.breathSwap
+  }
+}
+
 export function exhale(c:Catalog,f:Frame,revision:number,actor:string,action:string,
-  aim:Point,clear:Sight['clear'],responses:ReadonlyMap<string,Response>,damage?:Evidence){
+  aim:Point,clear:Sight['clear'],responses:ReadonlyMap<string,Response>,damage?:Evidence,choice?:Replacement){
   const t=new Transition(c,f,revision)
   const owner=t.get(actor)
   const row=resolveSource(c.index,c.index.edition,action,c.load)
@@ -27,7 +62,7 @@ export function exhale(c:Catalog,f:Frame,revision:number,actor:string,action:str
   if(!spec||row.data.parent!==owner.statblock||owner.discharged) throw Error('BREATH')
   if(spec.requiresFreeJaws&&Object.values(f.units).some(u=>u.effects.some(e=>
     e.kind==='condition'&&e.owner===actor&&e.hold))) throw Error('GRAPPLING')
-  t.action(actor,'action')
+  payBreath(t,actor,action,choice)
   owner.discharged=action
   const contains=directional(owner.position,aim,spec,clear)
   const failed:string[]=[]
@@ -551,13 +586,13 @@ function displace(origin:Point,from:Point,feet:number,decision:Displacement,reco
 }
 
 export function controlCone(c:Catalog,f:Frame,revision:number,actor:string,action:string,aim:Point,
-  clear:Sight['clear'],responses:ReadonlyMap<string,Response>){
+  clear:Sight['clear'],responses:ReadonlyMap<string,Response>,choice?:Replacement){
   const t=new Transition(c,f,revision)
   const owner=t.get(actor)
   const row=resolveSource(c.index,c.index.edition,action,c.load)
   const spec=row.controlBreath??row.slowing
   if(!spec||row.data.parent!==owner.statblock||row.breath&&owner.discharged) throw Error('CONTROL_BREATH')
-  t.action(actor,'action')
+  payBreath(t,actor,action,choice)
   if(row.breath) owner.discharged=action
   const contains=directional(owner.position,aim,{length:spec.length,width:null},clear)
   const targets=f.battle.actors.filter(({id})=>id!==actor&&t.get(id).health.status!=='dead'&&contains(t.get(id).position))
@@ -581,13 +616,13 @@ export function wakeFromBreath(c:Catalog,f:Frame,revision:number,actor:string,ta
 
 export function repel(c:Catalog,f:Frame,revision:number,actor:string,action:string,aim:Point,
   world:{clear:Sight['clear'],push:(id:string,from:Point,maximum:number)=>{feet:number,path:Displacement}},
-  responses:ReadonlyMap<string,Response>){
+  responses:ReadonlyMap<string,Response>,choice?:Replacement){
   const t=new Transition(c,f,revision)
   const owner=t.get(actor)
   const row=resolveSource(c.index,c.index.edition,action,c.load)
   const spec=row.repulsion
   if(!spec||row.data.parent!==owner.statblock||row.breath&&owner.discharged) throw Error('REPULSION')
-  t.action(actor,'action')
+  payBreath(t,actor,action,choice)
   if(row.breath) owner.discharged=action
   const contains=directional(owner.position,aim,{length:spec.length,width:null},world.clear)
   const targets=f.battle.actors.filter(({id})=>id!==actor&&t.get(id).health.status!=='dead'&&contains(t.get(id).position))
