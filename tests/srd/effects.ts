@@ -1939,7 +1939,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     state.units.b.armor=1
     state.units.b.health.hp=800
     state.units.b.position=[0,0,0]
-    if(row.multi&&get(sequence[0]).strike?.grapple?.exclusion==='tail'){
+    if(row.multi&&(get(sequence[0]).strike?.grapple?.exclusion==='tail'||sequence.some(key=>get(key).strike?.excludesOwnGrapple))){
       state.units.c=structuredClone(state.units.b)
       state.battle.actors.push({...state.battle.actors[1],id:'c'})
     }
@@ -1973,8 +1973,11 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         const attack={edition,id:'event/0/1/attack',faces:[15]}
         const damage=spec.components.filter(x=>x.dice).map((x,j)=>({edition,id:'event/0/1/damage/'+j,
           faces:Array(x.dice!.count).fill(x.dice!.sides)}))
-        const separate=creatureAttack(c,state,i,sight,{...move,action,target:'c'},{attack,damage})
+        if(!modern) state.units.c.strengthSave=0
+        const separate=creatureAttack(c,state,i,sight,{...move,action,target:'c'},{attack,damage,
+          save:modern?undefined:{edition,id:'event/1/strength',faces:[15]}})
         assert.equal(separate.kind,'hit')
+        if(!modern) assert(project(c,separate.frame,'c').status.has('Prone'))
         assert.equal(separate.frame.units.c.health.hp,800-maxima.get(action)!)
         assert.equal(separate.frame.units.b.health.hp,state.units.b.health.hp)
         assert.equal(separate.frame.series,undefined)
@@ -2030,7 +2033,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       }
       if(i===1&&row.alternateSeries){
         const forbidden=sequence===row.alternateSeries?row.multi!.flat()[0]:row.alternateSeries[0]
-        assert.throws(()=>creatureAttack(c,state,i,sight,{...swing,action:forbidden,ranged:row.meleeSequence==='alternative'?(rangedSeries?undefined:{threatened:false}):swing.ranged}),/BINDING/)
+        assert.throws(()=>creatureAttack(c,state,i,sight,{...swing,action:forbidden,displacement:undefined,ranged:row.meleeSequence==='alternative'?(rangedSeries?undefined:{threatened:false}):swing.ranged}),/BINDING/)
       }
       const hp=state.units.b.health.hp
       assert.equal(creatureAttack(c,state,i,sight,swing).kind,'attack')
@@ -2168,7 +2171,23 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         run(feet,false,true)
         if(spec.prone) run(feet,false,false,true)
       }
-      if(spec.displacement&&!row.multi){
+      if(spec.displacement?.onFailedSave&&!row.multi){
+        const away=structuredClone(state)
+        away.units.b.position=[1,0,0]
+        away.units.b.strengthSave=0
+        const go=(x:number,face:number)=>creatureAttack(c,away,0,sight,
+          {...swing,displacement:{to:[x,0,0],blocked:false}},
+          {...proof,save:{edition,id:'event/0/strength',faces:[face]}})
+        for(const [x,face,end] of [[11,19,11],[11,20,1],[1,19,1]]){
+          const hit=go(x,face)
+          assert.equal(hit.kind,'hit')
+          assert.deepEqual(hit.frame.units.b.position,[end,0,0])
+          assert.equal(project(c,hit.frame,'b').status.has('Prone'),face<20)
+        }
+        assert.throws(()=>go(12,19),/DISPLACEMENT/)
+        assert.throws(()=>go(0,19),/DISPLACEMENT/)
+        assert.deepEqual(away.units.b.position,[1,0,0])
+      }else if(spec.displacement&&!row.multi){
         const pull=['Charged Tendril','Harpoon','Flame Whip'].includes(get(action).name)
         const away=structuredClone(state)
         const start=pull?5:1
@@ -2394,7 +2413,9 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       }
       assert.equal(landed.frame.battle.action,false)
       assert.equal(landed.frame.units.b.health.hp,hp-expected)
-      assert.equal(landed.frame.series?.remaining.length??0,sequence.length-i-1)
+      const sharedBite=i===0&&row.alternateSeries?.[0]===action&&row.multi?.[0]===action
+      if(sharedBite) assert.deepEqual(landed.frame.series?.alternative,row.alternateSeries!.slice(1))
+      assert.equal(landed.frame.series?.remaining.length??0,sharedBite?2:sequence.length-i-1)
       assert.equal(state.units.b.health.hp,hp)
       if(!spec.creatureOnly){
         const scenery={...state,objects:{wall:{flammable:false,burning:false,carriedOrWorn:false,hp:800,threshold:0,armor:1,position:[0,0,0] as const}}}

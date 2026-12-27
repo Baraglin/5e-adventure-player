@@ -475,7 +475,15 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     const anyMelee=edition==='2014'&&/^multiattack\. the [a-z]+ makes two melee attacks(, each one with a different weapon)?\.$/.exec(text)
     const choice=edition==='2014'&&alternatives.get(text)
     let extraBlade:string|undefined
-    if(edition==='2014'&&text==='multiattack. the veteran makes two longsword attacks. if it has a shortsword drawn, it can also make a shortsword attack.'){
+    if(edition==='2014'&&text==='multiattack. the dragon turtle makes three attacks: one with its bite and two with its claws. it can make one tail attack in place of its two claw attacks.'){
+      const [bite,claw,tail]=['Bite','Claw','Tail'].map(name=>{
+        const found=parts.filter(p=>p.name===name&&p.strike?.reach)
+        assert.equal(found.length,1)
+        return found[0].id
+      })
+      multi=[bite,claw,claw]
+      alternateSeries=[bite,tail]
+    }else if(edition==='2014'&&text==='multiattack. the veteran makes two longsword attacks. if it has a shortsword drawn, it can also make a shortsword attack.'){
       const blades=['Longsword','Shortsword'].map(name=>{
         const found=parts.filter(p=>p.name===name&&p.strike?.reach)
         assert.equal(found.length,1)

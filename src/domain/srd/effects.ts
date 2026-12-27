@@ -1089,7 +1089,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
   const attackRow=resolveSource(c.index,c.index.edition,cmd.action,c.load)
   const spec=attackRow.strike
   if(cmd.displacement&&!spec?.displacement) throw Error('UNREQUESTED_DISPLACEMENT')
-  if(attackRow.name==='Tail'&&victim?.effects.some(e=>e.kind==='condition'&&e.owner===actor&&e.hold?.exclusion==='tail'))
+  if(attackRow.name==='Tail'&&victim?.effects.some(e=>e.kind==='condition'&&e.owner===actor&&e.hold&&(spec?.excludesOwnGrapple||e.hold.exclusion==='tail')))
     throw Error('HELD_TARGET')
   if(spec?.spikes){
     const used=bounded(caster.spikesSpent??0,0,spec.spikes.capacity)
@@ -1153,7 +1153,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
   const {result}=step
   if(result.kind==='attack'||result.kind==='damage') return result
   const rider=result.kind==='hit'&&victim?result.prone:undefined
-  let falls=false,requested=false
+  let falls=false,requested=false,failedSave=false
   if(rider&&victim){
     if(rider.max&&(!victim.size||!sizes.includes(victim.size))) throw Error('SIZE')
     if(rider.kind==='save'&&rider.max&&sizes.indexOf(victim.size!)>sizes.indexOf(rider.max)) falls=false
@@ -1171,6 +1171,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
       if(!('success' in save)) return {kind:'save',roll:save} as const
       falls=!save.success
     }
+    failedSave=falls&&rider.kind==='save'
     if(falls&&charging&&spec?.charge?.legacy?.push){
       const to=cmd.pushTo
       if(!to) throw Error('CHARGE_PUSH_CHOICE')
@@ -1200,7 +1201,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     if(spec?.momentum) t.add(actor,{kind:'momentum',source:cmd.action,owner:actor,
       until:{kind:'end',actor:state.battle.actors[state.battle.current].id,round:state.battle.round}})
     let shift:Point|undefined
-    if(spec?.displacement){
+    if(spec?.displacement&&(!spec.displacement.onFailedSave||failedSave)){
       const {max,feet,fixed,pull}=spec.displacement
       if(max&&victim&&(!victim.size||!sizes.includes(victim.size))) throw Error('SIZE')
       if(!max||victim&&sizes.indexOf(victim.size!)<=sizes.indexOf(max)){

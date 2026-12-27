@@ -583,7 +583,9 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   const bite=' (with Advantage if the target is Grappled by the ankheg)'
   const mimic=' (with Advantage if the target is Grappled by the mimic)'
   const clause=edition==='2024'?[opening,hold,bite,mimic,wounded].find(s=>normalized.includes(s+', reach ')):undefined
-  const match=header.exec(clause?normalized.replace(clause,''):normalized)
+  const restrictionText='one target not grappled by the crocodile.'
+  const excludesOwnGrapple=edition==='2014'&&row.name==='Tail'&&normalized.includes(restrictionText)
+  const match=header.exec(excludesOwnGrapple?normalized.replace(restrictionText,'one target.'):clause?normalized.replace(clause,''):normalized)
   if(!match) return
   const limits=/^(?:reach (\d+) ft\.(?: or )?)?(?:range (\d+)(?:\/(\d+))? ft\.)?$/.exec(match[3])
   if(!limits||!!limits[1]!==match[1].includes('Melee')||!!limits[2]!==match[1].includes('Ranged')) return
@@ -609,6 +611,11 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   const momentum=edition==='2024'&&printed.endsWith(pirate)
   if(underwaterFire||momentum) printed=printed.slice(0,-(momentum?pirate:steam).length)
   let displacement:Strike['displacement']
+  const turtle='pushed up to 10 feet away from the dragon turtle and knocked prone'
+  if(edition==='2014'&&row.name==='Tail'&&printed.endsWith(turtle)){
+    displacement={max:null,feet:10,pull:false,fixed:false,onFailedSave:true}
+    printed=printed.slice(0,-turtle.length)+'knocked prone'
+  }
   const force=edition==='2024'?/\. If the target is a (Medium|Large|Huge) or smaller creature, the (?:balor|merrow|satyr|shambling mound|tough) (pulls|pushes) the target (up to )?(\d+) feet straight (toward|away from) itself(, and the target has the Prone condition)?$/.exec(printed):null
   if(force){
     const max=sizes.find(s=>s===force[1])
@@ -789,7 +796,7 @@ export function compileStrike(row:SourceRow,lines:string[],edition:Edition,condi
   assert(components.length<=2)
   if(ignite||underwaterFire) assert(components.some(c=>c.damage==='Fire'))
   if(energyChoice) assert(components.length===2&&components[1].damage==='Lightning')
-  return {...(tripleCritical?{tripleCritical:true as const}:{}),...(poisonRider?{poisonRider}:{}),...(energyChoice?{energyChoice:true as const}:{}),...(thrown?{rangedDamage:variant}:{}),...(conditional?{alternateDamage:{when:hit.endsWith('Bloodied')?'bloodied':'advantage',
+  return {...(excludesOwnGrapple?{excludesOwnGrapple:true as const}:{}),...(tripleCritical?{tripleCritical:true as const}:{}),...(poisonRider?{poisonRider}:{}),...(energyChoice?{energyChoice:true as const}:{}),...(thrown?{rangedDamage:variant}:{}),...(conditional?{alternateDamage:{when:hit.endsWith('Bloodied')?'bloodied':'advantage',
     extra:hit.includes(', plus '),component:variant!}}:{}),...(rock?{recharge:6 as const}:{}),...(gore?{recharge:5 as const}:{}),...(charge?{charge}:{}),...(timed?{timed}:{}),...(spellAttack?{spellAttack:true as const}:{}),...(ignite?{ignite:true as const}:{}),...(matchFire?{ignition:matchFire[1]}:{}),...(displacement?{displacement}:{}),...(momentum?{momentum:true as const}:{}),...(underwaterFire?{underwaterFire:true as const}:{}),
     ...(grip?{twoHanded:variant}:{}),...(venom?{venom}:{}),...(sameSpace?{sameSpace:true as const}:{}),...(diminished?{diminished}:{}),grapple,prone,forms:restriction?.[1].split(' or '),modifier:Number(match[2].replace('−','-')),reach,range,
     ...(clause===opening?{openingRound:true as const}:{}),

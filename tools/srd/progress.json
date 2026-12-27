@@ -216,10 +216,10 @@
         "strikeChecks": {
           "simple": 321,
           "paired": 45,
-          "multi": 95,
+          "multi": 97,
           "ranged": 51,
           "dual": 16,
-          "knockdowns": 8,
+          "knockdowns": 10,
           "grips": 17
         },
         "traitChecks": {
@@ -300,7 +300,7 @@
           "magicItem": 32,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 1036,
+          "creaturePart": 1040,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -314,11 +314,11 @@
           "spell": 48,
           "magicItem": 32,
           "resistanceOption": 30,
-          "creaturePart": 1036,
+          "creaturePart": 1040,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1504,
+        "verifiedRows": 1508,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -377,7 +377,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "4d631f60aee86892e52f22d2ace59e36d4508a029061ea7e3580cba1b5c2e19f"
+        "sourceCoverage": "fa2038f7020a92269d023f6166a73a41dc68f165888f9a0468c013af0050b6b2"
       },
       "pages": 403,
       "differingPages": [
@@ -444,13 +444,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1504,
+      "verifiedCompleteEntries": 1508,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "e71b3cc8b6a2e2b71a8b62ce8846f6c0c89843d0ae757e1e1dd4762acbfd67c9",
-          "indexBytes": 1519947,
-          "partitionBytes": 3549009
+          "digest": "425c918aee4ea5e47f3874fc35323db27b8382a07613f4e0cf61fff23bab6752",
+          "indexBytes": 1520470,
+          "partitionBytes": 3549793
         },
         "bytes": 7899,
         "normalized": 4370,

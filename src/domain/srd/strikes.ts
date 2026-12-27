@@ -157,7 +157,7 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
 }
 
 type Battle=Parameters<typeof turn>[1]
-type Series={oneHanded?:true,mode?:'melee'|'ranged',distinct?:true,requiredTarget?:string,owner:string,round:number,attacker:string,remaining:(string|readonly string[])[],id:string,step:number}
+type Series={alternative?:string[],oneHanded?:true,mode?:'melee'|'ranged',distinct?:true,requiredTarget?:string,owner:string,round:number,attacker:string,remaining:(string|readonly string[])[],id:string,step:number}
 
 // One attack action, one or more individually targeted rolls. Persist this
 // series with the battle. Interruptions resume against current target state.
@@ -165,10 +165,11 @@ export function beginSeries(catalog:Catalog,battle:Battle,context:Parameters<typ
   attacker:string,action:string,id:string,first?:string,ranged=false,blade?:{drawn:boolean,use:boolean}){
   const row=resolveSource(catalog.index,catalog.rules.edition,action,catalog.load)
   if(row.data.parent!==attacker||!id||id.length>90||(!row.multi&&!row.strike)) throw Error('ACTION_BINDING')
-  // The first declared attack commits the whole mutually exclusive sequence.
-  const secondary=row.meleeSequence==='alternative'?ranged:first&&row.alternateSeries?.includes(first)
+  // Shared strikes leave both sequences available until a distinguishing attack resolves.
+  const shared=row.alternateSeries?.some(key=>row.multi?.includes(key))
+  const secondary=row.meleeSequence==='alternative'?ranged:!shared&&first&&row.alternateSeries?.includes(first)
   const selected=secondary?row.alternateSeries:row.multi
-  const series:Series={...(row.meleeSequence?{mode:secondary?'ranged' as const:'melee' as const}:{}),
+  const series:Series={...(shared?{alternative:row.alternateSeries}:{}),...(row.meleeSequence?{mode:secondary?'ranged' as const:'melee' as const}:{}),
     ...(row.meleeSequence==='distinct'?{distinct:true as const}:{}),id,attacker,owner:context.actor,round:battle.round,remaining:selected?.slice()??[action],step:0}
   if(blade!==undefined){
     if(!row.extraBlade||typeof blade.drawn!=='boolean'||typeof blade.use!=='boolean'||blade.use&&!blade.drawn)
@@ -187,16 +188,19 @@ export function nextStrike(catalog:Catalog,battle:Battle,series:Series,
   if(series.requiredTarget&&series.requiredTarget!==intent.target.id) throw Error('FOLLOW_TARGET')
   const position=series.remaining.findIndex(slot=>typeof slot==='string'?
     slot===intent.action:slot.includes(intent.action))
-  if(position<0||series.mode&&!!intent.ranged!==(series.mode==='ranged')) throw Error('ACTION_BINDING')
+  const alternate=series.alternative?.indexOf(intent.action)??-1
+  if(position<0&&alternate<0||series.mode&&!!intent.ranged!==(series.mode==='ranged')) throw Error('ACTION_BINDING')
   const result=strike(catalog,{...intent,round:battle.round,attacker:series.attacker,id:series.id+'/'+series.step},proof)
   if(result.kind==='attack'||result.kind==='damage') return {result,series}
-  const remaining=series.remaining.slice()
-  remaining.splice(position,1)
+  const remaining=position<0?series.alternative!.slice():series.remaining.slice()
+  remaining.splice(position<0?alternate:position,1)
+  const alternative=position>=0&&alternate>=0?series.alternative!.slice():undefined
+  alternative?.splice(alternate,1)
   if(series.distinct) for(const [i,slot] of remaining.entries()){
     if(typeof slot==='string') throw Error('DISTINCT_SLOT')
     remaining[i]=slot.filter(id=>id!==intent.action)
   }
-  return {result,series:{...series,remaining,step:series.step+1}}
+  return {result,series:{...series,remaining,alternative,step:series.step+1}}
 }
 
 // Halve one hit before applying type defenses. When more than one component
