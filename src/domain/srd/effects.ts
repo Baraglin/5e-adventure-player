@@ -30,6 +30,7 @@ type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:str
   | {kind:'condition',id:string,concealsGear?:true,blocksHealing?:true,dustRound?:number,breathStage?:'initial'|'sleep'|'paralysis',presence?:true,net?:{key:string,hp:number,armor:10},endSave?:number,repeat?:'venom'|'sensory',hold?:{exclusion?:'tail'|'teleport',escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
   | {kind:'invulnerability'|'vitality'|'falseLife'|'retreat'|'seeInvisible'}
   | {kind:'marked'|'mocked'|'sapped'|'momentum'}
+  | {kind:'lycanthropy',animal:'bear'|'boar'|'rat'|'tiger'|'wolf'}
   | {kind:'vex',target:string}
   | {kind:'barkskin'|'spider'}
   | {kind:'blur'}
@@ -62,7 +63,7 @@ export type Unit={
 }
 export type Frame={tunnels?:{from:Point,to:Point,diameter:10}[],flameEntries?:string[],contact?:{source:string,target:string},raisedHoods?:string[],pounce?:{actor:string,target:string,action:string},chargeTargets?:string[],run?:{actor:string,from:Point},slowAttackSpent?:true,weaponTurn?:{cleaved?:boolean,cleave?:{weapon:string,target:string,instance:string,revision:number},
   light?:{instance:string,hand?:'left'|'right'}[],extra?:boolean},loadedShots?:string[],landings?:{weapon:string,actor:string,at:Point,hp?:number}[],bags?:Record<string,import('./bags.ts').Bag>,attacksLeft?:number,series?:ReturnType<typeof beginSeries>['series'],objects?:Record<string,Scenery>,revision:number,time:number,battle:Battle,units:Record<string,Unit>}
-export type Sight={enlarged?:(actor:string)=>boolean,flying?:(actor:string)=>boolean,bright?:(position:Point)=>boolean,sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
+export type Sight={humanoid?:(target:string)=>boolean,enlarged?:(actor:string)=>boolean,flying?:(actor:string)=>boolean,bright?:(position:Point)=>boolean,sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
 
 export function unit(frame:Frame,key:string){
@@ -1189,6 +1190,22 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
     }
     if(falls&&victim.statblock&&conditionImmune(c,victim.statblock,rider.condition,{})) falls=false
   }
+  let cursed=false
+  if(result.kind==='hit'&&victim&&spec?.lycanthropy){
+    const humanoid=victim.statblock?/^[A-Za-z]+ humanoid\b/i.test(String(resolveSource(c.index,'2014',victim.statblock,c.load).data.identity)):
+      victim.type==='other'?sight.humanoid?.(target):false
+    if(typeof humanoid!=='boolean') throw Error('CREATURE_TYPE')
+    if(humanoid){
+      requested=true
+      const test={id:t.id+'/lycanthropy',target:spec.lycanthropy.dc,advantage:victim.saveAdvantage,
+        disadvantage:victim.saveDisadvantage,exhaustion:victim.exhaustion}
+      const save=victim.statblock?creatureSave(c,victim.statblock,'Con',{...test,health:victim.health,magical:false},proof?.save):
+        execute(c.rules,'2014',{...test,op:'d20',purpose:'save',modifier:victim.constitutionSave},proof?.save)
+      if(typeof save!=='object') throw Error('SAVE')
+      if(!('success' in save)) return {kind:'save',roll:save} as const
+      cursed=!save.success
+    }
+  }
   if(!requested&&proof?.save) throw Error('UNREQUESTED')
   if(charging&&result.kind==='hit'&&victim&&spec?.charge?.legacy?.bonus&&
     (falls||view!.status.has('Prone'))&&state.battle.bonus){
@@ -1251,6 +1268,8 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
       for(const part of result.components) t.absorb(target,part.damage,part.raw)
       t.hit(target,result.amount,result.roll.critical!,focus,undefined,
         {types:[...new Set(result.components.filter(p=>p.value>0).map(p=>p.damage))]})
+      if(cursed&&spec?.lycanthropy&&!victim!.effects.some(e=>e.kind==='lycanthropy'&&e.animal===spec.lycanthropy!.animal))
+        t.add(target,{source:cmd.action,owner:actor,kind:'lycanthropy',animal:spec.lycanthropy.animal,until:{kind:'permanent'}})
       if(shift&&victim){
         victim.position=[...shift]
         releaseBeyondReach(t,target)

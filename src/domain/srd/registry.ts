@@ -131,6 +131,7 @@ export type Strike={
   rangedDamage?:Strike['components'][number]
   excludesOwnGrapple?:true
   tripleCritical?:true
+  lycanthropy?:{dc:number,animal:'bear'|'boar'|'rat'|'tiger'|'wolf'}
   energyChoice?:true
   recharge?:5|6
   alternateDamage?:{when:'advantage'|'bloodied',extra:boolean,component:Strike['components'][number]}
@@ -207,6 +208,8 @@ export type SourceRow = {
   breath?:Breath&{requiresFreeJaws?:true,recharge:5|6,steam:boolean,slow:boolean}
   followOnHit?:string
   differentTargets?:true
+  humanoidOrHybrid?:true
+  repeatForms?:string[]
   strikeSwap?:{action:string,flying:boolean}
   breathSwap?:{action:string,eligible:string[],cost:1|2}
   alternateSeries?:string[]

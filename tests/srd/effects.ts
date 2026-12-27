@@ -1996,6 +1996,13 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       // Exercise every ordering, including repetition of the same selected strike.
       const paths=slots.reduce<string[][]>((paths,slot)=>paths.flatMap(path=>
         (typeof slot==='string'?[slot]:slot).map(action=>[...path,action])),[[]])
+      if(row.humanoidOrHybrid){
+        for(const sequence of paths) if(get(sequence[1]).strike?.lycanthropy) yield {id,row,sequence:[...sequence].reverse()}
+      }
+      if(row.repeatForms){
+        for(const sequence of paths) if(new Set(sequence).size===1) yield {id,row,sequence}
+        continue
+      }
       if(row.meleeSequence==='distinct'){
         for(const sequence of paths) if(new Set(sequence).size===sequence.length) yield {id,row,sequence}
         continue
@@ -2097,7 +2104,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     let state=structuredClone(base)
     state.units.a.statblock=String(row.data.parent)
     if(get(String(row.data.parent)).creature!.traits.bloodied) state.units.a.health.hp=401
-    state.units.a.form=row.strike?.forms?.[0]
+    state.units.a.form=row.humanoidOrHybrid||row.repeatForms?'Hybrid':row.strike?.forms?.[0]
     state.units.b.size='Medium'
     state.units.a.size='Large'
     state.units.b.armor=1
@@ -2487,7 +2494,23 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.equal(alternate.kind,'hit')
         assert.equal(alternate.frame.units.b.health.hp,hp-expected-(extraDie?8:0))
       }
-      const landed=creatureAttack(c,state,i,sight,swing,{...proof,
+      if(spec.lycanthropy){
+        const animal=get(String(row.data.parent)).name.toLowerCase().slice(4)
+        const dc=new Map([['bear',14],['boar',12],['rat',11],['tiger',13],['wolf',12]]).get(animal)!
+        assert.deepEqual(spec.lycanthropy,{animal,dc})
+        const world={...sight,humanoid:()=>true}
+        assert.throws(()=>creatureAttack(c,state,i,sight,swing,proof),/CREATURE_TYPE/)
+        assert.equal(creatureAttack(c,state,i,world,swing,proof).kind,'save')
+        for(const face of [dc-1,dc]){
+          const resolved=creatureAttack(c,state,i,world,swing,{...proof,save:{edition,id:'event/'+i+'/lycanthropy',faces:[face]}})
+          assert.equal(resolved.kind,'hit')
+          const curses=resolved.frame.units.b.effects.filter(e=>e.kind==='lycanthropy')
+          assert.deepEqual(curses,face===dc?[]:[{kind:'lycanthropy',animal,source:action,owner:'a',until:{kind:'permanent'}}])
+          assert.equal(resolved.frame.units.b.health.hp,hp-expected)
+        }
+        assert.equal(state.units.b.health.hp,hp)
+      }
+      const landed=creatureAttack(c,state,i,{...sight,humanoid:()=>false},swing,{...proof,
         save:spec.prone?.kind==='save'?{edition,id:'event/'+i+'/strength',faces:[spec.prone.dc-1]}:undefined})
       assert.equal(landed.kind,'hit')
       if(spec.momentum){

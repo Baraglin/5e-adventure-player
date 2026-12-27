@@ -30,7 +30,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       const opened=beginSeries(catalog,start.state,turn,String(row.data.parent),row.id,'series')
       let series=opened.series
       const printed=text.slice(text.indexOf(' makes ')+7)
-      const qty=row.meleeSequence==='alternative'?3:printed.split(', or it makes ')[0].split(' or uses ')[0].split(', using ')[0].split(':')[0].split(/, and |, (?=one )| and /).reduce((n,s)=>
+      const qty=row.humanoidOrHybrid||row.repeatForms?2:row.meleeSequence==='alternative'?3:printed.split(', or it makes ')[0].split(' or uses ')[0].split(', using ')[0].split(':')[0].split(/, and |, (?=one )| and /).reduce((n,s)=>
         n+['zero','one','two','three','four','five','six'].indexOf(s.split(' ')[0]),0)
       assert.equal(series.remaining.length,qty,text)
       if(row.extraBlade){
@@ -75,7 +75,35 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
         const key=typeof slot==='string'?slot:slot[step%2]
         if(typeof slot!=='string'){
           const names=slot.map(k=>load(index.primary[k]).values[k].name.toLowerCase())
-          if(row.meleeSequence){
+          if(row.humanoidOrHybrid){
+            const boar=text.includes('wereboar')
+            const ordinary=boar?['maul']:['shortsword','hand crossbow']
+            assert.deepEqual(names.map(n=>n.split(' (')[0]),[...ordinary,boar?'tusks':'bite'])
+            if(!step){
+              const action=slot.at(-1)!
+              const test={...base,action,form:'Hybrid'}
+              for(const form of ['Humanoid',boar?'Boar':'Rat'])
+                assert.throws(()=>nextStrike(catalog,opened.state,series,{...test,form}),/FORM/)
+              const miss=nextStrike(catalog,opened.state,series,test,{attack:{edition,id:'series/0/attack',faces:[1]}})
+              assert.throws(()=>nextStrike(catalog,opened.state,miss.series,test),/BINDING/)
+            }
+          }else if(row.repeatForms){
+            const bear=text.includes('werebear')
+            assert.deepEqual(names.map(n=>n.split(' ')[0]),bear?['claw','greataxe']:['scimitar','longbow','claw'])
+            for(const candidate of slot){
+              const part=load(index.primary[candidate]).values[candidate]
+              for(const form of ['Bear','Tiger','Hybrid','Humanoid']){
+                const intent={...base,form,action:candidate,ranged:part.strike!.reach?undefined:{threatened:false}}
+                const permitted=form==='Hybrid'||(form==='Humanoid'?!part.name.startsWith('Claw'):bear&&form==='Bear'&&part.name.startsWith('Claw'))
+                if(!permitted) assert.throws(()=>nextStrike(catalog,opened.state,series,intent),/FORM/)
+                else{
+                  const first=nextStrike(catalog,opened.state,series,intent,{attack:{edition,id:'series/0/attack',faces:[1]}})
+                  assert.deepEqual(first.series.remaining,[candidate])
+                  assert.throws(()=>nextStrike(catalog,opened.state,first.series,{...intent,action:slot.find(k=>k!==candidate)!}),/BINDING/)
+                }
+              }
+            }
+          }else if(row.meleeSequence){
             const expected=text.includes('gladiator')?['spear','shield bash']:printed.includes('different weapon')?['bite','heavy club','javelin','spiked shield']:
               text.includes('sahuagin')?['claws','spear']:['slam','sword']
             assert.deepEqual(names,expected.filter(n=>!printed.includes('different weapon')||!step||n!=='bite'))
@@ -99,11 +127,13 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
         assert.equal(part.data.parent,row.data.parent)
         if(row.meleeSequence) assert(part.strike!.reach)
         else if(printed.includes('two melee attacks or two ranged attacks')) assert(part.strike!.reach&&!part.strike!.range)
+        else if(row.humanoidOrHybrid) assert(part.strike!.forms!.includes('Hybrid'))
+        else if(row.repeatForms) assert(text.includes(part.name.split(' ')[0].toLowerCase()))
         else assert(text.includes('erinyes')||text.includes(part.name.toLowerCase()))
         const distinct=printed.includes('can’t make both attacks against the same target')
         assert.equal(!!row.differentTargets,distinct)
         if(distinct&&step) assert.throws(()=>nextStrike(catalog,opened.state,series,{...base,action:key}),/SAME_TARGET/)
-        const event={...base,target:distinct&&step?{...target,id:'other'}:target,action:key,energy:part.strike?.energyChoice?'Lightning' as const:undefined,ranged:part.strike!.reach?undefined:{threatened:false}}
+        const event={...base,form:row.humanoidOrHybrid||row.repeatForms?'Hybrid':undefined,target:distinct&&step?{...target,id:'other'}:target,action:key,energy:part.strike?.energyChoice?'Lightning' as const:undefined,ranged:part.strike!.reach?undefined:{threatened:false}}
         const pending=nextStrike(catalog,opened.state,series,event)
         assert.equal(pending.series,series)
         const done=nextStrike(catalog,opened.state,series,event,{attack:{edition,id:'series/'+step+'/attack',faces:[1]}})
@@ -145,7 +175,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     assert.equal(!!row.strike.charge&&!row.strike.charge.legacy,moving)
     const riderDC=/DC (\d+) Constitution saving throw or (?:be|become) poisoned/.exec(printed)
     assert.equal(row.strike.poisonRider?.dc,riderDC?Number(riderDC[1]):undefined)
-    const hit=riderDC?printed.split(/, and the target must|\. The target must/)[0]+'.':choice?printed.replace(' or thunder damage (djinni’s choice)',' damage'):
+    const hit=printed.includes('lycanthropy')?printed.split('. If the target')[0]+'.':riderDC?printed.split(/, and the target must|\. The target must/)[0]+'.':choice?printed.replace(' or thunder damage (djinni’s choice)',' damage'):
       printed.includes(' in melee or ')?printed.split(' in melee or ')[0]+'.':moving&&printed.includes(', or ')?printed.split(', or ')[0]+'.':timed?printed.split(/, and the next attack roll|, and the target|\. If the target is a creature, /)[0]+'.':poison?printed.split(/, and the target must (?:make|succeed)|\. The target must make/)[0]+'.':single
     assert.equal(!!row.strike.venom,poison)
     const [dc,average,nDice,die]=poison?printed.split('DC ')[1].match(/\d+/g)!.map(Number):[0,0,0,0]
@@ -354,8 +384,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
   }
-  assert.deepEqual([simple,paired],edition==='2014'?[323,45]:[161,98])
-  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[104,53,18,10,17]:[106,63,16,36,26])
+  assert.deepEqual([simple,paired],edition==='2014'?[328,45]:[161,98])
+  assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[108,53,18,10,17]:[106,63,16,36,26])
   assert.equal(wounded,edition==='2014'?0:4)
   return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
 }

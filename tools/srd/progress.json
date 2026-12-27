@@ -204,7 +204,9 @@
     "merrow-harpoon-contest",
     "legacy-weapon-form-damage",
     "shape-actions-and-death-reversion",
-    "shape-speed-armor-and-weapon-restrictions"
+    "shape-speed-armor-and-weapon-restrictions",
+    "legacy-lycanthropy-saves",
+    "form-restricted-and-capped-attack-series"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -224,9 +226,9 @@
           "blocked": 0
         },
         "strikeChecks": {
-          "simple": 323,
+          "simple": 328,
           "paired": 45,
-          "multi": 104,
+          "multi": 108,
           "ranged": 53,
           "dual": 18,
           "knockdowns": 10,
@@ -310,7 +312,7 @@
           "magicItem": 32,
           "resistanceOption": 30,
           "statblock": 319,
-          "creaturePart": 1062,
+          "creaturePart": 1071,
           "legendaryBudget": 30,
           "condition": 14
         },
@@ -324,11 +326,11 @@
           "spell": 48,
           "magicItem": 32,
           "resistanceOption": 30,
-          "creaturePart": 1062,
+          "creaturePart": 1071,
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1530,
+        "verifiedRows": 1539,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -387,7 +389,7 @@
         "directCitations": 8,
         "ambiguousCitations": [],
         "sourceFindings": [],
-        "sourceCoverage": "608c360caa446d7886bdf8420cf947a9fb539ceca0f9f481df0077b7bef6ee76"
+        "sourceCoverage": "cfe4f03857832a8a89bcebc8704bf672fb38d31d86900053699fbab713e7632e"
       },
       "pages": 403,
       "differingPages": [
@@ -454,13 +456,13 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1530,
+      "verifiedCompleteEntries": 1539,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "9cc1765bc1595b8f22ae75701cf61d3b54da57ca13a14aa9904b68a16f951acd",
-          "indexBytes": 1522155,
-          "partitionBytes": 3554574
+          "digest": "7961a159414ce8eca86b356f5cd5532fc624ae735ca256b8f1d8f0de3b93cbdf",
+          "indexBytes": 1522985,
+          "partitionBytes": 3556302
         },
         "bytes": 7899,
         "normalized": 4370,
@@ -809,6 +811,7 @@
     "2024 publisher conflicts: Flaming Sphere school, Mind Spike and Phantasmal Force lists, Young White Dragon unsigned save. Archmage printed XP differs from CR table",
     "preserve apostrophe mappings and reconcile all semantic boundaries, tables and references",
     "normalize and index remaining entries with edition-specific rules and adjudication evidence",
+    "2014 Werewolf Multiattack permits humanoid form but requires Bite restricted to Wolf or Hybrid. No humanoid override assumed",
     "complete character, dice, combat, spells, equipment and all other mechanics",
     "complete exceptional stacking, remaining interrupts beyond Shield and Parry, action riders, object recovery and class features",
     "rest: sleep projection, restoration of reduced abilities and maximum HP, exceptional rest features",

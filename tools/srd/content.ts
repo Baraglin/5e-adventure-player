@@ -539,7 +539,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...compiled(row),legendary:{cost,move,attack,skill,...(flash?{flash}:{}),...(wing?{wing}:{})}}
       continue
     }
-    if(row.name!=='Multiattack') continue
+    if(row.name!=='Multiattack'&&!(edition==='2014'&&row.name==='Multiattack (Humanoid or Hybrid Form Only)')) continue
     const owner=rows.get(String(row.data.parent))
     assert(owner?.category==='statblock')
     const parts=(owner.data.parts as string[]).map(k=>compiled(rows.get(k)!))
@@ -556,6 +556,12 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       'Multiattack. The dragon can use its Frightful Presence. It then makes three attacks: one with its bite and two with its claws.'
     let multi:SourceRow['multi'],openingPresence:string|undefined,alternateSeries:string[]|undefined
     const text=lines.slice(...row.span).join(' ').toLowerCase().replace(/- (?=[a-z])/g,'')
+    const bear=edition==='2014'&&text==='multiattack. in bear form, the werebear makes two claw attacks. in humanoid form, it makes two greataxe attacks. in hybrid form, it can attack like a bear or a humanoid.'
+    const tiger=edition==='2014'&&text==='multiattack (humanoid or hybrid form only). in humanoid form, the weretiger makes two scimitar attacks or two longbow attacks. in hybrid form, it can attack like a humanoid or make two claw attacks.'
+    const capped=edition==='2014'&&(
+      text==='multiattack (humanoid or hybrid form only). the wereboar makes two attacks, only one of which can be with its tusks.'||
+      text==='multiattack (humanoid or hybrid form only). the wererat makes two attacks, only one of which can be a bite.')
+    if(row.name!=='Multiattack'&&!tiger&&!capped) continue
     const split=edition==='2014'&&/^multiattack\. the \w+ makes (two|three) attacks: one with its (\w+) and (one|two) with its (hooves|claws) or (two|three) with its (longbow|tail spikes)\.$/.exec(text)
     const efreeti=edition==='2014'&&text==='multiattack. the efreeti makes two scimitar attacks or uses its hurl flame twice.'
     const scout=edition==='2014'&&text==='multiattack. the scout makes two melee attacks or two ranged attacks.'
@@ -577,7 +583,22 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     const differentTargets=edition==='2014'&&text==='multiattack. the tyrannosaurus makes two attacks: one with its bite and one with its tail. it can’t make both attacks against the same target.'
     let followOnHit:string|undefined
     let strikeSwap:SourceRow['strikeSwap']
-    if(edition==='2014'&&text==='multiattack. the merrow makes two attacks: one with its bite and one with its claws or harpoon.'){
+    if(capped){
+      const picks=(owner.name==='Wereboar'?['Maul','Tusks']:['Shortsword','Hand Crossbow','Bite']).map(name=>{
+        const found=parts.filter(p=>p.name.startsWith(name+' (')&&p.strike?.forms?.includes('Hybrid'))
+        assert.equal(found.length,1)
+        return found[0].id
+      })
+      // Ordinary attacks consume the narrower slot before the optional natural weapon.
+      multi=[picks.slice(0,-1),picks]
+    }else if(bear||tiger){
+      const picks=(bear?['Claw','Greataxe']:['Scimitar','Longbow','Claw']).map(name=>{
+        const found=parts.filter(p=>p.name.startsWith(name+' (')&&p.strike?.forms?.includes('Hybrid'))
+        assert.equal(found.length,1)
+        return found[0].id
+      })
+      multi=[picks,picks]
+    }else if(edition==='2014'&&text==='multiattack. the merrow makes two attacks: one with its bite and one with its claws or harpoon.'){
       const bite=strikeId('bite'),claws=strikeId('claws'),hook=strikeId('harpoon')
       assert(bite&&claws&&hook)
       multi=[bite,[claws,hook]]
@@ -708,7 +729,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       multi=[bite[0].id,claw[0].id,claw[0].id]
     }else multi=compileMulti(row,lines,parts)
     if(!multi) continue
-    groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,multi,...(strikeSwap?{strikeSwap}:{}),...(followOnHit?{followOnHit}:{}),...(differentTargets?{differentTargets:true as const}:{}),...(breathSwap?{breathSwap}:{}),...(extraBlade?{extraBlade}:{}),...(meleeSequence?{meleeSequence}:{}),...(alternateSeries?{alternateSeries}:{}),...(openingPresence?{openingPresence}:{})}
+    groups.get(Math.floor((row.location[0]-1)/8))![row.id]={...row,multi,...(capped?{humanoidOrHybrid:true as const}:{}),...(bear||tiger?{repeatForms:bear?['Bear','Hybrid','Humanoid']:['Hybrid','Humanoid']}:{}),...(strikeSwap?{strikeSwap}:{}),...(followOnHit?{followOnHit}:{}),...(differentTargets?{differentTargets:true as const}:{}),...(breathSwap?{breathSwap}:{}),...(extraBlade?{extraBlade}:{}),...(meleeSequence?{meleeSequence}:{}),...(alternateSeries?{alternateSeries}:{}),...(openingPresence?{openingPresence}:{})}
     for(const key of new Set([...multi.flat(),...alternateSeries??[],...(strikeSwap?[strikeSwap.action]:[]),...(followOnHit?[followOnHit]:[]),...(breathSwap?[breathSwap.action]:[])])){
       put(index.dependencies,row.id,key)
       put(index.reverse,key,row.id)
