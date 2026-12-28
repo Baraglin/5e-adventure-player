@@ -76,7 +76,7 @@ Defer full performance qualification until both inventories close. Existing prim
 
 Review remaining wrapped and uncaptioned tables, embedded content, inline exceptions, ambiguous citations and implicit cross-references against page layouts. Split composite headings into stable semantic IDs with explicit source spans. Review each non-mechanical classification and each justified adjudication input. Complete the domain mechanics, character lifecycle, dice and AMP bindings against that inventory. Extend independent conformance and load tests through every entry and exception. No unreviewed content may enter a playable release.
 
-`finishRest` settles hero recovery from trusted, time-aligned activity segments and ordered Hit Die evidence. It reports interruption credits through `restWindow`. Sleep projection, automatic interruption settlement and reduced-stat restoration remain open.
+`finishRest` settles hero recovery from trusted, time-aligned activity segments and ordered Hit Die evidence. It reports interruption credits through `restWindow`. For SRD 5.2.1, stage a trusted unarmed hero sleep segment with `sleepInterval` through the next interruption or wake. This breaks concentration, projects Unconscious and leaves the hero Prone at expiry. Advance the shared clock separately. No segment grants recovery by itself. Automatic interruption scheduling, held-object drops and reduced-stat restoration remain open.
 
 `augment` resolves False Life, Expeditious Retreat, Darkvision and See Invisibility. Sight providers combine projected magical senses with intrinsic senses and world visibility. `resolveSpell` settles Aid using the strongest active increase, including expiration without a damage event.
 

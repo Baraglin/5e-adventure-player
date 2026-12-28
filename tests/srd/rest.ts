@@ -1,10 +1,32 @@
 import assert from 'node:assert/strict'
 import type {Catalog,Frame} from '../../src/domain/srd/effects.ts'
-import {finishRest,interruptRest,restWindow} from '../../src/domain/srd/rest.ts'
+import {Transition,project} from '../../src/domain/srd/effects.ts'
+import type {Witnesses} from './evidence.ts'
+import {sleepInterval,finishRest,interruptRest,restWindow} from '../../src/domain/srd/rest.ts'
 
-export function verifyRest(c:Catalog,player:Frame){
+export function verifyRest(c:Catalog,player:Frame,cases:Witnesses){
   const {edition}=c.index
   const modern=edition==='2024'
+  if(modern){
+    const awake=structuredClone(player)
+    awake.units.a.focus={source:c.index.source,effect:'watch',expiresAt:null}
+    const sleeping=sleepInterval(c,awake,0,'a',3600)
+    assert.equal(sleeping.units.a.focus,null)
+    assert(awake.units.a.focus)
+    assert.throws(()=>sleepInterval(c,sleeping,0,'a',1),/STALE/)
+    assert.throws(()=>sleepInterval(c,sleeping,1,'a',1),/SLEEP_ACTOR/)
+    assert.throws(()=>sleepInterval(c,awake,0,'a',0),/RANGE/)
+    const timed=new Transition(c,sleeping,1)
+    timed.advance(awake.time+3599,false)
+    assert(timed.view('a').status.has('Unconscious'))
+    assert.equal(timed.view('a').speed,0)
+    assert.throws(()=>timed.action('a','action'))
+    const end=new Transition(c,timed.frame,2)
+    end.advance(awake.time+3600,false)
+    const status=project(c,end.frame,'a').status
+    assert(!status.has('Unconscious')&&status.has('Prone'))
+    assert.deepEqual(end.frame.units.a.hero,awake.units.a.hero)
+  }else assert.throws(()=>sleepInterval(c,player,0,'a',3600),/SLEEP_ACTOR/)
   const f=structuredClone(player)
   f.time=3600
   const h=f.units.a.hero!
@@ -31,6 +53,10 @@ export function verifyRest(c:Catalog,player:Frame){
   assert.deepEqual(done.frame.units.a.hero!.spentDice,[10,10,10])
   assert.equal(h.spentDice,undefined)
   assert.throws(()=>finishRest(c,done.frame,1,'a',short),/REST_WINDOW/)
+  cases.set(c.index.progression['rest:Short Rest'][0],{family:'shortRest',
+    positive:['ordered-hit-dice','pending-roll','minimum-healing'],
+    negative:['short-duration','duplicate-evidence','unavailable-die','reused-window'],
+    expected:{spent:[10,10,10],hp:modern?44:43}})
   const sleep={kind:'sleep',seconds:21600} as const
   const light={kind:'light',seconds:7200} as const
   const long={kind:'long',start:3600,startingHP:30,segments:[sleep,light]} as const
@@ -97,4 +123,8 @@ export function verifyRest(c:Catalog,player:Frame){
   assert.equal(after.hero!.lastLongRest,32400)
   const dry=finishRest(c,before,1,'a',long,{foodAndDrink:false})
   assert.equal(dry.frame!.units.a.exhaustion,modern?1:2)
+  cases.set(c.index.progression['rest:Long Rest'][0],{family:'longRest',
+    positive:['hp-recovery','die-restoration','exhaustion',...(modern?['sleep-expiry','focus-loss','remain-prone']:[])],
+    negative:['zero-starting-hp',...(modern?['overlapping-sleep','stale-sleep','zero-duration']:['foreign-sleep-rule'])],
+    expected:{spentDice:modern?0:1,exhaustionWithoutFood:modern?1:2}})
 }

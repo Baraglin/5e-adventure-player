@@ -1,7 +1,7 @@
 import {studyWeapons} from './mastery.ts'
 import {character} from './character.ts'
 import {project,unit} from './projection.ts'
-import {lockedExhaustion,syncMaximum,recoverPools} from './effects.ts'
+import {Transition,lockedExhaustion,syncMaximum,recoverPools} from './effects.ts'
 import type {Frame,Catalog} from './effects.ts'
 import {bounded} from './registry.ts'
 import {execute} from './rules.ts'
@@ -21,6 +21,24 @@ type Options={
   recovery?:Parameters<typeof recoverPools>[5]
 }
 const hour=3600
+
+// A recorded SRD 5.2.1 sleep interval ends at the next wake or interruption.
+// Only finishRest grants recovery. A segment cannot itself issue rest credit.
+export function sleepInterval(c:Catalog,f:Frame,revision:number,actor:string,seconds:number){
+  const t=new Transition(c,f,revision)
+  const u=t.get(actor)
+  if(c.index.edition!=='2024'||!u.hero||u.health.hp<1||t.view(actor).status.incapacitated)
+    throw Error('SLEEP_ACTOR')
+  const source=c.index.progression['rest:Long Rest']?.[0]
+  const prone='a85d5a91508d24f570fcefad',unconscious='f63e0a0cf13e70e991a731b3'
+  if(!source||c.index.conditionKeys[prone]!=='Prone'||c.index.conditionKeys[unconscious]!=='Unconscious')
+    throw Error('SLEEP_BINDING')
+  const at=f.time+bounded(seconds,1,Number.MAX_SAFE_INTEGER-f.time)
+  if(!u.effects.some(e=>e.kind==='condition'&&e.id===prone&&e.until.kind==='permanent'))
+    t.add(actor,{kind:'condition',owner:actor,source,id:prone,until:{kind:'permanent'}})
+  t.add(actor,{kind:'condition',owner:actor,source,id:unconscious,until:{kind:'time',at}})
+  return t.frame
+}
 
 // The caller supplies recorded segments from the same clock as the frame.
 // Interruptions end a segment. Resume a modern long rest by continuing

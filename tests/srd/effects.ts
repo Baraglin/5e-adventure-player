@@ -186,7 +186,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const {player,scores}=armedPlayer(c,base)
   const evidence={edition,id:'event/0',faces:[7]}
   const book=structuredClone(player)
-  verifyRest(c,player)
+  verifyRest(c,player,cases)
   verifyMelee(c,player,sight)
   verifyPotions(c,player,sight,verified,cases)
   verifyStyles(c,player,sight,verified,cases)

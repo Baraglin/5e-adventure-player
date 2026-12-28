@@ -187,7 +187,8 @@ const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candid
     'drider-and-airborne-wyvern-substitutions','planetar-double-burst','merrow-harpoon-contest','legacy-weapon-form-damage',
     'shape-actions-and-death-reversion','shape-speed-armor-and-weapon-restrictions',
     'legacy-lycanthropy-saves','form-restricted-and-capped-attack-series',
-    'coin-load-character-and-team','2024-passenger-boarding-and-payment'],
+    'coin-load-character-and-team','2024-passenger-boarding-and-payment',
+    '2024-timed-sleep-and-rest-evidence'],
   sourceInventory:'page-complete, five signature families reconciled, semantic denominator open',registration:'open',mechanics:'open',
   indexes:'source partitions and primitive bindings',conformance:'partial, historicalClaims are frozen at 78f9170. See reconciliation.json for current evidence',editions:editionsReport,
   findings:['2024 publisher conflicts: Flaming Sphere school, Mind Spike and Phantasmal Force lists, Young White Dragon unsigned save. Archmage printed XP differs from CR table',
@@ -196,7 +197,7 @@ const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candid
     '2014 Werewolf Multiattack permits humanoid form but requires Bite restricted to Wolf or Hybrid. No humanoid override assumed',
     'complete character, dice, combat, spells, equipment and all other mechanics',
     'complete exceptional stacking, remaining interrupts beyond Shield and Parry, action riders, object recovery and class features',
-    'rest: sleep projection, restoration of reduced abilities and maximum HP, exceptional rest features',
+    'rest: automatic sleep interruptions and held gear, restoration of reduced abilities and maximum HP, exceptional rest features',
     'complete AMP integration, interaction tests and full-catalogue performance qualification']}
 const file='tools/srd/progress.json'
 const serialized=JSON.stringify(manifest,null,2)+'\n'
