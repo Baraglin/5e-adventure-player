@@ -1,8 +1,9 @@
+import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {subclassSpells,spellTraining} from '../../src/domain/srd/character.ts'
 import type {Catalog} from '../../src/domain/srd/effects.ts'
 
-export function verifyGrants(c:Catalog,lines:string[]){
+export function verifyGrants(c:Catalog,lines:string[],cases:Witnesses){
   const {index,load}=c
   const {edition,source}=index
   const get=(id:string)=>load(index.primary[id]).values[id]
@@ -36,6 +37,9 @@ export function verifyGrants(c:Catalog,lines:string[]){
       return {level:parseInt(level),spells}
     }).sort((a,b)=>a.level-b.level)
     assert.deepEqual(parsed.map(r=>r.level),expected)
+    assert.throws(()=>subclassSpells(c,{edition,source,scores,choices:[]},classId,land))
+    for(const row of rows) cases.set(row.id,{family:'grant',positive:['printed-list','levels-1-20'],
+      negative:['wrong-pool','missing-class'],expected:{expanded,level:row.data.cells}})
     for(let n=1;n<=20;n++){
       const state={edition,source,scores,choices:Array(n).fill({classId,hp:'fixed'})}
       const {prepared,expanded:options}=subclassSpells(c,state,classId,land)

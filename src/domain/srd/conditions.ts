@@ -16,7 +16,7 @@ export function conditions(catalog:Catalog,ids:readonly string[],unconscious=fal
   for(const id of ids){
     const row=resolveSource(index,rules.edition,id,load)
     if(row.category!=='condition') throw Error('CONDITION')
-    names.add(row.name.split(' ')[0])
+    names.add(index.conditionKeys[id])
   }
   if(unconscious) names.add('Unconscious')
   if(names.has('Unconscious')) names.add('Prone')

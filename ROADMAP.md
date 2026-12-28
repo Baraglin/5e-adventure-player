@@ -4,11 +4,11 @@ Planned vertical slices. None has passed its exit gate. Each row requires its pr
 
 ## Phase 1.5A — Mandatory SRD foundation
 
-[ADR-009](docs/architecture/DECISIONS.md) consolidates the full rules domain here. Existing AMP work stands. Block deterministic adventure runtime implementation until both pinned editions have independently reconciled inventories, complete registration, indexing, mechanics, specific adjudication continuations, character lifecycle and rules-side dice integration. Require complete source-linked conformance and interaction evidence, isolation, reproducible artifacts, native benchmarks, attribution, AMP regression and zero unexplained omissions, missing references or blocking findings. [Checkpoint](tools/srd/progress.json) remains partial.
+[ADR-009](docs/architecture/DECISIONS.md) consolidates the full rules domain here. Existing AMP work stands. Consolidate execution and recover evidence first, then qualify one local solo reference through the shared contracts. This exception permits no publication or deployment. Block remaining product implementation and production qualification until both pinned editions have independently reconciled inventories, complete registration, indexing, mechanics, specific adjudication continuations, character lifecycle and rules-side dice integration. Require complete source-linked conformance and interaction evidence, isolation, reproducible artifacts, native benchmarks, attribution, AMP regression and zero unexplained omissions, missing references or blocking findings. [Checkpoint](tools/srd/progress.json) remains partial.
 
 ## 1. First Playable Vertical Slice
 
-Runtime work depends on phase 1.5A, the pinned [PAP audit](docs/contracts/PAP.md) and [approved decisions](docs/architecture/DECISIONS.md). Work in this order.
+Beyond the bounded qualification above, runtime work depends on phase 1.5A, the pinned [PAP audit](docs/contracts/PAP.md) and [approved decisions](docs/architecture/DECISIONS.md). Work in this order.
 
 1. Pin the authorized reference fixture by upstream commit and digest. Verify reuse rights before vendoring. Otherwise use a private local copy. Define the formal AMP 1.0.0 schema, canonical vectors, versioned test limits and positive and negative examples.
 2. Write Claude-compatible manual authoring instructions. Produce the entire proposed Glass Tide AMP with source mappings, generated interpretations and review findings. Submit for administrator review without publishing.

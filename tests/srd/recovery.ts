@@ -1,0 +1,160 @@
+import type {Witnesses} from './evidence.ts'
+import {verifyCastingEffects} from './verifyCastingEffects.ts'
+import {verifyRecoveryEffects} from './verifyRecoveryEffects.ts'
+import {verifyBoundary} from './temporal.ts'
+import assert from 'node:assert/strict'
+import {readFileSync,writeFileSync} from 'node:fs'
+import {openCatalog,hash} from '../../tools/srd/catalog.ts'
+import {character} from '../../src/domain/srd/character.ts'
+import {resolveSource} from '../../src/domain/srd/registry.ts'
+import {verifyWeather} from './weather.ts'
+import {verifyAmp} from './amp.ts'
+
+import {verifyStrikes} from './strikes.ts'
+import type {Edition} from '../../src/domain/srd/registry.ts'
+type Combat=ReturnType<typeof verifyStrikes>['witnesses']
+export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?:Witnesses){
+  assert(['casting','recovery','all','points','amp','weather','temporal','strikes'].includes(family))
+
+  const c=openCatalog(edition)
+
+  assert.throws(()=>c.load('../'))
+  assert.throws(()=>character(c,edition==='2014'?'2024':'2014'),/EDITION/)
+  const {index,load}=c
+  if(family==='strikes'){
+    const lines=index.pages.flatMap(c.lines)
+    verifyStrikes(c,{lines})
+    return
+  }
+  if(family==='casting'){
+    verifyCastingEffects(c)
+    return
+  }
+  if(family==='recovery') return verifyRecoveryEffects(c,undefined,new Map())
+  for(const [id,refs] of Object.entries(index.requires)){
+    for(const ref of refs) assert(index.consumers[ref].includes(id))
+  }
+  for(const [target,ids] of Object.entries(index.consumers))
+    for(const id of ids) assert(index.requires[id].includes(target))
+  for(const [op,ids] of Object.entries(index.operations)){
+    assert.equal(new Set(ids).size,ids.length,op)
+    for(const id of ids) assert(Object.hasOwn(index.primary,id))
+  }
+  for(const [id,b] of Object.entries(index.spells)) assert(index.operations[b!.op].includes(id))
+  for(const id of Object.keys(index.recharge)) assert(index.events['turn.start'].includes(id))
+  for(const owner of Object.keys(index.passive.reactive))
+    assert(index.events['turn.end'].includes(index.passive.reactive[owner]!))
+  const api=character(c,edition)
+  if(family==='all'||family==='temporal') verifyBoundary(c)
+  if(family==='temporal') return
+  const weather=new Map<string,string>()
+  if(family==='weather'||family==='all'){
+    verifyWeather(c,weather)
+    assert.equal(weather.size,16)
+    if(family==='weather') return
+  }
+  if(family!=='points'){
+    const classId=index.names.fighter.find(k=>index.category.class.includes(k))!
+    verifyAmp(c,{edition,source:index.source,scores:{Strength:13,Dexterity:14,Constitution:16,Intelligence:18,Wisdom:15,Charisma:20},
+      choices:[{classId,hp:'fixed'}]})
+  }
+  if(family==='amp') return
+  const scores={Strength:8,Dexterity:8,Constitution:8,Intelligence:8,Wisdom:8,Charisma:8}
+  const reviewed=new Map<string,{score:number,cost:number}>()
+  if(edition==='2014') assert.throws(()=>api.pointBuy(scores),/EDITION/)
+  else {
+    // SRD 5.2.1, Ability Score Point Costs, independent printed expectations.
+    for(const [offset,cost] of [0,1,2,3,4,5,7,9].entries()){
+      const score=offset+8
+      const ids=index.progression['cost:'+score]
+      assert.equal(ids.length,1)
+      const row=resolveSource(index,edition,ids[0],load)
+      assert.equal(row.category,'tableRow')
+      assert.deepEqual(row.data.cells,{score:String(score),cost})
+      assert.deepEqual(api.pointBuy({...scores,Charisma:score}),{cost,remaining:27-cost})
+      assert.throws(()=>api.pointBuy({...scores,Charisma:score,Strength:15,Dexterity:15,Constitution:15,Wisdom:15}),/RANGE/)
+      reviewed.set(row.id,{score,cost})
+    }
+    assert.equal(reviewed.size,8)
+    for(const n of [7,16,10.5]) assert.throws(()=>api.pointBuy({...scores,Wisdom:n}),/RANGE/)
+  }
+  if(family!=='all') return
+  const lock=JSON.parse(readFileSync('tests/srd/claims.json','utf8'))[edition]
+  const bytes=readFileSync(c.root+'source-coverage.json')
+  assert.equal(hash(bytes),lock.digest)
+  type Claim={id:string,verified:boolean,category:string,location:number[],handlers:string[],tests:string[],dependencies:string[]}
+  const claims:Claim[]=JSON.parse(bytes.toString()).records
+  assert.equal(new Set(claims.map(x=>x.id)).size,Object.keys(index.primary).length)
+  assert(combat)
+  assert.equal(claims.length,Object.keys(index.primary).length)
+  // The row-level obligation is exactly a printed input/output pair.
+  // Never extend these scope decisions to a parent table, spell or feature.
+  const second=readFileSync(c.root+'poppler.txt')
+  const pin=JSON.parse(readFileSync('tools/srd/sources.json','utf8'))[edition]
+  assert.equal(hash(second),pin['poppler.txt'])
+  assert(rowsTested,'Run the aggregate gate to reconcile complete evidence')
+  const pages=second.toString().split('\f').map(page=>page.replace(/\s+/gu,' '))
+  const lines=index.pages.flatMap(c.lines)
+  const matrix=claims.map(({id,category,location,verified,handlers,tests,dependencies})=>{
+    assert(Object.hasOwn(index.primary,id))
+    const row=reviewed.get(id)
+    const forecast=weather.has(id)
+    const hit=combat.get(id)??rowsTested.get(id)
+    const source=resolveSource(index,edition,id,load)
+    assert.deepEqual(source.location,location)
+    const expectation=row?{family:'pointBuy',positive:['cost-and-balance'],negative:['over-budget'],expected:row}:
+      forecast?{family:'weather',positive:['stage-at-delay'],negative:['pending-conflict'],expected:source.data.cells}:hit
+    const cases=(keys:string[])=>keys.map(key=>edition+'/'+id+'/'+key)
+    const evidence=expectation?{family:expectation.family,positive:cases(expectation.positive),
+      negative:cases(expectation.negative),expected:expectation.expected}:null
+    let review:'pending'|'pair-confirmed'='pending'
+    if(row||forecast){
+      const cells=source.data.cells as {stage:number,condition:string}
+      const pair=row?row.score+' '+row.cost:cells.stage+' '+cells.condition
+      assert.equal(category,'tableRow')
+      assert.equal(location[0],row?21:edition==='2014'?131:120)
+      assert.equal(lines.slice(...source.span).join(' ').trim(),pair)
+      assert(pages[location[0]-1].includes(' '+pair+' '))
+      review='pair-confirmed'
+    }
+    if(evidence?.family==='trinket'){
+      assert(edition==='2024'&&category==='tableRow')
+      const {face,description}=evidence.expected as {face:number,description:string}
+      assert.equal(index.progression['trinket:'+face][0],id)
+      assert.equal((source.data.cells as {trinket:string}).trinket,description)
+      review='pair-confirmed'
+    }
+    const complete=review==='pair-confirmed'&&!!evidence?.positive.length&&!!evidence.negative.length
+    const findings=complete?[]:evidence?['review-remaining-clauses-and-dependencies']:
+      verified?['missing-positive-negative-case-map']:['classify-source-obligations']
+    if(index.reviewSpells[id]) findings.push('publisher-list-conflict')
+    if(edition==='2014'&&id==='b7b2ffea41d731323715df98'){
+      assert.deepEqual(location,[329,27])
+      assert(!source.multi)
+      findings.push('publisher-werewolf-bite-form')
+    }
+    return {id,category,location,findings,span:source.span,historical:{verified,handlers,tests,dependencies},
+      registration:true,indexed:true,evidence,required:index.requires[id]??[],bindings:index.spells[id]??index.items[id]??source.trait??source.strike??source.multi??null,
+      complete,decision:complete?'printed-pair-reconciled-and-tested':evidence?'behavior-tested-awaiting-scope-review':
+        verified?'historical-suite-lacks-reviewed-obligation-map':'unreviewed',
+      review}
+  })
+  const tested=matrix.filter(x=>x.evidence)
+  assert.equal(tested.length,combat.size+weather.size+reviewed.size+rowsTested.size)
+  assert(tested.every(x=>x.evidence!.positive.length&&x.evidence!.negative.length))
+  const historical=claims.filter(x=>x.verified).length
+  assert.equal(historical,edition==='2014'?1539:1477)
+  const summary={historical,registered:matrix.length,indexed:matrix.length,
+    witnessed:tested.length,claimsWithCases:tested.filter(x=>x.historical.verified).length,
+    verifiedRows:matrix.filter(x=>x.complete).length}
+  assert.equal(summary.verifiedRows,edition==='2014'?16:124)
+  const report=JSON.stringify({summary,identity:c.identity,source:index.source,legacy:lock.digest,matrix})
+  writeFileSync(c.root+'reconciliation.json',report)
+  console.log({edition,...summary,report:hash(report)})
+}
+if(import.meta.main){
+  const family=process.argv[2]??'temporal'
+  assert(family!=='all','Use npm run qualify for aggregate evidence')
+  for(const edition of ['2014','2024'] as const) recover(edition,family)
+  console.log(family,'passed for both editions')
+}

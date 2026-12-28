@@ -1,9 +1,10 @@
+import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {Transition,type Catalog,type Frame,type Sight} from '../../src/domain/srd/effects.ts'
 import {scheduleDawn,draw,companionEvent,type Bag} from '../../src/domain/srd/bags.ts'
 import {resolveSource} from '../../src/domain/srd/registry.ts'
 
-export function verifyBags(c:Catalog,base:Frame,sight:Sight,next:(f:Frame)=>Frame,verified:Map<string,string>){
+export function verifyBags(c:Catalog,base:Frame,sight:Sight,next:(f:Frame)=>Frame,verified:Map<string,string>,cases:Witnesses){
   const {edition,progression}=c.index
   const expected={
     Gray:'weasel|giant rat|badger|boar|panther|giant badger|dire wolf|giant elk',
@@ -31,6 +32,9 @@ export function verifyBags(c:Catalog,base:Frame,sight:Sight,next:(f:Frame)=>Fram
       assert.equal(pet.timing,edition==='2014'?'onTurn':'immediatelyAfter')
       assert.equal(original.bags!.kit.draws,0)
       verified.set(row,'draw')
+      assert.throws(()=>pull(original,9))
+      cases.set(row,{family:'bag',positive:['draw-statblock','turn-order'],negative:['face-above-eight'],
+        expected:{color,face:i+1,name}})
     }
   }
   const f=start('Gray')

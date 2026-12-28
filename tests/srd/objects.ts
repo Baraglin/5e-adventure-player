@@ -1,9 +1,10 @@
+import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {hurtObject,type Catalog} from '../../src/domain/srd/effects.ts'
 import {sizes} from '../../src/domain/srd/registry.ts'
 import {loadLimit,objectProfile} from '../../src/domain/srd/objects.ts'
 
-export function verifyObjects(c:Catalog,verified:Map<string,string>){
+export function verifyObjects(c:Catalog,verified:Map<string,string>,cases:Witnesses){
   const {edition,progression}=c.index
   const mark=(key:string,op:string)=>{
     assert.equal(progression[key].length,1)
@@ -39,6 +40,8 @@ export function verifyObjects(c:Catalog,verified:Map<string,string>){
     hurtObject(obj,6)
     assert.equal(obj.hp,0)
     mark('object:ac:'+material,'objectProfile')
+    cases.set(progression['object:ac:'+material][0],{family:'object-ac',positive:['armor','threshold-hit'],
+      negative:['subthreshold-hit'],expected:11+i*2})
   }
   if(edition==='2024') assert.throws(()=>objectProfile(c,{...base,material:'bone'}))
   for(const [i,size] of sizes.slice(0,4).entries()){
@@ -55,6 +58,8 @@ export function verifyObjects(c:Catalog,verified:Map<string,string>){
       assert.throws(()=>objectProfile(c,spec,{id,proof:{id,edition,faces:[]}}))
     }
     mark('object:hp:'+size,'objectProfile')
+    cases.set(progression['object:hp:'+size][0],{family:'object-hp',positive:['fragile','resilient'],
+      negative:['empty-faces'],expected:size})
   }
   assert.throws(()=>objectProfile(c,{...base,size:'Huge'}))
 }

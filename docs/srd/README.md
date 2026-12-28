@@ -1,6 +1,6 @@
 # Edition registry checkpoint
 
-[ADR-009](../architecture/DECISIONS.md) is mandatory. **Partial, development only.** [Progress](../../tools/srd/progress.json) records current batches and findings. Keep the adventure runtime gate closed.
+[ADR-009](../architecture/DECISIONS.md) is mandatory. **Partial, development only.** [Progress](../../tools/srd/progress.json) records current batches and findings. Only the [bounded local qualification](../../DEVELOPMENT.md#local-reference) is authorized before full SRD qualification. See the [consolidation checkpoint](remediation.json).
 
 ## Sources and rights
 
@@ -17,8 +17,7 @@ Use Node 24, npm 11, Python 3, PyMuPDF 1.26.6, Poppler pdftotext 25.03.0 and cur
 ```sh
 npm ci --ignore-scripts
 npm run srd:build
-npm run srd:test
-npm test
+npm run srd:impact -- --aggregate
 ```
 
 With the audited extraction and candidate files present, use `npm run srd:resume` in place of the full build. After reviewing intended changes, regenerate the manifest with `node tests/srd/rules.ts --record`. The ordinary test compares it byte for byte. Never treat passing partial tests as the milestone exit gate.
@@ -63,7 +62,11 @@ The turn owner supplies death-save evidence on entering a dying actor’s turn. 
 
 [State witnesses](../../tests/srd/effects.ts) cover healing, restoration, speed, protection, offensive cantrips, melee, Second Wind, Tactical Shift, consumables and study. Group healing uses separate recipient rolls because the shared damage rule addresses damage. Chill Touch retains partial status pending full object recovery and attack interactions. Item transactions cover self-use and completed study intervals. Persistent storage, session authorization and general event ordering remain open.
 
-The manifest separates exercised records from verified rows. Verification includes individual table rows, item effects, selected conditions and actions. Consult the generated per-record ledger for scope. Class levels, skills, armor, travel and statblocks retain partial status. The older heading-candidate ledger remains separate.
+The [historical fixture](../../tests/srd/claims.json) freezes ordered source ID hashes, claim membership (least significant bit first) and both complete ledger hashes at 78f9170. The historical fields in `source-coverage.json` reproduce that evidence exclusively. Any ID, order or regression evidence change needs explicit migration. The old suite labels cannot certify new records.
+
+The aggregate gate writes private `reconciliation.json` matrices beside those ledgers. Every row links location, span, historical evidence and a review decision. Positive and negative cases include cast planning, item options, movement, creature traits, strikes and series. Reviewed complete rows cover only weather stages, score costs and trinket outcomes corroborated by independent text extraction. Unmapped evidence remains open. Never extrapolate row verification to a parent spell, class or creature. The final semantic denominator remains open.
+
+The source compiler resolves spell operations, condition keys, skills, resistances and class capabilities before gameplay. Creature option and series handlers preserve source edge order. The requires and consumers indexes capture reviewed mechanical edges separately from contextual links. The link set is incomplete, so changes outside narrowly isolated tests trigger aggregate qualification. The transaction owns staged state. [Temporal dispatch](../../src/domain/srd/temporal.ts) selects turn deadlines by actor and round and rebuilds subscriptions from current units. Keep the bounded roster refresh for cross-unit focus and grapple changes. Typed mastery and cantrip tags are compiled vocabulary. Other source families still need consistent declarations and dependency review.
 
 Defer full performance qualification until both inventories close. Existing primitive benchmarks use separate local Node processes, first file read with hash and parsing, process RSS and heap delta after GC, then nine timed batches of 50,000 calls after warmup. Report medians. Warm access is a Map hit. Linear comparison uses a short array. Startup and allocator noise dominate small measurements. Choose partitioning only after benchmarking the full registry under target limits.
 

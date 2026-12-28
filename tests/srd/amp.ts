@@ -11,17 +11,21 @@ export function verifyAmp(catalog:Parameters<typeof adjudicate>[0],progression:P
     exhaustion:0,advantage:false,disadvantage:false,resistant:false,immune:false,vulnerable:false}
   const other={...hero,id:'b'}
   const base={id:'test',revision:2,active:'a',heroes:[hero,other],
-    compatibility:{edition,srd:index.revision,catalogue:'slice-1'}}
+    compatibility:{edition,hash:index.source,srd:index.revision,catalogue:'slice-1'}}
   const input={treasure:new Set(['item:coin'])}
   const check={...base,operation:{op:'check.performance',actor:'active',dc:12} as const}
   const save={...base,operation:{op:'save.dexterity',actor:'eachHero',dc:13} as const}
   const hit={...base,id:'hit',revision:3,operation:{op:'damage.slashing',actor:'saveFailures',dice:'1d6'} as const}
   const roll=(i:number,face:number)=>({edition,id:'test/2/'+i,faces:[face]})
+  assert.throws(()=>adjudicate(catalog,{...check,operation:{...check.operation,
+    op:'unknown' as 'check.performance'}},input),/OPERATION/)
+  assert.throws(()=>adjudicate(catalog,{...check,compatibility:{...base.compatibility,catalogue:'untrusted'}},input),/PIN/)
   assert.equal(adjudicate(catalog,check,input).tag,'pending')
   assert.equal(adjudicate(catalog,check,{...input,evidence:[roll(0,5)]}).tag,'success')
   assert.equal(adjudicate(catalog,check,{...input,evidence:[roll(0,4)]}).tag,'failure')
   assert.throws(()=>adjudicate(catalog,check,{...input,evidence:[roll(1,5)]}),/ROLL_BINDING/)
   assert.throws(()=>adjudicate(catalog,{...check,compatibility:{...base.compatibility,srd:'wrong'}},input),/PIN/)
+  assert.throws(()=>adjudicate(catalog,{...check,compatibility:{...base.compatibility,hash:'0'.repeat(64)}},input),/PIN/)
   assert.equal(adjudicate(catalog,{...save,heroes:[]},input).tag,'unavailable')
   const asClass=(name:string,levels:number)=>{
     const classId=index.category.class.find(k=>load(index.primary[k]).values[k].name===name)!

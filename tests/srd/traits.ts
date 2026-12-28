@@ -1,8 +1,9 @@
+import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {bloodiedEdge,evade,regeneration,incorporeal,swarmMember,appearance,illumination,sunPenalty,reactive,parryBonus,iceWalk,amorphousPassage,bloodFrenzy,senses,flyby,strikeTraits,standingLeap,webContact,breathing,creatureSave,creatureSkill,legendarySave,packAdvantage,spiderClimb} from '../../src/domain/srd/creatures.ts'
 import type {Corpus} from '../../tools/srd/content.ts'
 
-export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corpus){
+export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corpus,cases:Witnesses){
   const {index,load}=catalog
   const get=(id:string)=>load(index.primary[id]).values[id]
   const perception=index.category.skill.find(k=>get(k).name==='Perception')!
@@ -17,6 +18,10 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
     const kind=row.trait.kind
     assert.equal(get(id).creature?.traits[kind],key)
     counts[kind]=(counts[kind]??0)+1
+    if(kind==='water'||kind==='amphibious'||kind==='breath'){
+      assert.throws(()=>breathing(catalog,id,'invalid' as 'air'),/MEDIUM/)
+      cases.set(key,{family:'breathing',positive:[kind+'-medium'],negative:['invalid-medium'],expected:kind})
+    }
     switch(kind){
       case 'restoration':
         assert(source.includes('outside '+(row.trait.home==='Mount Celestia'?'':'the ')+row.trait.home))
@@ -174,6 +179,7 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
           assert(typeof roll==='object'&&'select' in roll)
           assert.equal(roll.select,hidingInRock?'higher':'single')
         }
+        cases.set(key,{family:kind,positive:['hiding-in-rock'],negative:['outside-rock'],expected:kind})
         break
       }
       case 'bright':
@@ -186,6 +192,7 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
             assert.equal(roll.select,index.edition==='2014'&&light==='bright'&&sense==='sight'?'lower':'single')
           }
         }
+        cases.set(key,{family:kind,positive:['bright-sight'],negative:['missing-light'],expected:kind})
         break
       case 'sun':
         assert(sunPenalty(catalog,id,true,'attack'))
@@ -196,6 +203,7 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
           assert(typeof roll==='object'&&'select' in roll)
           assert.equal(roll.select,sense==='sight'||index.edition==='2024'?'lower':'single')
         }
+        cases.set(key,{family:kind,positive:['sunlight'],negative:['missing-light'],expected:kind})
         break
       case 'illumination':{
         const [inner,extra]=source.match(/\d+/g)!.map(Number)
@@ -203,6 +211,7 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
         assert.equal(illumination(catalog,id,inner+1),'dim')
         assert.equal(illumination(catalog,id,inner+extra),'dim')
         assert.equal(illumination(catalog,id,inner+extra+1),null)
+        cases.set(key,{family:kind,positive:['bright-dim'],negative:['outside-radius'],expected:kind})
         break
       }
       case 'appearance':{
@@ -212,6 +221,7 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
         assert.equal(appearance(catalog,id,{...still,moving:true}),null)
         assert.equal(appearance(catalog,id,{...still,flying:true}),source.includes('isn’t flying')?null:form)
         assert.equal(appearance(catalog,id,{...still,exposed:true}),source.includes('underside')?null:form)
+        cases.set(key,{family:kind,positive:['motionless'],negative:['moving'],expected:kind})
         break
       }
       case 'parry':{
@@ -221,6 +231,8 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
           assert.throws(()=>parryBonus(catalog,id,'other',true),/PARRY/)
           assert.throws(()=>parryBonus(catalog,id,'melee',false),/PARRY/)
         }else assert.equal(parryBonus(catalog,id,'other',false),ac)
+        assert.throws(()=>parryBonus(catalog,id,'invalid' as 'melee',true),/PARRY/)
+        cases.set(key,{family:kind,positive:['visible-melee'],negative:['invalid-weapon'],expected:kind})
         break
       }
       case 'reactive':
@@ -243,11 +255,13 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
       case 'amorphous':
         assert(amorphousPassage(catalog,id,1))
         assert(!amorphousPassage(catalog,id,0.9))
+        cases.set(key,{family:kind,positive:['one-inch'],negative:['smaller-opening'],expected:kind})
         break
       case 'frenzy':
         assert(!bloodFrenzy(catalog,id,false,12,12))
         assert(bloodFrenzy(catalog,id,false,11,12))
         assert.equal(bloodFrenzy(catalog,id,true,11,12),!source.includes('melee'))
+        cases.set(key,{family:kind,positive:['wounded'],negative:['full-health'],expected:kind})
         break
       case 'enchanted':case 'siege':{
         const attack={magic:false,attack:true,weapon:true,silvered:false,adamantine:false,
@@ -255,9 +269,11 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
         const hit=strikeTraits(catalog,id,attack,false)
         assert.equal(hit.multiplier,1)
         if(source.includes('magical')){
+          cases.set(key,{family:kind,positive:['weapon'],negative:['nonweapon'],expected:'magic'})
           assert(hit.source.magic)
           assert(!strikeTraits(catalog,id,{...attack,weapon:false},false).source.magic)
         }else{
+          cases.set(key,{family:kind,positive:['object'],negative:['nonobject'],expected:2})
           assert(source.includes('double damage'))
           assert.equal(strikeTraits(catalog,id,attack,true).multiplier,2)
         }
@@ -270,6 +286,7 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
       case 'web':
         assert.deepEqual(webContact(catalog,id,false),{unimpeded:true,located:false})
         assert.equal(webContact(catalog,id,true).located,source.includes('knows the location')||!!get(id).creature!.traits.webSense)
+        cases.set(key,{family:kind,positive:['web-contact'],negative:['outside-web'],expected:kind})
         break
       case 'leap':{
         const feet=[...source.matchAll(/(\d+) feet/g)].map(x=>Number(x[1]))
@@ -282,6 +299,7 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
           assert(typeof roll==='object'&&'select' in roll)
           assert.equal(roll.select,magical?'higher':'single')
         }
+        cases.set(key,{family:kind,positive:['magical-advantage'],negative:['mundane-save'],expected:kind})
         break
       }
       case 'pack':
@@ -289,8 +307,11 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
         assert(!packAdvantage(catalog,id,[{distanceToTarget:6,incapacitated:false}]))
         assert(!packAdvantage(catalog,id,[{distanceToTarget:5,incapacitated:true}]))
         assert(packAdvantage(catalog,id,[{distanceToTarget:7,incapacitated:false},{distanceToTarget:5,incapacitated:false}]))
+        cases.set(key,{family:kind,positive:['nearby-ally'],negative:['incapacitated-ally'],expected:kind})
         break
       case 'keen':
+        assert.throws(()=>creatureSkill(catalog,id,perception,'bright',{...input,reliesOn:['sight','smell','hearing','sight']}),/RANGE/)
+        cases.set(key,{family:kind,positive:['sight','hearing','smell'],negative:['too-many-senses'],expected:row.name})
         for(const sense of ['sight','smell','hearing'] as const){
           const roll=creatureSkill(catalog,id,perception,'bright',{...input,reliesOn:[sense]})
           assert(typeof roll==='object'&&'select' in roll)
@@ -316,6 +337,7 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
       case 'legendary':{
         const daily=row.name.match(/\d+/g)!.map(Number)
         const failed={success:false}
+        cases.set(key,{family:'legendarySave',positive:['ordinary','lair','new-day'],negative:['overdraw','already-successful'],expected:daily})
         for(const inLair of [false,true]){
           const maximum=inLair?daily.at(-1)!:daily[0]
           let pool=rest

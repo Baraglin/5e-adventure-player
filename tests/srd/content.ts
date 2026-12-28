@@ -1,3 +1,4 @@
+import {recover} from './recovery.ts'
 import {verifyGrants} from './grants.ts'
 import {verifyEffects} from './effects.ts'
 import {verifyCasting} from './casting.ts'
@@ -80,18 +81,21 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const baseline=census(raw,edition)
   const byId=new Map(primitives.map(r=>[r.id,r]))
   const catalog={index,load,rules:compileRules(edition,primitives)}
-  verifyCharacter(catalog,raw)
+  const rowsTested=verifyCharacter(catalog,raw)
   verifyFighter(catalog)
-  const casts=verifyCasting(catalog)
-  verifyTables(catalog,raw)
-  verifyItems(catalog)
+  const casts=verifyCasting(catalog,rowsTested)
+  for(const suite of [verifyTables(catalog,raw),verifyItems(catalog)])
+    for(const [id,result] of suite){
+      assert(!rowsTested.has(id))
+      rowsTested.set(id,result)
+    }
   verifyCombat(catalog)
   verifyConditions(catalog)
   const creatureChecks=verifyCreatures(catalog)
-  const traitChecks=verifyTraits(catalog,corpus)
-  const {counts:strikeChecks,maxima}=verifyStrikes(catalog,corpus)
-  const resolved=verifyEffects(catalog,maxima,corpus.lines)
-  const grants=verifyGrants(catalog,corpus.lines)
+  const traitChecks=verifyTraits(catalog,corpus,rowsTested)
+  const {counts:strikeChecks,maxima,witnesses}=verifyStrikes(catalog,corpus)
+  const resolved=verifyEffects(catalog,maxima,corpus.lines,rowsTested)
+  const grants=verifyGrants(catalog,corpus.lines,rowsTested)
   const defenses=new Set(Object.entries(index.progression).filter(([k])=>k.startsWith('feature:')&&
     !k.endsWith('Arcane Recovery')).map(([,ids])=>ids[0]))
   assert.equal(defenses.size,3)
@@ -116,8 +120,12 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   ])
   const tested:Record<string,string>={armor:'armor',skill:'skillTest',multiclassSlots:'slots',class:'eligible',classLevel:'derive'}
   const exercised:Record<string,number>={}
-  const verifiedByCategory:Record<string,number>={}
-  const coverage=records.map(r=>{
+  const historicalClaimsByCategory:Record<string,number>={}
+  // Frozen regression oracle from 78f9170. Never award verification here.
+  const lock=JSON.parse(readFileSync('tests/srd/claims.json','utf8'))[edition]
+  assert.equal(sha(records.map(r=>r.id).join(',')),lock.ids)
+  const bits=Buffer.from(lock.claims,'base64')
+  const coverage=records.map((r,position)=>{
     const row=resolveSource(index,edition,r.id,load)
     const {shot,ranged,melee,recipe,scroll,tariff,transport,trap,severity,copper,capacity,durability,quarters,creation,creature,trait,chargeAttack,strike,repeat,extraBlade,meleeSequence,multi,humanoidOrHybrid,repeatForms,strikeSwap,followOnHit,differentTargets,breathSwap,alternateSeries,openingPresence,presence,repulsion,slowing,controlBreath,breath,legendary,teleport,saveHit,glare,shape,agility,holyBurst,casting,...sourceRow}=row
     assert.deepEqual(sourceRow,r)
@@ -182,10 +190,8 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
         r.id===index.progression['halfling:luck'][0]?'halflingReroll':table==='Ability Score Point Costs'?'pointBuy':
         ['Level 1 Hit Points by Class','Fixed Hit Points by Class'].includes(table)?'fixedHP':tested[r.category])
     if(op) exercised[r.category]=(exercised[r.category]??0)+1
-    const complete=op==='grantTrinket'||op==='changeArmor'||grants.has(r.id)||checks.has(r.id)||defenses.has(r.id)||resolved.has(r.id)||Boolean(feature&&['Indomitable','Tactical Mind','Studied Attacks'].includes(feature))||Boolean(trait)||op==='resistanceOption'||op==='conditions'&&['Blinded','Deafened','Poisoned','Restrained'].includes(name)||
-      ['Dodge','Disengage','Difficult Terrain'].includes(action??'')||Boolean(item)||tables.has(table)||
-      r.category==='multiclassSlots'||op==='pointBuy'||op==='fixedHP'||op==='halflingReroll'
-    if(complete) verifiedByCategory[r.category]=(verifiedByCategory[r.category]??0)+1
+    const historical=Boolean(bits[position>>3]&(1<<(position%8)))
+    if(historical) historicalClaimsByCategory[r.category]=(historicalClaimsByCategory[r.category]??0)+1
     const handlers=op?[op]:binding?.capability==='deterministic'?[binding.rule.op]:[]
     if(resolved.has(r.id)&&resolved.get(r.id)!==op) handlers.push(resolved.get(r.id)!)
     if(casting?.cantrip) handlers.push('cantrip')
@@ -210,10 +216,10 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     const suite=op==='throwNet'?'net':ranged?'ranged':melee?'melee':op==='finishRest'?'rest':grants.has(r.id)?'grants':casts.tested.has(r.id)?'casting':feature?'fighter':strike||multi?'strikes':trait?'traits':creature?'creatures':item||op==='resistanceOption'?'items':action?'combat':
       op==='conditions'||op==='concentrate'?'conditions':tables.has(table)?'challenge':'character'
     return {id:r.id,category:r.category,location:r.location,inventoried:true,normalized:true,
-      indexed:true,mechanicalStatus:complete?'verified':op?'partial':binding?'primitive-tested':'unclassified',
+      indexed:true,mechanicalStatus:historical?'verified':op?'partial':binding?'primitive-tested':'unclassified',
       handlers,
       dependencies:index.dependencies[r.id]??[],tests:['content-roundtrip',...(op?handlers.map(h=>(resolved.get(r.id)===h||h==='repel'||h==='controlCone'?'effects':h==='rangedAttack'?'ranged':suite)+'/'+h):[]),...(binding?.tests??[])],
-      conformance:complete,verified:complete,finding:complete?null:'review-meaning-and-exceptions'}
+      conformance:historical,verified:historical,finding:historical?null:'review-meaning-and-exceptions'}
   })
   for(const [key,n] of Object.entries(baseline)) assert.equal(counts[key],n,key)
   assert.equal(counts.multiclassSlots,20)
@@ -268,8 +274,10 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
     assert.equal(corpus.findings.filter(x=>Array.isArray(x)&&x[0]==='list-school').length,3)
   } else assert.equal(corpus.findings.length,0)
   const content=JSON.stringify({edition,source:index.source,records:coverage})
+  assert.equal(sha(content),lock.digest,'historical evidence drift')
   writeFileSync(root+'source-coverage.json',content)
-  return {castingChecks:casts.counts,strikeChecks,traitChecks,creatureChecks,exercised,verifiedByCategory,verifiedRows:coverage.filter(r=>r.verified).length,registered:coverage.length,indexed,byCategory:counts,creatureSections:parts,
+  if(!process.argv.includes('--record')) recover(edition,'all',witnesses,rowsTested)
+  return {castingChecks:casts.counts,strikeChecks,traitChecks,creatureChecks,exercised,historicalClaimsByCategory,historicalRows:coverage.filter(r=>r.verified).length,registered:coverage.length,indexed,byCategory:counts,creatureSections:parts,
     progressionLinks:{baseLinks,subclassLinks},publisherStatIndex:independentlyNamed.size,
     reconciledSignatures:baseline,orderedPages:index.pages.length,bodyLines:corpus.lines.length,
     directCitations:corpus.citations.length,ambiguousCitations:corpus.citations.filter(c=>c.matches.length!==1),

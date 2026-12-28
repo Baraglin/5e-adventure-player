@@ -1,3 +1,4 @@
+import {tableKey} from './tableBinding.ts'
 import {bounded,resolveSource} from './registry.ts'
 import type {Armor,Artifact,Edition,SourceIndex,Partition,SourceRow} from './registry.ts'
 import {execute} from './rules.ts'
@@ -36,7 +37,7 @@ export function character(catalog:Catalog,edition:Edition) {
   function pointBuy(scores:Scores){
     if(edition!=='2024') throw Error('EDITION')
     checkScores(scores)
-    const cost=abilities.reduce((sum,key)=>sum+table('cost:'+bounded(scores[key],8,15),'cost'),0)
+    const cost=abilities.reduce((sum,key)=>sum+table(tableKey(edition,{op:'pointBuy',score:scores[key]}),'cost'),0)
     return {cost,remaining:bounded(27-cost,0,27)}
   }
   function eligible(id:string,scores:Scores) {
@@ -148,9 +149,9 @@ export function character(catalog:Catalog,edition:Edition) {
       for(const [feature,id] of picks){
         if(!index.progression['style:feature'].includes(feature)||!features.has(feature)) throw Error('STYLE_FEATURE')
         const style=get(id,edition==='2014'?'classSection':'feat')
-        if(!index.progression['style:'+style.name]?.includes(id)||styles.has(style.name)||
+        if(!index.progression['style:'+index.styles[id]]?.includes(id)||styles.has(index.styles[id])||
           edition==='2014'&&get(feature,'classSection').data.owner!==style.data.owner) throw Error('STYLE')
-        styles.add(style.name)
+        styles.add(index.styles[id])
       }
     }
     const saves=Object.fromEntries(abilities.map(a=>[a,modifier(scores[a])+(proficient.has(a)?bonus:0)]))
@@ -343,7 +344,7 @@ export function subclassSpells(c:Catalog,state:Progression,classId:string,land?:
   if(!level||get(classId).category!=='class') throw Error('CLASS')
   const lands=index.progression['land:'+classId]
   if(lands&&(level>=3&&land===undefined||land!==undefined&&!lands.includes(land))) throw Error('LAND')
-  const rows=index.progression['grant:'+classId+':'+(lands&&land?get(land).name:'')]??[]
+  const rows=index.progression['grant:'+classId+':'+(lands&&land?index.lands[land]:'')]??[]
   const prepared=new Set<string>(),expanded=new Set<string>()
   for(const id of rows){
     const row=get(id)
@@ -367,12 +368,10 @@ export function spellTraining(c:Catalog,state:Progression,classId:string,land?:s
   const name=cls.name
   const table=get((cls.data.levels as string[])[level-1]).data
   const modern=state.edition==='2024'
-  const half=name==='Paladin'||name==='Ranger'
-  const pact=name==='Warlock'
+  const {half,pact,ability}=index.classes[classId]
   const slots=(table.slots9??table.slots5) as number[]|undefined
   if(!pact&&(!slots||!modern&&half&&level===1)) throw Error('CASTER_LEVEL')
   const highest=pact?sheet.pact.level:slots!.findLastIndex(n=>n>0)+1
-  const ability=name==='Wizard'?'Intelligence':['Cleric','Druid','Ranger'].includes(name)?'Wisdom':'Charisma'
   const modifier=Math.floor((state.scores[ability]-10)/2)
   const count=modern?Number(table.prepared):table.known!==undefined?Number(table.known):
     Math.max(1,modifier+(half?Math.floor(level/2):level))
@@ -387,7 +386,7 @@ export function prepareClass(c:Catalog,state:Progression,classId:string,
   const limits=spellTraining(c,state,classId,selection.land)
   const {cantrips,spells,book}=selection
   if(cantrips.length!==limits.cantrips||spells.length!==limits.count||
-    (limits.name==='Wizard')!==!!book) throw Error('SELECTION')
+    c.index.classes[classId].book!==!!book) throw Error('SELECTION')
   const seen=new Set<string>()
   for(const list of [cantrips,spells]){
     for(const id of list){
@@ -396,7 +395,7 @@ export function prepareClass(c:Catalog,state:Progression,classId:string,
       if(!row.casting.classes.includes(classId)&&!limits.expanded.has(id)) throw Error('SPELL_LIST')
       if((list===cantrips)!==(row.casting.level===0)||row.casting.level>limits.highest) throw Error('SPELL_LEVEL')
       if(book&&list===spells&&!book.has(id)) throw Error('SPELLBOOK')
-      if(state.edition==='2024'&&['Flaming Sphere','Phantasmal Force','Mind Spike'].includes(row.name))
+      if(c.index.reviewSpells[id])
         throw Error('SOURCE_REVIEW')
       seen.add(id)
     }

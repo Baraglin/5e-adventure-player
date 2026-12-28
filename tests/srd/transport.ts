@@ -1,9 +1,10 @@
+import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {resolveSource} from '../../src/domain/srd/registry.ts'
 import type {Catalog} from '../../src/domain/srd/effects.ts'
 import {cargo,purchase,saddle,vessel,board,damageHull,repair} from '../../src/domain/srd/transport.ts'
 
-export function verifyTransport(c:Catalog,verified:Map<string,string>){
+export function verifyTransport(c:Catalog,verified:Map<string,string>,cases:Witnesses){
   const {edition,category}=c.index,modern=edition==='2024'
   const get=(id:string)=>resolveSource(c.index,edition,id,c.load)
   const entries=new Map<string,string>()
@@ -38,6 +39,7 @@ export function verifyTransport(c:Catalog,verified:Map<string,string>){
     assert(cargo(c,team,null,16*capacity).allowed)
     assert(!cargo(c,team,null,16*capacity+1).allowed)
     verified.set(mount,'cargo')
+    cases.set(mount,{family:'cargo',positive:['capacity'],negative:['over-capacity'],expected:capacity})
   }
   const team=[{animal:'a',mount:key('pony')},{animal:'b',mount:key('mastiff')}]
   const carts:[string,number,number][]=[['cart',200,15],['carriage',600,100],['wagon',400,35],['sled',300,20],['chariot',100,250]]
@@ -49,6 +51,7 @@ export function verifyTransport(c:Catalog,verified:Map<string,string>){
     assert(!cargo(c,team,id,max+1).allowed)
     assert.throws(()=>cargo(c,[team[0],team[0]],id,0))
     verified.set(id,'cargo')
+    cases.set(id,{family:'cargo',positive:['team-load'],negative:['duplicate-team'],expected:max})
   }
   assert.throws(()=>cargo(c,team,key('pony'),0))
   const saddles:[string,number,number][]=[['military',20,30],['exotic',60,40],['riding',10,25]]
@@ -61,6 +64,7 @@ export function verifyTransport(c:Catalog,verified:Map<string,string>){
     assert.equal(saddle(c,id,true).allowed,name==='exotic')
     assert.equal(saddle(c,id,false).remainAdvantage,name==='military')
     verified.set(id,'saddle')
+    cases.set(id,{family:'saddle',positive:['purchase-weight'],negative:[name==='exotic'?'no-military-advantage':'flying-restriction'],expected:{name,weight,gp}})
   }
   assert(!saddle(c,null,true).allowed)
   for(const [i,id] of category.armor.slice(0,12).entries()){
@@ -87,6 +91,7 @@ export function verifyTransport(c:Catalog,verified:Map<string,string>){
     }
     if(!modern){
       assert.throws(()=>damageHull(c,id,hp,1))
+      cases.set(id,{family:'vessel',positive:['base-speed'],negative:['unavailable-hull'],expected:speed})
       verified.set(id,'vessel')
       continue
     }
@@ -110,6 +115,7 @@ export function verifyTransport(c:Catalog,verified:Map<string,string>){
       assert.equal(fix(hours).hp,hp)
       assert.equal(fix(hours).seller.counts.gp,cost)
     }
+    cases.set(id,{family:'vessel',positive:['base-speed','repair'],negative:['early-repair'],expected:speed})
     verified.set(id,'vessel')
   }
 }

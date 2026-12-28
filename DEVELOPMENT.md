@@ -1,6 +1,6 @@
 # Development guide
 
-Recommendations for [the architecture](ARCHITECTURE.md). Only Ajv and its locked dependencies are currently used for local contract checks. Add tools only when a [slice](ROADMAP.md) consumes them. Pin compatible versions and lockfile, review licenses and maintenance, and use npm ci for repeatable builds.
+Recommendations for [the architecture](ARCHITECTURE.md). Run `npm ci` and `npm run typecheck` for strict ES2024 Node tooling and domain checks. The pinned compiler and Node declarations do not establish Workers compatibility. Add tools only when a [slice](ROADMAP.md) consumes them. Pin compatible versions and lockfile, review licenses and maintenance, and use npm ci for repeatable builds.
 
 | Area | Recommendation and verification gate |
 | --- | --- |
@@ -26,3 +26,9 @@ Start with one npm project. Create directories only with working consumers.
 Enforce import boundaries and inspect browser artifacts for leaks. Codex runs focused local checks and records exact evidence under [quality policy](QUALITY.md). Reuse unchanged fixtures and test evidence within governance limits.
 
 Build the [SRD foundation](docs/srd/README.md) separately from AMP-only checks. Keep pinned extraction dependencies and PDF caches outside runtime bundles. Only the edition needed by a consumer may be loaded. Never treat a partial development artifact as a deployable catalogue.
+
+## Local reference
+
+After [source setup](docs/srd/README.md), run `npm run qualify` for the aggregate gate. `npm run srd:impact -- --aggregate` also seeds a local digest cache. `npm run srd:impact` checks source, artifact, report, code, tests, configuration and toolchain identities. Shared and unknown changes expand to the full gate. Cache reuse is for trusted local development only. Regenerate after replacing dependencies. Run `npm run srd:family -- temporal` independently or select `strikes`, `weather`, `points`, `casting`, `recovery` or `amp`. Use `npm run srd:workloads` for local microseconds per operation and retained heap estimates alongside the existing primitive benchmark.
+
+Run `npm run reference:test` or `npm run reference` and visit http://127.0.0.1:4173/ on the same machine. The Clockwork Stage is an original synthetic private fixture with simulated source metadata. One trusted local user and one process only. The server accepts manual faces and choice IDs, validates the pinned AMP package and catalogue and sends only projected HTML. A bounded command log replays through SRD settlement. Reload to resume. Stop the process and move `.srd-cache/stage-save.json` aside to start fresh or recover from a rejected save. Preserve any interrupted temporary save for inspection. No production authorization, tamper-proof storage, physical simulation or publication is implied.

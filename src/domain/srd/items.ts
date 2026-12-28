@@ -121,7 +121,7 @@ export function resistanceOption(catalog:Catalog,item:string,choice:Selection){
   const {index,load}=catalog
   const get=(key:string)=>resolveSource(index,index.edition,key,load)
   let option
-  if(choice.kind==='gm') option=binding.options.map(get).find(row=>row.name===choice.damage)
+  if(choice.kind==='gm') option=binding.options.map(get).find(row=>index.resistanceTypes[row.id]===choice.damage)
   else if(choice.kind==='roll'){
     const {id,evidence}=choice
     if(!id||id.length>128) throw Error('REQUEST')
@@ -131,7 +131,7 @@ export function resistanceOption(catalog:Catalog,item:string,choice:Selection){
     option=get(binding.options[bounded(evidence.faces[0],1,10)-1])
   }
   if(!option) throw Error('OPTION')
-  return {kind:'selected',option:option.id,damage:option.name,gem:option.data.gem} as const
+  return {kind:'selected',option:option.id,damage:index.resistanceTypes[option.id],gem:option.data.gem} as const
 }
 
 type Source={kind:'worn',instance:string,option:string}|{kind:'dose',option:string,startsAt:number}
@@ -161,7 +161,7 @@ export function resist(catalog:Catalog,bonds:readonly Bond[],owner:string,source
       if(now-bounded(source.startsAt,0,now)>=3600) continue
     }else if(source.kind!=='worn'||!source.instance||binding.form==='Potion'||binding.attune&&
         !bonds.some(b=>b.owner===owner&&b.instance===source.instance&&b.item===item)) throw Error('NOT_BOUND')
-    if(row.name===damage.type) resistant=true
+    if(catalog.index.resistanceTypes[row.id]===damage.type) resistant=true
   }
   return execute(catalog.rules,catalog.index.edition,{op:'defenses',damage:damage.amount,
     resistant,immune:damage.immune,vulnerable:damage.vulnerable})

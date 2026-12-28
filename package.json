@@ -7,9 +7,18 @@
     "srd:build": "python3 tools/srd/extract.py && python3 tools/srd/inventory.py && npm run srd:resume",
     "srd:test": "node tests/srd/rules.ts",
     "srd:bench": "node --expose-gc tools/srd/benchmark.ts 2014 && node --expose-gc tools/srd/benchmark.ts 2024",
-    "srd:resume": "python3 tools/srd/semantic.py && node tools/srd/build.ts"
+    "srd:resume": "python3 tools/srd/semantic.py && node tools/srd/build.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "srd:family": "node tests/srd/recovery.ts",
+    "qualify": "npm run typecheck && npm test && node tests/srd/impact.ts && npm run srd:test && npm run reference:test",
+    "srd:impact": "node tools/srd/impact.ts",
+    "srd:workloads": "node --expose-gc tools/srd/workloads.ts",
+    "reference": "node tools/reference/server.ts",
+    "reference:test": "node tests/reference/solo.ts"
   },
   "devDependencies": {
-    "ajv": "8.20.0"
+    "@types/node": "24.10.1",
+    "ajv": "8.20.0",
+    "typescript": "5.9.3"
   }
 }

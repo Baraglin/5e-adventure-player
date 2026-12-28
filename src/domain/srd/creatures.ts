@@ -96,12 +96,12 @@ export function creatureSkill(catalog:Catalog,id:string,skill:string,light:'brig
   const keen=trait(catalog,id,'keen')
   bounded(test.reliesOn.length,0,3)
   const terrain=record.traits
-  const hidden=check.name==='Stealth'&&(
+  const hidden=skill===index.progression['skillTest:Stealth'][0]&&(
     !!terrain.stone&&required(test.hidingInRock)||!!terrain.snow&&required(test.hidingInSnow)||
     !!terrain.underwater&&required(test.underwater))
   const disadvantage=required(test.disadvantage)||sunPenalty(catalog,id,test.sunlight,
-    check.name==='Perception'&&test.reliesOn.includes('sight')?'visual':'other',light==='bright')
-  const advantage=required(test.advantage)||hidden||Boolean(check.name==='Perception'&&keen?.kind==='keen'&&
+    skill===index.progression['skillTest:Perception'][0]&&test.reliesOn.includes('sight')?'visual':'other',light==='bright')
+  const advantage=required(test.advantage)||hidden||Boolean(skill===index.progression['skillTest:Perception'][0]&&keen?.kind==='keen'&&
     test.reliesOn.some(s=>keen.senses.includes(s)))
   return execute(rules,index.edition,{...test,op:'d20',purpose:'ability',modifier,advantage,disadvantage},evidence)
 }
@@ -187,6 +187,8 @@ export function creatureProfile(catalog:Catalog,id:string,context:Form){
 
 function trait(catalog:Catalog,id:string,kind:Trait['kind']){
   const key=stats(catalog,id).traits[kind]
+  if((kind==='reactive'||kind==='regeneration')&&catalog.index.passive[kind][id]!==key)
+    throw Error('TRAIT_BINDING')
   if(!key) return
   const row=resolveSource(catalog.index,catalog.rules.edition,key,catalog.load)
   if(row.data.parent!==id||row.trait?.kind!==kind) throw Error('TRAIT_BINDING')

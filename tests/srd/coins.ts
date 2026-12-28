@@ -1,3 +1,4 @@
+import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {coins,copper,settle,fee,payService} from '../../src/domain/srd/coins.ts'
 import type {Catalog} from '../../src/domain/srd/effects.ts'
@@ -25,7 +26,7 @@ export function verifyCoins(c:Catalog,verified:Map<string,string>){
 
 import {resolveSource} from '../../src/domain/srd/registry.ts'
 
-export function verifyServices(c:Catalog,verified:Map<string,string>){
+export function verifyServices(c:Catalog,verified:Map<string,string>,cases:Witnesses){
   const {edition,category,progression}=c.index,modern=edition==='2024'
   const get=(id:string)=>resolveSource(c.index,edition,id,c.load)
   const rates=category.tableRow.map(get).filter(row=>row.tariff?.kind==='rate')
@@ -47,6 +48,8 @@ export function verifyServices(c:Catalog,verified:Map<string,string>){
       assert.equal(paid.seller.counts.cp,3*expected[i])
       assert.equal(paid.buyer.counts.cp,0)
       verified.set(row.id,'payService')
+      cases.set(row.id,{family:'service',positive:['seller-credit','buyer-debit'],
+        negative:['wrong-unit','underpayment'],expected:{unit,copper:expected[i]}})
     }
   }
   if(modern){

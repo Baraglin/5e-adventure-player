@@ -1,3 +1,4 @@
+import type {Witnesses} from './evidence.ts'
 import {verifyWave} from './wave.ts'
 import {verifyPotions} from './potions.ts'
 import {verifyStyles} from './styles.ts'
@@ -12,7 +13,6 @@ import {verifyServices,verifyCoins} from './coins.ts'
 import {verifyBags} from './bags.ts'
 import {verifyWeather} from './weather.ts'
 import {verifyObjects} from './objects.ts'
-import {verifyRays} from './rays.ts'
 import {verifyBerries,verifyNeeds} from './needs.ts'
 import {halveAttack} from '../../src/domain/srd/strikes.ts'
 import {layHands} from '../../src/domain/srd/paladin.ts'
@@ -20,472 +20,36 @@ import {verifySorcery} from './sorcery.ts'
 import {hearStatement,discover,evasiveAction,reveal,gearCheck,perceive,travelBenefits,cloakHood,traverse,stealth} from '../../src/domain/srd/traverse.ts'
 import {verifyRest} from './rest.ts'
 import {unarmed} from '../../src/domain/srd/unarmed.ts'
-import {stillness,augment,retreatDash,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
+import {stillness,augment,setRepertoire,actionSurge} from '../../src/domain/srd/effects.ts'
 import {beginFall,descend} from '../../src/domain/srd/falling.ts'
 import {deathThroes,saveHit,deathGlare,teleportBurst,holyBurst,clearDust,deathBurst,controlCone,wakeFromBreath,repel,wingAttack,areaSpell,exhale,thaw} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
 import {changeShape,rollSeries,splashWater,douseElemental,contactHeat,burnObject,extinguish,heartProfile,damageHeart,mummyReturn,rebuildBody,timedReturn,preventReturn,planarRestoration,checkDestination,nextAttack,deathlessAgility,stabilize,revivify,endHold,powerWord,locomotion,detect,pounce,frightfulPresence,recoverPools,legendaryAttack,blinkBite,teleport,legendaryCost,secondWind,benefits,consume,finishStudy,creatureAttack,castCantrip,groupHealing,Transition,resolveSpell,incoming,project} from '../../src/domain/srd/effects.ts'
-import type {Frame,Unit,Catalog,Sight} from '../../src/domain/srd/effects.ts'
-import {opportunity,initiative} from '../../src/domain/srd/combat.ts'
+import type {Frame,Catalog} from '../../src/domain/srd/effects.ts'
+import {opportunity} from '../../src/domain/srd/combat.ts'
+import {spellFixture} from './spellFixture.ts'
+import {verifyCastingEffects} from './verifyCastingEffects.ts'
+import {verifyRecoveryEffects} from './verifyRecoveryEffects.ts'
 
-export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]){
-  const {index,load}=c
-  const {edition}=index
-  const modern=edition==='2024'
-  const get=(id:string)=>load(index.primary[id]).values[id]
-  const spell=(name:string)=>get(index.names[name.toLowerCase()].find(k=>get(k).category==='spell')!)
-  const cond=(name:string)=>index.category.condition.find(k=>get(k).name.split(' ')[0]===name)!
-  const names=['Spare the Dying','Revivify','Feather Fall','Shield','Longstrider','Shield of Faith','Cure Wounds','Healing Word','Heal','Mass Heal','Lesser Restoration']
-  names.push('Power Word Stun','Power Word Kill')
-  if(modern) names.push('Power Word Heal')
-  const boosts=['Barkskin','Greater Invisibility','Spider Climb','Blur','Protection from Energy','False Life','See Invisibility','Darkvision','Expeditious Retreat']
-  names.push(...boosts,'Aid')
-  const offensive=['Fire Bolt','Ray of Frost','Shocking Grasp','Sacred Flame','Poison Spray','Chill Touch']
-  const areas=['Burning Hands','Lightning Bolt','Fireball','Circle of Death']
-  const beams=['Eldritch Blast','Scorching Ray','Guiding Bolt']
-  names.push('Thunderwave','Shatter','Cone of Cold',...areas,...beams,'Vicious Mockery','Magic Missile')
-  if(modern) names.push('Ray of Sickness')
-  names.push('Goodberry','Color Spray','Blindness/Deafness','Misty Step','Acid Splash','Inflict Wounds')
-  names.push('Mass Healing Word','Mass Cure Wounds',...offensive)
-  const ready=names.map(name=>{
-    const row=spell(name)
-    return {spell:row.id,classId:row.casting!.classes[0],modifier:3}
-  })
-  const init=initiative(c,'init',['a','b'].map(id=>({members:[id],controller:'players',
-    modifier:0,advantage:false,disadvantage:false,exhaustion:0,surprised:false})),
-    [14,7].map((n,i)=>({edition,id:'init/'+i,faces:[n]})))
-  assert.equal(init.kind,'ready')
-  const make=():Unit=>({
-    health:{hp:30,maximum:800,successes:0,failures:0,temporary:0,status:'alive'},
-    position:[0,0,0],type:'other',speed:30,armor:12,focus:null,effects:[],ready,
-    exhaustion:0,constitutionSave:0,saveAdvantage:false,saveDisadvantage:false,
-    resources:{canSpeak:true,canGesture:true,materialHand:true,blocked:false,material:'pouch',
-      capacity:{spellSlots:[4,3,3,3,3,2,2,1,1],pact:{count:0,level:0}},spent:{spell:Array(9).fill(0),pact:0},
-      available:{action:true,bonus:true,reaction:true},turn:{bonusSpell:false,otherThanActionCantrip:false,slotCast:false}}})
-  const base:Frame={revision:0,time:0,battle:init.state,units:{a:make(),b:make()}}
-  base.units.b.position=[3,4,0]
-  const before=structuredClone(base)
-  const sight:Sight={enlarged:()=>false,bright:()=>false,sunlit:()=>false,clear:()=>true,visible:()=>true,touch:()=>true}
-  const cmd=(name:string,rank=Number(spell(name).data.level))=>({...ready[names.indexOf(name)],actor:'a',slot:{pool:'spell' as const,rank}})
-  const b={target:'b'},a={target:'a'}
-  const run=(f:Frame,name:string,targets:Parameters<typeof resolveSpell>[5]=[b],rank?:number,faces?:number[])=>{
-    const out=resolveSpell(c,f,f.revision,sight,cmd(name,rank),targets,faces?{edition,id:'event/'+f.revision,faces}:undefined)
-    assert.equal(out.kind,'resolved')
-    assert.equal(out.frame.units.a.resources.spent.spell[cmd(name,rank).slot.rank-1],
-      f.units.a.resources.spent.spell[cmd(name,rank).slot.rank-1]+1)
-    return out.frame
-  }
-  function advance(f:Frame,time:number,end=false){
-    const t=new Transition(c,f,f.revision)
-    t.advance(time,end)
-    return t.frame
-  }
-  const next=(f:Frame)=>advance(advance(f,f.time,true),f.time,true)
-  verifyRays(c,base,sight,cmd,next)
-  const boost=(name:string,choice:Parameters<typeof augment>[5],start=base,rank?:number)=>{
-    const result=augment(c,start,start.revision,sight,cmd(name,rank),choice)
-    assert.equal(result.kind,'resolved')
-    return result.frame
-  }
-  const bark={kind:'barkskin' as const,target:'b',willing:true}
-  assert.throws(()=>boost('Barkskin',{...bark,willing:false}),/TARGET/)
-  const skin=boost('Barkskin',bark)
-  assert.equal(skin.battle.action,modern)
-  assert.equal(skin.battle.bonus,!modern)
-  assert.equal(!!skin.units.a.focus,!modern)
-  assert.equal(project(c,skin,'b').armor,modern?17:16)
-  const armored=structuredClone(skin)
-  armored.units.b.armor=19
-  assert.equal(project(c,armored,'b').armor,19)
-  assert(project(c,armored,'b').barkskin)
-  assert.equal(project(c,advance(skin,3600),'b').armor,12)
-  const greater={kind:'greaterInvisibility' as const,target:'b'}
-  const hidden=boost('Greater Invisibility',greater)
-  assert(project(c,hidden,'b').status.has('Invisible'))
-  assert.equal(project(c,hidden,'b').concealsGear,!modern)
-  assert(!project(c,advance(hidden,60),'b').status.has('Invisible'))
-  const release=new Transition(c,hidden,1)
-  release.focus('a',{kind:'release'})
-  assert(!release.view('b').status.has('Invisible'))
-  assert(!release.view('b').concealsGear)
-  const changed=boost('Barkskin',bark,next(hidden))
-  assert.equal(project(c,changed,'b').status.has('Invisible'),modern)
-  const vision={kind:'vision' as const,target:'b',willing:true}
-  assert.throws(()=>boost('Darkvision',{...vision,willing:false}),/TARGET/)
-  assert.throws(()=>augment(c,base,0,{...sight,touch:()=>false},cmd('Darkvision'),vision),/TARGET/)
-  const dark=boost('Darkvision',vision)
-  assert.equal(project(c,advance(dark,28799),'b').darkvision,modern?150:60)
-  assert.equal(project(c,advance(dark,28800),'b').darkvision,0)
-  const seen=boost('See Invisibility',{kind:'sight'})
-  assert.ok(project(c,seen,'a').etherealSight)
-  assert.equal(project(c,advance(seen,3600),'a').seeInvisible,false)
-  const dash={kind:'retreat' as const,dash:true}
-  const sprint=boost('Expeditious Retreat',dash)
-  assert.deepEqual(sprint.battle.dashes,[30])
-  assert.equal(sprint.battle.bonus,false)
-  assert.throws(()=>retreatDash(c,sprint,1,'a'),/ACTION/)
-  const sprintTurn=next(sprint)
-  assert.deepEqual(retreatDash(c,sprintTurn,sprintTurn.revision,'a').battle.dashes,[30])
-  assert.throws(()=>retreatDash(c,advance(sprint,600),2,'a'),/RETREAT/)
-  const skip=()=>boost('Expeditious Retreat',{...dash,dash:false})
-  if(modern) assert.throws(skip,/DASH/)
-  else assert.deepEqual(skip().battle.dashes,[])
-  const vitality={kind:'vitality' as const,accept:true}
-  const askLife=augment(c,base,0,sight,cmd('False Life',3),vitality)
-  assert.equal(askLife.kind,'roll')
-  assert.equal(askLife.request.quantity,modern?2:1)
-  const proofLife={edition,id:'event/0/falseLife/3',faces:modern?[4,3]:[4]}
-  const life=boost('False Life',{...vitality,proof:proofLife},base,3)
-  assert.equal(life.units.a.health.temporary,modern?21:18)
-  assert.equal(advance(life,3600).units.a.health.temporary,modern?21:0)
-  const held=next(advance(life,100))
-  const recast=(accept:boolean)=>boost('False Life',{...vitality,accept,proof:{...proofLife,
-    id:'event/'+held.revision+'/falseLife/1',faces:modern?[1,1]:[1]}},held)
-  assert.equal(advance(recast(false),3600).units.a.health.temporary,modern?21:0)
-  assert.equal(advance(recast(true),3600).units.a.health.temporary,modern?6:5)
-  assert.throws(()=>boost('False Life',{...vitality,proof:proofLife}),/ROLL_BINDING/)
-  const aided=run(base,'Aid',[a,b],4)
-  assert.equal(aided.units.a.health.maximum,815)
-  assert.equal(aided.units.b.health.hp,45)
-  const weaker=run(next(advance(aided,100)),'Aid')
-  assert.equal(weaker.units.b.health.hp,45)
-  const reduced=advance(weaker,28800)
-  assert.equal(reduced.units.b.health.hp,35)
-  assert.equal(reduced.units.b.health.maximum,805)
-  assert.deepEqual(advance(reduced,28900).units.b.health,base.units.b.health)
-  const freshTurn=next(aided)
-  const wounded=new Transition(c,freshTurn,freshTurn.revision)
-  wounded.hit('b',40,false)
-  const dropped=advance(wounded.frame,28800)
-  assert.equal(dropped.units.b.health.status,'dying')
-  assert.equal(dropped.units.b.health.failures,0)
-  const rescued=run(dropped,'Aid')
-  assert.equal(rescued.units.b.health.hp,5)
-  assert.equal(rescued.units.b.health.status,'alive')
-  const beyond=structuredClone(base)
-  beyond.units.b.position=[31,0,0]
-  assert.throws(()=>run(beyond,'Aid',[a,b]),/TARGET/)
-  assert.equal(beyond.units.a.health.hp,30)
-  const fast=run(base,'Longstrider',[a,b],2)
-  assert.equal(fast.battle.action,false)
-  assert.equal(project(c,fast,'a').speed,40)
-  assert.equal(project(c,fast,'b').speed,40)
-  assert.throws(()=>run(fast,'Longstrider'),/ACTION|SLOT/)
-  assert.throws(()=>run(base,'Longstrider',[a,b]))
-  assert.throws(()=>run(base,'Longstrider',[b,b],2),/DUPLICATE/)
-  assert.throws(()=>resolveSpell(c,fast,0,sight,cmd('Longstrider'),[b]),/STALE/)
-  const again=run(advance(next(fast),1),'Longstrider')
-  assert.equal(project(c,again,'b').speed,40)
-  assert.equal(project(c,advance(again,3600),'b').speed,40)
-  assert.equal(project(c,advance(again,3601),'b').speed,30)
-  const faith=run(base,'Shield of Faith')
-  assert.equal(faith.battle.bonus,false)
-  assert.equal(project(c,faith,'b').armor,14)
-  assert.equal(project(c,advance(faith,600),'b').armor,12)
-  const replaced=run(next(faith),'Shield of Faith',[a])
-  assert.equal(project(c,replaced,'b').armor,12)
-  assert.equal(project(c,replaced,'a').armor,14)
-  const hit={kind:'hit' as const,total:15,critical:false}
-  const shield=cmd('Shield')
-  const defend=incoming(c,faith,1,'b',hit,9,shield)
-  assert.ok(defend.blocked)
-  assert.equal(defend.frame.units.b.health.hp,30)
-  assert.equal(defend.frame.units.b.resources.spent.spell[0],1)
-  assert.equal(project(c,defend.frame,'b').armor,19)
-  assert.ok(incoming(c,defend.frame,2,'b',{kind:'magicMissile'},5).blocked)
-  assert.equal(project(c,advance(defend.frame,0,true),'b').armor,14)
-  assert.throws(()=>incoming(c,defend.frame,2,'b',{...hit,total:22},5,shield))
-  assert.ok(incoming(c,base,0,'b',{kind:'magicMissile'},7,shield).blocked)
-  assert.equal(incoming(c,base,0,'b',{...hit,critical:true},8,shield).frame.units.b.health.hp,22)
-  assert.throws(()=>incoming(c,faith,1,'a',hit,10),/FOCUS_EVIDENCE/)
-  for(const n of [9,10]){
-    const f=incoming(c,faith,1,'a',hit,10,undefined,{edition,id:'event/1/focus',faces:[n]}).frame
-    assert.equal(project(c,f,'b').armor,n===10?14:12)
-  }
-  const afflict=new Transition(c,faith,1)
-  const permanent={source:'test',owner:'b',until:{kind:'permanent'}} as const
-  afflict.add('a',{...permanent,kind:'condition',id:cond('Paralyzed')})
-  assert.equal(afflict.view('b').armor,12)
-  for(const id of ['Blinded','Deafened','Poisoned','Paralyzed'])
-    afflict.add('b',{...permanent,kind:'condition',id:cond(id)})
-  afflict.add('b',{...permanent,kind:'disease',id:'sick'})
-  const sick=structuredClone(base)
-  sick.units.b.effects=afflict.get('b').effects
-  const restored=run(sick,'Lesser Restoration',[{...b,remove:cond('Paralyzed')}])
-  assert.equal(project(c,restored,'b').status.incapacitated,false)
-  assert.equal(restored.battle.bonus,!modern)
-  assert.equal(restored.units.b.effects.length,4)
-  const cure=()=>run(sick,'Lesser Restoration',[{...b,remove:'sick'}])
-  if(modern) assert.throws(cure,/RESTORATION/)
-  else assert.equal(cure().units.b.effects.length,4)
-  const healed=run(sick,'Heal',[b],8)
-  assert.equal(healed.units.b.health.hp,120)
-  const mass=run(sick,'Mass Heal',[{...a,amount:400},{...b,amount:300}])
-  assert.equal(mass.units.a.health.hp,430)
-  assert.equal(mass.units.b.health.hp,330)
-  for(const f of [healed,mass]){
-    assert.deepEqual(f.units.b.effects.map(e=>'id'in e?e.id:''),modern?[cond('Paralyzed'),'sick']:[cond('Poisoned'),cond('Paralyzed')])
-  }
-  assert.throws(()=>run(base,'Mass Heal',[{...a,amount:400},{...b,amount:301}]))
-  const far=structuredClone(base)
-  far.units.b.position=[61,0,0]
-  assert.throws(()=>run(far,'Heal'),/TARGET/)
-  for(const name of ['Cure Wounds','Healing Word']){
-    const roll=resolveSpell(c,base,0,sight,cmd(name,2),[b])
-    assert.equal(roll.kind,'roll')
-    assert.equal(roll.quantity,modern?4:2)
-    assert.equal(roll.sides,name==='Cure Wounds'?8:4)
-    const faces=Array(roll.quantity).fill(3)
-    const f=run(base,name,[b],2,faces)
-    assert.equal(f.units.b.health.hp,modern?45:39)
-    assert.equal(f.battle.action,name==='Healing Word')
-    assert.deepEqual(run(base,name,[b],2,faces),f)
-    assert.throws(()=>run(base,name,[b],2,[0]))
-    const undead=structuredClone(base)
-    undead.units.b.type='undead'
-    assert.equal(run(undead,name,[b],2,modern?faces:undefined).units.b.health.hp,modern?45:30)
-  }
-  for(const name of ['Mass Healing Word','Mass Cure Wounds']){
-    const sphere=name==='Mass Cure Wounds'
-    const f=structuredClone(base)
-    f.units.b.position=[60,0,0]
-    const cast=(proof:Parameters<typeof groupHealing>[7]=[])=>groupHealing(c,f,0,sight,
-      cmd(name,sphere?6:4),['a','b'],sphere?[30,0,0]:null,proof)
-    const request=cast()
-    assert.equal(request.kind,'rolls')
-    const count=sphere?modern?6:4:modern?3:2
-    assert.deepEqual(request.rolls.map(x=>[x.quantity,x.sides]),Array(2).fill([count,sphere?8:4]))
-    const proof=[1,3].map((n,i)=>({edition,id:'event/0/heal/'+i,faces:Array(count).fill(n)}))
-    assert.throws(()=>cast([proof[0],proof[0]]),/ROLL_BINDING/)
-    const result=cast(proof)
-    assert.equal(result.kind,'resolved')
-    assert.equal(result.frame.units.b.health.hp,33+3*count)
-    assert.equal(result.frame.units.a.health.hp,33+count)
-    assert.equal(result.frame.battle.bonus,sphere)
-    f.units.b.position=[61,0,0]
-    assert.throws(()=>cast(),/TARGET/)
-  }
-  for(const name of offensive){
-    const save=name==='Sacred Flame'||!modern&&name==='Poison Spray'
-    const input={level:5,attackModifier:5,dc:15,reach:5,againstGrappler:false,againstCharmer:false,
-      fearVisible:false,canSeeInvisible:true,threatened:false,coverAC:0,metalArmor:false,
-      advantage:false,disadvantage:false,save:{base:3,cover:5,advantage:false,disadvantage:false,exhaustion:0},
-      defenses:{resistant:false,vulnerable:false,immune:false}}
-    const cast=(n:number,faces?:number[])=>castCantrip(c,base,0,sight,{...cmd(name),target:'b'},input,
-      {test:{edition,id:'event/0/test',faces:[n]},damage:faces?{edition,id:'event/0/damage',faces}:undefined})
-    if(name==='Fire Bolt'){
-      const energy={kind:'energy' as const,target:'b',willing:true,damage:'Fire' as const}
-      const protection='Protection from Energy'
-      const shoot=(state:Frame)=>{
-        const id='event/'+state.revision
-        const hit=castCantrip(c,state,state.revision,sight,{...cmd(name),target:'b'},input,
-          {test:{edition,id:id+'/test',faces:[10]},damage:{edition,id:id+'/damage',faces:[2,3]}})
-        assert.equal(hit.kind,'hit')
-        return hit.frame.units.b.health.hp
-      }
-      const iron=structuredClone(base)
-      iron.units.b.statblock=index.names['iron golem'].find(id=>!!get(id).creature)!
-      iron.units.b.health.hp=10
-      assert.equal(shoot(iron),15)
-      assert.equal(iron.units.b.health.hp,10)
-      const guarded=next(boost(protection,energy))
-      assert.equal(shoot(guarded),28)
-      assert.equal(shoot(advance(guarded,3600)),25)
-      assert.equal(shoot(next(boost(protection,{...energy,damage:'Cold'}))),25)
-      assert.throws(()=>boost(protection,{...energy,willing:false}),/TARGET/)
-      const haze=boost('Blur',{kind:'blur'},guarded)
-      assert.equal(haze.units.b.effects.some(e=>e.kind==='energy'),false)
-      const opponent=advance(haze,0,true)
-      const attempt=(perception?:Sight['perception'])=>castCantrip(c,opponent,opponent.revision,
-        {...sight,perception},{...cmd(name),actor:'b',target:'a'},input)
-      assert.throws(()=>attempt(),/PERCEPTION/)
-      for(const mode of ['sight','blindsight','truesight','nonvisual'] as const){
-        const result=attempt(()=>mode)
-        assert.equal(result.kind,'test')
-        assert.ok("quantity" in result.test)
-        assert.equal(result.test.quantity,mode==='sight'||modern&&mode==='nonvisual'?2:1)
-      }
-      assert.equal(advance(opponent,60).units.a.effects.some(e=>e.kind==='blur'),false)
-    }
-    const miss=cast(save?12:6)
-    assert.equal(miss.kind,'avoided')
-    assert.equal(miss.frame.battle.action,false)
-    assert.equal(miss.frame.units.b.health.hp,30)
-    const result=cast(save?11:7,[2,3])
-    assert.equal(result.kind,'hit')
-    const f=result.frame
-    assert.equal(f.units.b.health.hp,25)
-    assert.equal(f.battle.action,false)
-    const v=project(c,f,'b')
-    if(!save){
-      const denied=castCantrip(c,base,0,sight,{...cmd(name),target:'b'},input,
-        {test:{edition,id:'event/0/test',faces:[7]}},shield)
-      assert.equal(denied.kind,'avoided')
-      assert.equal(denied.frame.units.b.health.hp,30)
-      assert.equal(denied.frame.units.b.resources.spent.spell[0],1)
-    }
-    if(name==='Fire Bolt'||name==='Chill Touch'&&modern){
-      const wall={position:[0,0,0] as const,armor:12,hp:20,threshold:0,flammable:true,carriedOrWorn:false,burning:false}
-      const object=castCantrip(c,{...base,objects:{wall}},0,sight,{...cmd(name),target:'wall'},input,
-        {test:{edition,id:'event/0/test',faces:[7]},damage:{edition,id:'event/0/damage',faces:[2,3]}})
-      assert.equal(object.kind,'hit')
-      assert.equal(object.frame.objects!.wall.hp,15)
-      assert.equal(object.frame.objects!.wall.burning,name==='Fire Bolt')
-    }
-    if(name==='Ray of Frost'){
-      assert.equal(v.speed,20)
-      assert.equal(project(c,next(f),'b').speed,30)
-    }
-    if(name==='Shocking Grasp'){
-      assert.equal(v.noOpportunity,true)
-      assert.equal(v.noReaction,!modern)
-      assert.equal(project(c,advance(f,0,true),'b').noOpportunity,false)
-      const reaction=()=>incoming(c,f,1,'b',hit,3,shield)
-      if(modern) assert.ok(reaction().blocked)
-      else assert.throws(reaction,/REACTION/)
-    }
-    if(name==='Chill Touch'){
-      const tx=new Transition(c,f,1)
-      tx.heal('b',10)
-      assert.equal(tx.get('b').health.hp,25)
-      assert.equal(project(c,next(f),'b').noHealing,modern)
-      assert.equal(project(c,advance(next(f),0,true),'b').noHealing,false)
-    }
-  }
+export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[],cases:Witnesses){
+  const fixture=spellFixture(c)
+  const {boost,vitality,proofLife,faith,shield,dying,word,kill,index,edition,modern,get,spell,cond,names,boosts,offensive,areas,beams,ready,base,before,sight,cmd,b,a,run,advance,next,permanent}=fixture
+  verifyCastingEffects(c,fixture)
   // Execute each printed attack through the state owner. Independent dice
   // maxima and modifiers come from the source witnesses in verifyStrikes.
   const verified=new Map<string,string>()
-  verifyObjects(c,verified)
+  verifyObjects(c,verified,cases)
   verifyWeather(c,verified)
   verifyWave(c,base,cmd("Thunderwave",2),verified)
   verifyCrafting(c,verified)
   verifyWorkshop(c,verified)
-  verifyTransport(c,verified)
+  verifyTransport(c,verified,cases)
   verifyTraps(c,base,verified)
   verifyCoins(c,verified)
-  verifyServices(c,verified)
-  verifyBags(c,base,sight,next,verified)
-  const dying=structuredClone(base)
-  dying.units.b.health={...dying.units.b.health,status:'dying',hp:0}
-  const wake={edition,id:'event/0/wake',faces:[2]}
-  const rescueRoll=(n:number,successes=0,failures=0)=>{
-    const tx=new Transition(c,dying,0)
-    tx.get('b').health.successes=successes
-    tx.get('b').health.failures=failures
-    tx.advance(0,true,undefined,[],{die:{edition,id:'event/0/death',faces:[n]},wake:successes===2&&n>=10&&n<20?wake:undefined})
-    return tx.frame
-  }
-  assert.throws(()=>advance(dying,0,true),/DEATH_SAVE/)
-  assert.equal(rescueRoll(1).units.b.health.failures,2)
-  assert.equal(rescueRoll(1,0,1).units.b.health.status,'dead')
-  assert.equal(rescueRoll(9,0,2).units.b.health.status,'dead')
-  assert.equal(rescueRoll(10,1,1).units.b.health.successes,2)
-  assert.equal(rescueRoll(20,2,2).units.b.health.hp,1)
-  const stable=rescueRoll(10,2,2)
-  assert.equal(stable.units.b.health.status,'stable')
-  assert.equal(advance(stable,7199).units.b.health.hp,0)
-  assert.equal(advance(stable,7200).units.b.health.hp,1)
-  const againDying=new Transition(c,stable,1)
-  againDying.hit('b',1,true)
-  assert.equal(againDying.get('b').health.failures,2)
-  assert.equal(againDying.get('b').wakeAt,undefined)
-  const medicine={kind:'medicine' as const,modifier:3,advantage:false,disadvantage:false}
-  assert.equal(stabilize(c,dying,0,sight,'a','b',medicine).kind,'check')
-  for(const n of [6,7]){
-    const done=stabilize(c,dying,0,sight,'a','b',{...medicine,check:{edition,id:'event/0/medicine',faces:[n]}},n===7?wake:undefined)
-    assert.equal(done.kind,'resolved')
-    assert.equal(done.frame.units.b.health.status,n===7?'stable':'dying')
-    assert.equal(done.frame.battle.action,false)
-  }
-  const spare={...cmd('Spare the Dying'),kind:'spare' as const}
-  for(const [level,feet] of [[1,15],[4,15],[5,30],[11,60],[17,120]]){
-    const far=structuredClone(dying)
-    far.units.b.position=[feet,0,0]
-    if(modern) far.units.a.hidden={dc:15,invisible:index.progression['hide:invisible'][0]}
-    const use=()=>stabilize(c,far,0,sight,'a','b',{...spare,level},wake)
-    const stable=use().frame!
-    assert.equal(stable.units.b.health.status,'stable')
-    assert(!stable.units.a.hidden)
-    far.units.b.position=[feet+1,0,0]
-    if(modern) assert.throws(use,/RANGE/)
-    else assert.throws(()=>stabilize(c,far,0,{...sight,touch:()=>false},'a','b',{...spare,level},wake),/RANGE/)
-  }
-  const undead=structuredClone(dying)
-  undead.units.b.type='undead'
-  assert.equal(stabilize(c,undead,0,sight,'a','b',{...spare,level:1},modern?wake:undefined).success,modern)
-  const corpse=structuredClone(base)
-  corpse.units.b.health={...dying.units.b.health,status:'dead'}
-  corpse.units.b.diedAt=0
-  corpse.time=60
-  corpse.units.a.diamonds={one:150,two:150,three:300}
-  const raise=(diamonds:string[],oldAge=false)=>revivify(c,corpse,0,sight,cmd('Revivify'),'b',
-    {diamonds,oldAge,canReturn:true})
-  assert.throws(()=>raise(['one']),/DIAMOND/)
-  assert.throws(()=>raise(['three'],true),/REVIVAL/)
-  if(modern) assert.throws(()=>raise(['one','two']))
-  const revived=raise(modern?['three']:['one','two'])
-  assert.equal(revived.units.b.health.hp,1)
-  assert.equal(revived.units.b.diedAt,undefined)
-  assert.equal(revived.units.a.resources.spent.spell[2],1)
-  assert.deepEqual(revived.units.a.diamonds,modern?{one:150,two:150}:{three:300})
-  const unknown=structuredClone(corpse)
-  delete unknown.units.b.diedAt
-  assert.equal(advance(unknown,1000).units.b.diedAt,undefined)
-  assert.equal(rescueRoll(1,0,1).units.b.diedAt,0)
-  corpse.time=61
-  assert.throws(()=>raise(['three']),/TARGET/)
-  verified.set(index.progression['life:death'][0],'advance')
-  verified.set(index.progression['life:stable'][0],'stabilize')
-  const word=(hp:number)=>{
-    const start=structuredClone(base)
-    start.units.b.health.hp=hp
-    return start
-  }
-  const stun=(hp:number)=>powerWord(c,word(hp),0,sight,cmd('Power Word Stun'),'b',{kind:'stun',dc:15})
-  const stunned=stun(150)
-  assert.equal(stunned.kind,'resolved')
-  assert.ok(project(c,stunned.frame,'b').status.incapacitated)
-  const affected=advance(stunned.frame,0,true)
-  assert.throws(()=>advance(affected,0,true),/END_SAVES/)
-  for(const n of [14,15]){
-    const end=new Transition(c,affected,2)
-    end.advance(6,true,undefined,[{edition,id:'event/2/end/0',faces:[n]}])
-    assert.equal(end.view('b').status.has('Stunned'),n===14)
-  }
-  const powerful=stun(151)
-  assert.equal(powerful.kind,'resolved')
-  assert.equal(project(c,powerful.frame,'b').speed,modern?0:30)
-  assert.equal(project(c,next(powerful.frame),'b').speed,30)
-  const kill={kind:'kill',defenses:{immune:false,vulnerable:false,resistant:false}} as const
-  const victim=word(100)
-  victim.units.b.health.temporary=200
-  const dead=powerWord(c,victim,0,sight,cmd('Power Word Kill'),'b',kill)
-  assert.equal(dead.kind,'resolved')
-  assert.equal(dead.frame.units.b.health.status,'dead')
-  assert.equal(dead.frame.units.a.resources.spent.spell[8],1)
-  const high=powerWord(c,word(101),0,sight,cmd('Power Word Kill'),'b',kill)
-  if(modern){
-    assert.equal(high.kind,'damage')
-    const hit=powerWord(c,word(101),0,sight,cmd('Power Word Kill'),'b',
-      {...kill,damage:{edition,id:'event/0/damage',faces:Array(12).fill(8)}})
-    assert.equal(hit.kind,'resolved')
-    assert.equal(hit.frame.units.b.health.hp,5)
-    const prone=word(3)
-    prone.units.b.effects=['Charmed','Frightened','Paralyzed','Poisoned','Stunned','Prone','Blinded']
-      .map(n=>({...permanent,kind:'condition',id:cond(n)}))
-    for(const stand of [true,false]){
-      const done=powerWord(c,prone,0,sight,cmd('Power Word Heal'),'b',{kind:'heal',stand})
-      assert.equal(done.kind,'resolved')
-      assert.equal(done.frame.units.b.health.hp,800)
-      assert.equal(done.frame.units.b.effects.length,stand?1:2)
-      assert.equal(done.frame.battle.actors[1].reactionUsed,stand)
-      assert.equal(project(c,done.frame,'b').status.has('Prone'),!stand)
-    }
-  }else{
-    assert.equal(high.kind,'resolved')
-    assert.equal(high.frame.units.b.health.hp,101)
-  }
+  verifyServices(c,verified,cases)
+  verifyBags(c,base,sight,next,verified,cases)
+  verifyRecoveryEffects(c,fixture,verified)
   const fallen=new Transition(c,base,0)
   fallen.add('a',{...permanent,kind:'condition',id:cond('Prone')})
   const crawl={kind:'segment',feet:5,destination:[0,5,0],difficult:true} as const
@@ -545,6 +109,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     start.units.b.position=[range+1,0,0]
     assert.throws(()=>use(start,10),/PRESENCE_TARGET/)
     verified.set(id,'frightfulPresence')
+    cases.set(id,{family:'frightfulPresence',positive:['fear-save'],negative:['invalid-target'],expected:'frightfulPresence'})
     presences++
   }
   assert.equal(presences,modern?0:21)
@@ -770,6 +335,8 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       else assert.throws(()=>use(),/GRAPPLING/)
     }
     verified.set(id,'exhale')
+    cases.set(id,{family:'breath',positive:['failed-save','half-on-save','rest-and-recharge'],
+      negative:['missing-response','before-recharge'],expected:{count,sides,threshold:text.includes('(Recharge 6)')?6:5}})
     breaths++
   }
   assert.equal(repulsions,4)
@@ -840,6 +407,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert.throws(()=>use(10),/RESPONSES/)
         assert.equal(wingAttack(c,frame,0,'b',option.id,sight.clear,new Map()).kind,'resolved')
         verified.set(option.id,'wingAttack')
+        cases.set(option.id,{family:'wingAttack',positive:['flight'],negative:['excess-flight'],expected:'wingAttack'})
         wings++
       }
       if(option.legendary!.skill){
@@ -854,6 +422,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
           assert.equal(done.frame.units.b.legendary!.spent,1)
         }
         verified.set(option.id,'detect')
+        cases.set(option.id,{family:'detect',positive:['success'],negative:['failure'],expected:'detect'})
         detections++
       }
       const key=option.legendary!.attack
@@ -872,10 +441,14 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       assert.equal(landed.frame.battle.action,true)
       if(modern) assert.deepEqual(landed.frame.units.b.position,path.destination)
       verified.set(option.id,'legendaryAttack')
+      cases.set(option.id,{family:'legendaryAttack',positive:['damage-cost'],negative:['excess-movement'],expected:'legendaryAttack'})
       legendaryHits++
     }
     assert.ok(parts.length)
     verified.set(id,'legendaryCost')
+    assert(parts.length)
+    cases.set(id,{family:'legendaryCost',positive:['ordinary-pool','lair-pool','turn-reset'],
+      negative:['exhausted-window'],expected:{lair,ordinary:3}})
   }
   assert.equal(wings,modern?0:20)
   assert.equal(detections,modern?0:21)

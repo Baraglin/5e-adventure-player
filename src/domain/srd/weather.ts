@@ -2,7 +2,7 @@ import type {Catalog} from './effects.ts'
 import {bounded,resolveSource,type Edition} from './registry.ts'
 import type {Evidence} from './rules.ts'
 
-const axes=['Temperature','Wind','Precipitation'] as const
+import {axes,tableKey} from './tableBinding.ts'
 type Conditions=Record<typeof axes[number],number>&{direction:number}
 type Environment={outdoors:boolean,sky:boolean,concentrating:boolean}
 type Control={edition:Edition,until:number,time:number,current:Conditions,pending?:{at:number,next:Conditions}}
@@ -10,8 +10,8 @@ type Control={edition:Edition,until:number,time:number,current:Conditions,pendin
 export function forecast(c:Catalog,state:Conditions){
   bounded(state.direction,0,359)
   return axes.map(axis=>{
-    const stage=bounded(state[axis],1,axis==='Temperature'?6:5)
-    const ids=c.index.progression['weather:'+axis+':'+stage]
+    const stage=state[axis]
+    const ids=c.index.progression[tableKey(c.index.edition,{op:'forecast',axis,stage})]
     if(ids?.length!==1) throw Error('WEATHER_TABLE')
     const row=resolveSource(c.index,c.rules.edition,ids[0],c.load)
     const cells=row.data.cells as {stage:number,condition:string}

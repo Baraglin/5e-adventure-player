@@ -1,3 +1,4 @@
+import {subscribe} from './dispatch.ts'
 import {readFileSync} from 'node:fs'
 import {compileSource,hashBytes,immutable} from './content.ts'
 import assert from 'node:assert/strict'
@@ -95,8 +96,7 @@ export function compile(edition:Edition,entries:Entry[]):Artifact {
     data.primary[id]=i
     add(data.category,r.category,id)
     for (const name of [r.name,...r.aliases]) add(data.names,name.normalize('NFC').toLowerCase(),id)
-    for (const event of r.events) add(data.events,event,id)
-    add(data.operations,op,id)
+    subscribe(data,id,r.rule,r.events)
     if (r.rule.op==='ability') {
       assert.equal(r.rule.modifiers.length,30)
       r.rule.modifiers.forEach((n,j)=>assert.equal(n,Math.floor((j+1-10)/2)))

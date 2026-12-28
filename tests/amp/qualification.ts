@@ -21,6 +21,7 @@ export function qualificationTests(base:Package, limits:Package, finalize:(p:Pac
   assert.deepEqual(clean,qualify(structuredClone(base),limits))
   assert(!clean.diagnostics.some(d=>d.layer==='graph')) // player-selected retry
   expect('CATALOGUE_PIN',p=>p.compatibility.catalogue='unlisted')
+  assert.throws(()=>fixture(p=>p.compatibility.hash='0'.repeat(64)),/compatibility.*hash/)
   expect('MODE_COVERAGE',p=>p.compatibility.modes.push('multi'))
   expect('ENTRY_RANGE',p=>p.entries[0].min=2)
   expect('OPERAND_TYPE',p=>p.choices[0].eligible={op:'number',ref:'variable:ready',test:'gte',value:1})

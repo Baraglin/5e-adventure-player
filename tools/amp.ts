@@ -85,7 +85,7 @@ function digest(x: any) {
   const {sha256,...payload} = x
   return hash(canonical(payload))
 }
-function verify(bytes: Buffer, stage?:(layer:string,x:any)=>void) {
+export function verify(bytes: Buffer, stage?:(layer:string,x:any)=>void) {
   const x = decode(bytes)
   stage?.('structural',x)
   structure(x)
@@ -117,6 +117,7 @@ function inspect(input:Buffer|string) {
   return qualify(x,limits)
 }
 
+if (import.meta.main) {
 if (mode==='qualify') {
   const result=inspect(input)
   if (output==='--human') {
@@ -194,3 +195,4 @@ if (mode==='qualify') {
   })
   console.log({targeted,...counts, limitRejections:4, noncanonicalFile:1})
 } else throw Error('Expected test, verify FILE or finalize DRAFT NEW_FILE')
+}

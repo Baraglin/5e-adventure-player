@@ -1,9 +1,13 @@
+import {distance} from './distance.ts'
+export {distance} from './distance.ts'
+import {temporal,recordDeath,tick,restoredHealth,aidBonus,adjustAid,fearImmunity} from './temporal.ts'
+export {recordDeath} from './temporal.ts'
 import type {Nutrition} from './needs.ts'
 import {exchange,restoreSorcery} from './sorcery.ts'
 import {execute} from './rules.ts'
 import type {Damage} from './registry.ts'
 import {damageTypes,sizes} from './registry.ts'
-import {creatureProfile,fireForm,bloodiedEdge,relentless,regeneration,incorporeal,swarmMember,sunPenalty,reactive,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,jumpCost,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
+import {creatureProfile,fireForm,bloodiedEdge,relentless,regeneration,incorporeal,swarmMember,sunPenalty,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,jumpCost,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
 import {character,changeSlots,spellTraining,prepareClass} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {turn} from './combat.ts'
@@ -17,7 +21,7 @@ import {heal} from './healing.ts'
 import {cantrip} from './cantrips.ts'
 import {beginSeries,nextStrike,strike} from './strikes.ts'
 import {fighter} from './fighter.ts'
-import {doseActive,drink,timedDose,studyBook,potionEffects} from './items.ts'
+import {drink,timedDose,studyBook,potionEffects} from './items.ts'
 
 export type Catalog=Parameters<typeof planCast>[0]
 type Resources=Parameters<typeof planCast>[2]
@@ -26,7 +30,7 @@ type Point=readonly [number,number,number]
 type Deadline={kind:'time',at:number}|{kind:'start'|'end',actor:string,round:number}|{kind:'permanent'}
 const energies=['Acid','Cold','Fire','Lightning','Thunder'] as const
 type Energy=typeof energies[number]
-type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:string}&(
+export type Effect={source:string,owner:string,until:Deadline,focus?:string,poison?:string}&(
   | {kind:'condition',id:string,concealsGear?:true,blocksHealing?:true,dustRound?:number,breathStage?:'initial'|'sleep'|'paralysis',presence?:true,net?:{key:string,hp:number,armor:10},endSave?:number,repeat?:'venom'|'sensory',hold?:{exclusion?:'tail'|'teleport',escapeDisadvantage?:true,key:string,dc:number|null,reach:number,hand?:string}}
   | {kind:'invulnerability'|'vitality'|'falseLife'|'retreat'|'seeInvisible'}
   | {kind:'marked'|'mocked'|'sapped'|'momentum'}
@@ -110,15 +114,12 @@ export function pure(c:Catalog,u:Unit){
 export function protectedFrom(u:Unit|undefined,damage:string){
   return !!u?.effects.some(e=>e.kind==='energy'&&e.damage===damage)
 }
-export function distance(a:Point,b:Point){
-  if(a.length!==3||b.length!==3||![...a,...b].every(Number.isFinite)) throw Error('POSITION')
-  return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
-}
 export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'|'burrow'|'swim'|'climb'='walk'){
   const u=unit(f,key)
   const ids=new Set<string>()
   const bonuses=new Map<string,number>()
   const swarm=u.statblock?swarmMember(c,u.statblock):null
+  let slowed=false,seeInvisible=false,darkvision=0,spider=false,immobile=false,invulnerable=false
   let barkskin=false,concealsGear=false,shield=false,noHealing=!!swarm,noReaction=false,noOpportunity=false
   for(const e of u.effects){
     switch(e.kind){
@@ -127,6 +128,12 @@ export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'|'burrow'|
         if(e.blocksHealing) noHealing=true
         if(e.concealsGear) concealsGear=true
         break
+      case 'slowing':slowed=true;break
+      case 'seeInvisible':seeInvisible=true;break
+      case 'darkvision':darkvision=Math.max(darkvision,e.feet);break
+      case 'spider':spider=true;break
+      case 'immobile':immobile=true;break
+      case 'invulnerability':if(e.until.kind==='time'&&f.time<e.until.at) invulnerable=true;break
       case 'barkskin':barkskin=true;break
       case 'speed':case 'armor':{
         const k=e.kind+':'+e.source
@@ -149,7 +156,7 @@ export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'|'burrow'|
     ids.add(u.hidden.invisible)
   }
   const status=conditions(c,[...ids],u.health.hp===0)
-  if(u.effects.some(e=>e.kind==='invulnerability'&&e.until.kind==='time'&&f.time<e.until.at)) status.resistant=true
+  if(invulnerable) status.resistant=true
   let armor=u.armor+(u.transformed?.armorDelta??0)+(shield?5:0),speed=u.transformed?.movement?u.transformed.movement[mode]:mode==='walk'?u.speed:
     resolveSource(c.index,c.index.edition,u.statblock!,c.load).creature!.movement[mode]
   for(const [k,v] of bonuses) if(k.startsWith('speed:')) speed+=v
@@ -160,32 +167,11 @@ export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'|'burrow'|
     speed=limit.dead?0:limit.speed!
   }
   if(mode==='fly'&&u.transformed?.grounded) speed=0
-  const slowed=u.effects.some(e=>e.kind==='slowing')
   if(slowed){speed=Math.floor(speed/2);noReaction=true}
-  const seeInvisible=u.effects.some(e=>e.kind==='seeInvisible')
-  const darkvision=u.effects.reduce((n,e)=>e.kind==='darkvision'?Math.max(n,e.feet):n,0)
   if(barkskin) armor=Math.max(armor,c.index.edition==='2014'?16:17)
-  return {status,armor,barkskin,concealsGear,swarm,slowed,spider:u.effects.some(e=>e.kind==='spider'),seeInvisible,etherealSight:seeInvisible,darkvision,speed:u.effects.some(e=>e.kind==='immobile')||status.zeroSpeed||status.cannotMove?0:Math.max(0,speed),
+  return {status,armor,barkskin,concealsGear,swarm,slowed,spider,seeInvisible,etherealSight:seeInvisible,darkvision,speed:immobile||status.zeroSpeed||status.cannotMove?0:Math.max(0,speed),
     shield,noHealing,noReaction:noReaction||status.incapacitated,
     noOpportunity:noOpportunity||noReaction||status.incapacitated}
-}
-
-// Overlapping Aid spells contribute only the strongest active increase.
-// Losing the increase is not damage and does not trigger a concentration save.
-function aidBonus(u:Unit){
-  return u.effects.reduce((n,e)=>e.kind==='aid'?Math.max(n,bounded(e.amount,5,40)):n,0)
-}
-function adjustAid(u:Unit,previous:number){
-  const delta=aidBonus(u)-previous
-  if(!delta) return
-  const h=u.health
-  const total=bounded(h.maximum+(u.exhaustionLoss??0)+delta,1,2147483647)
-  h.maximum=u.exhaustionLoss?bounded(Math.floor(total/2),1,2147483647):total
-  if(u.exhaustionLoss) u.exhaustionLoss=total-h.maximum
-  if(h.status==='dead'||delta<0&&!h.hp) return
-  h.hp=Math.max(0,h.hp+delta)
-  h.status=h.hp?'alive':'dying'
-  h.successes=h.failures=0
 }
 
 export function lockedExhaustion(u:Unit){
@@ -211,7 +197,7 @@ type Placement={location:string,position:Point}&(
   {anchor:'lair',unoccupied:true,inLair:true}|{anchor:'Far Realm',choice:'Far Realm'|'GM'}|{anchor:'heart'|'phylactery',origin:Point})
 type Exposure={defenses:Parameters<typeof creatureDamage>[5],submerged:boolean,focus?:Evidence}
 type FireAura={clear:Sight['clear'],targets:ReadonlyMap<string,Exposure>,proof?:Evidence}
-type Boundary={
+export type Boundary={
   magminFire?:Exposure&{proof:Evidence},elementalFire?:Exposure&{proof:Evidence},startAura?:FireAura,aura?:FireAura,burning?:Exposure&{proof:Evidence},
   placements?:ReadonlyMap<string,Placement>,
   // Legacy paralysis saves are optional. Key by the current effect index.
@@ -315,8 +301,8 @@ export class Transition {
         this.catalog.index.progression['paladin:divine health'][0])) return
     if(e.kind==='condition'){
       const row=resolveSource(this.catalog.index,this.catalog.rules.edition,e.id,this.catalog.load)
-      if(row.name.startsWith('Poisoned')&&row.category==='condition'&&pure(this.catalog,u)) return
-      if(row.category!=='condition'||row.name.startsWith('Exhaustion')) throw Error('CONDITION')
+      if(this.catalog.index.conditionKeys[e.id]==='Poisoned'&&row.category==='condition'&&pure(this.catalog,u)) return
+      if(row.category!=='condition'||this.catalog.index.conditionKeys[e.id]==='Exhaustion') throw Error('CONDITION')
     }
     const prior=e.kind==='aid'?aidBonus(u):0
     u.effects.push({...e,until:{...e.until}})
@@ -516,25 +502,13 @@ export class Transition {
         if(roll.success) u.effects[index]=fearImmunity(effect,to)
       }
     }
-    const ending=endTurn&&u.health.status!=='dead'?u.effects.filter(e=>e.kind==='condition'&&e.endSave!==undefined&&(e.until.kind!=='time'||e.until.at>to)):[]
-    if(saves.length!==ending.length) throw Error('END_SAVES')
-    for(const [i,e] of ending.entries()){
-      if(e.kind!=='condition'||e.endSave===undefined) throw Error('END_SAVE')
-      if(e.repeat&&this.catalog.index.edition==='2014'&&saves[i]===null) continue
-      if(!saves[i]) throw Error('END_SAVE')
-      const test={id:this.id+'/end/'+i,target:e.endSave,advantage:u.saveAdvantage,
-        disadvantage:u.saveDisadvantage,exhaustion:u.exhaustion}
-      const roll=u.statblock?creatureSave(this.catalog,u.statblock,'Con',{...test,health:u.health,magical:e.repeat!=='venom',spell:e.repeat!=='venom',against:e.repeat==='venom'?'Poison':undefined},saves[i]):
-        execute(this.catalog.rules,this.catalog.index.edition,{...test,op:'d20',purpose:'save',modifier:u.constitutionSave},saves[i])
-      if(typeof roll!=='object'||!('success' in roll)) throw Error('END_SAVE')
-      if(roll.success) u.effects=u.effects.filter(x=>x!==e)
-    }
+    temporal.endSave(this,{unit:u,to,turn:endTurn,saves})
     if(boundary.selfRestoration!==undefined){
       const c=this.catalog
       const condition=boundary.selfRestoration
       if(!endTurn||u.health.status==='dead'||c.index.edition!=='2024'||!u.hero||
         !character(c,'2024').derive(u.hero.training).features.includes(c.index.progression['passive:Self-Restoration'][0])||
-        !['Charmed','Frightened','Poisoned'].includes(resolveSource(c.index,'2024',condition,c.load).name.split(' ')[0]))
+        !['Charmed','Frightened','Poisoned'].includes(c.index.conditionKeys[condition]))
         throw Error('SELF_RESTORATION')
       const previous=u.effects.length
       u.effects=u.effects.filter(e=>e.kind!=='condition'||e.id!==condition)
@@ -555,61 +529,8 @@ export class Transition {
     const next=f.battle.actors[f.battle.current].id
     const active=this.get(next)
     if(endTurn) delete active.legendary
-    if(endTurn&&active.discharged){
-      const spec=resolveSource(this.catalog.index,this.catalog.index.edition,active.discharged,this.catalog.load)
-      const threshold=spec.breath?.recharge??spec.strike?.recharge??spec.teleport?.recharge??(spec.glare&&!spec.glare.mutual?spec.glare.recharge:undefined)
-      if(!threshold||spec.data.parent!==active.statblock||!recharge||recharge.edition!==this.catalog.index.edition||
-        recharge.id!==this.id+'/recharge'||recharge.faces.length!==1) throw Error('RECHARGE')
-      if(bounded(recharge.faces[0],1,6)>=threshold) delete active.discharged
-    }else if(recharge) throw Error('UNREQUESTED')
-    let placed=0
-    for(const [key,u] of Object.entries(f.units)){
-      if(u.restoration?.kind==='rebuilding'&&u.restoration.at<=to){
-        const site=boundary.placements?.get(key)
-        if(!site||site.anchor!==u.restoration.anchor||typeof site.location!=='string'||
-          !site.location.trim()||site.location.length>256) throw Error('PLACEMENT:'+key)
-        if(site.anchor==='lair'){
-          distance(site.position,site.position)
-          if(site.unoccupied!==true||site.inLair!==true) throw Error('LAIR')
-        }else if(site.anchor==='Far Realm'){
-          distance(site.position,site.position)
-          if(!['Far Realm','GM'].includes(site.choice)) throw Error('REALM')
-        }else if(distance(site.origin,site.position)>5) throw Error('ANCHOR_RANGE')
-        u.restoration={kind:'rebuilt',body:{statblock:u.statblock!,at:u.restoration.at,
-          location:site.location,position:[...site.position],health:restoredHealth(u.health.maximum)}}
-        placed++
-      }
-      if(u.restoration?.kind==='waiting'&&u.restoration.at<=to){
-        u.health={...u.health,hp:u.health.maximum,status:'alive',successes:0,failures:0,temporary:0}
-        delete u.restoration
-        delete u.diedAt
-      }
-      if(u.berries){
-        if(this.catalog.index.edition==='2014') for(const batch of u.berries)
-          if(batch.expires<=to) u.inertBerries=bounded((u.inertBerries??0)+batch.count,1,2147483647)
-        u.berries=u.berries.filter(batch=>batch.expires>to)
-      }
-      if(u.hero) u.hero.doses=u.hero.doses.filter(d=>doseActive(this.catalog,d,to))
-      if(u.focus) this.focus(key,{kind:'time'})
-      if(u.effects.some(e=>e.kind==='falseLife'&&e.until.kind==='time'&&e.until.at<=to))
-        u.health.temporary=0
-      const previousAid=aidBonus(u)
-      for(const [i,e] of u.effects.entries()){
-        if(e.kind==='condition'&&e.presence&&e.until.kind==='time'&&e.until.at<=to)
-          u.effects[i]=fearImmunity(e,e.until.at)
-      }
-      u.effects=u.effects.filter(({until:d})=>{
-        if(d.kind==='permanent') return true
-        if(d.kind==='time') return d.at>to
-        if(!endTurn) return true
-        return d.kind==='start'?d.actor!==next||d.round>f.battle.round:d.actor!==actor||d.round>old.round
-      })
-      if(previousAid) adjustAid(u,previousAid)
-      if(endTurn&&u.statblock&&reactive(this.catalog,u.statblock))
-        f.battle.actors.find(a=>a.id===key)!.reactionUsed=false
-      if(endTurn) u.resources.turn={bonusSpell:false,otherThanActionCantrip:false,slotCast:false}
-    }
-    if(placed!==(boundary.placements?.size??0)) throw Error('UNREQUESTED_PLACEMENT')
+    temporal.recharge(this,{unit:active,turn:endTurn,recharge})
+    tick(this,to,endTurn?{actor,next,round:f.battle.round,previous:old.round}:undefined,boundary.placements)
     for(const [key,unit] of Object.entries(f.units)){
       if(unit.health.status==='stable'&&unit.wakeAt!==undefined&&unit.wakeAt<=to) this.heal(key,1)
       this.refresh(key)
@@ -626,48 +547,8 @@ export class Transition {
       const amount=burnDamage(this,event.proof)
       fireHit(this,next,amount,event,'burning')
     }else if(boundary.burning) throw Error('UNREQUESTED_BURN')
-    const regen=endTurn&&active.statblock&&active.health.status!=='dead'?regeneration(this.catalog,active.statblock):undefined
-    const environment=boundary.vampire
-    if(regen?.mode==='vampire'){
-      if(!environment||typeof environment.sunlight!=='boolean'||typeof environment.runningWater!=='boolean')
-        throw Error('VAMPIRE_ENVIRONMENT')
-    }else if(environment) throw Error('UNREQUESTED')
-    if(regen){
-      if(!active.regenerationBlocked&&!environment?.sunlight&&!environment?.runningWater&&
-        (active.health.hp>0||regen.mode==='troll')) this.heal(next,regen.points)
-      delete active.regenerationBlocked
-      if(regen.mode==='troll'&&!active.health.hp){
-        active.health={...active.health,status:'dead',successes:0,failures:0}
-        recordDeath(active,f.time)
-      }
-      this.refresh(next)
-    }
-    const survivor=!!(endTurn&&active.hero&&character(this.catalog,this.catalog.index.edition)
-      .derive(active.hero.training).features.includes(this.catalog.index.progression['passive:Survivor'][0]))
-    if(survivor&&active.health.hp>0&&active.health.hp*2<=active.health.maximum){
-      const con=active.hero!.training.scores.Constitution
-      this.heal(next,5+Math.floor((con-10)/2))
-    }
-    if(endTurn&&active.health.status==='dying'){
-      if(!death?.die) throw Error('DEATH_SAVE')
-      const h=active.health
-      const result=execute(this.catalog.rules,this.catalog.index.edition,{op:'deathSave',id:this.id+'/death',defyDeath:survivor&&this.catalog.index.edition==='2024',
-        successes:h.successes,failures:h.failures,modifier:active.deathModifier??0,exhaustion:active.exhaustion,
-        advantage:active.saveAdvantage||!!active.statblock&&bloodiedEdge(this.catalog,active.statblock,h,'save'),disadvantage:active.saveDisadvantage},death.die)
-      if(typeof result!=='object'||!('status' in result)) throw Error('DEATH_SAVE')
-      if(death.wake&&result.status!=='stable') throw Error('UNREQUESTED')
-      switch(result.status){
-        case 'dead':recordDeath(active,f.time);active.health={...h,status:'dead',successes:0,failures:0};break
-        case 'revived':this.heal(next,1);break
-        case 'stable':
-          if(!death.wake) throw Error('WAKE_BINDING')
-          this.stabilize(next,death.wake)
-          break
-        case 'dying':active.health={...h,status:'dying',successes:result.successes!,failures:result.failures!};break
-        default:throw Error('DEATH_SAVE')
-      }
-      this.refresh(next)
-    }else if(death) throw Error('UNREQUESTED')
+    temporal.recover(this,{id:next,unit:active,turn:endTurn,boundary,death})
+
   }
   until(actor:string,phase:'start'|'end'):Deadline{
     const b=this.frame.battle
@@ -705,7 +586,7 @@ export function pay(t:Transition,cmd:Casting,event?:Incoming['kind']|{kind:'fall
     trigger:typeof event==='object'?event:event?{kind:'incoming',event}:undefined},
     {...r,owner,material:components?'specific':r.material,canSpeak:r.canSpeak&&!status.cannotSpeak,available:{action:true,bonus:true,reaction:true}})
   if(components){
-    if(row.name!=='Revivify'||!plan.consumeMaterial||!caster.diamonds) throw Error('COMPONENTS')
+    if(t.catalog.index.spells[cmd.spell]?.op!=='revive'||!plan.consumeMaterial||!caster.diamonds) throw Error('COMPONENTS')
     bounded(components.length,1,t.catalog.index.edition==='2024'?1:300)
     let gp=0
     for(const key of components){
@@ -715,13 +596,13 @@ export function pay(t:Transition,cmd:Casting,event?:Incoming['kind']|{kind:'fall
     }
     if(gp<300) throw Error('DIAMOND')
   }
-  if(plan.repeatAction||plan.consumeMaterial&&!components||Boolean(event)!==['Shield','Feather Fall'].includes(row.name)) throw Error('SPELL')
+  if(plan.repeatAction||plan.consumeMaterial&&!components||Boolean(event)!==(t.catalog.index.spells[cmd.spell]?.op==='reaction')) throw Error('SPELL')
   t.action(actor,plan.cost,true)
   if(row.casting?.verbal) delete caster.hidden
   const spent=r.spent
   r.spent=plan.spent
   r.turn=plan.turn
-  return {name:row.name,level:plan.level,modifier:ready.modifier,spent}
+  return {level:plan.level,modifier:ready.modifier,spent}
 }
 
 type Parry={parry:'melee'|'other'}
@@ -772,13 +653,15 @@ export function resolveSpell(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:C
   selections:Selection[],proof?:Evidence){
   const t=new Transition(c,f,revision)
   const {actor,spell,slot}=cmd
-  const {name,level,modifier,spent}=pay(t,cmd)
+  const {level,modifier,spent}=pay(t,cmd)
+  const operation=c.index.spells[cmd.spell]?.op
+  if(!operation) throw Error('UNSUPPORTED_SPELL')
   const modern=c.index.edition==='2024'
   const caster=t.get(actor)
-  const mass=name==='Mass Heal'
-  bounded(selections.length,1,mass?256:name==='Aid'?3:name==='Longstrider'?level:1)
+  const mass=operation==='massHeal'
+  bounded(selections.length,1,mass?256:operation==='aid'?3:operation==='stride'?level:1)
   if(new Set(selections.map(x=>x.target)).size!==selections.length) throw Error('DUPLICATE_TARGET')
-  const touch=['Longstrider','Lesser Restoration','Cure Wounds'].includes(name)
+  const touch=['stride','restore','touchHeal'].includes(operation)
   const rolled=Object.hasOwn(c.index.healing,spell)
   if(proof&&!rolled) throw Error('UNREQUESTED')
   let remaining=700
@@ -786,28 +669,28 @@ export function resolveSpell(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:C
     const u=t.get(target)
     const feet=distance(caster.position,u.position)
     if(u.health.status==='dead'||!sight.clear(caster.position,u.position)||
-      (touch?!sight.touch(actor,target):name==='Aid'?feet>30:feet>60||name!=='Shield of Faith'&&
+      (touch?!sight.touch(actor,target):operation==='aid'?feet>30:feet>60||operation!=='faith'&&
         (!t.view(actor).status.canSee||!sight.visible(actor,u.position,target)))) throw Error('TARGET')
-    if(!mass&&amount!==undefined||name!=='Lesser Restoration'&&remove!==undefined) throw Error('SELECTION')
+    if(!mass&&amount!==undefined||operation!=='restore'&&remove!==undefined) throw Error('SELECTION')
     const source={owner:actor,source:spell}
-    const label=(id:string)=>resolveSource(c.index,c.index.edition,id,c.load).name.split(' ')[0]
+    const label=(id:string)=>c.index.conditionKeys[id]
     if(rolled){
       const result=heal(c,caster.resources.capacity,spent,{id:t.id,spell,modifier,...slot,
         verbal:true,somatic:true,castingBlocked:false,target:{health:u.health,type:u.type,visible:!touch,touched:touch,feet}},proof)
       if(result.kind==='roll') return result
       if(!t.view(target).noHealing) u.health=result.health
-    }else switch(name){
-      case 'Aid':
+    }else switch(operation){
+      case 'aid':
         t.add(target,{...source,kind:'aid',amount:5*(level-1),until:{kind:'time',at:f.time+28800}})
         break
-      case 'Longstrider':
+      case 'stride':
         t.add(target,{...source,kind:'speed',amount:10,until:{kind:'time',at:f.time+3600}})
         break
-      case 'Shield of Faith':
+      case 'faith':
         t.focus(actor,{kind:'begin',effect:t.id,expiresAt:f.time+600})
         t.add(target,{...source,focus:t.id,kind:'armor',amount:2,until:{kind:'time',at:f.time+600}})
         break
-      case 'Lesser Restoration':{
+      case 'restore':{
         const before=u.effects.length
         u.effects=u.effects.filter(e=>{
           if(e.kind==='condition'&&e.id===remove)
@@ -817,7 +700,7 @@ export function resolveSpell(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:C
         if(u.effects.length===before) throw Error('RESTORATION')
         break
       }
-      case 'Mass Heal':case 'Heal':{
+      case 'massHeal':case 'heal':{
         const points=mass?bounded(amount!,1,remaining):70+10*(level-6)
         remaining-=points
         if(!modern&&u.type!=='other') break
@@ -923,17 +806,19 @@ export function groupHealing(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:C
   targets:string[],center:Point|null,proof:Evidence[]=[]){
   const t=new Transition(c,f,revision)
   const {actor}=cmd
-  const {name,level,modifier}=pay(t,cmd)
+  const {level,modifier}=pay(t,cmd)
+  const binding=c.index.spells[cmd.spell]
+  if(binding?.op!=='groupHeal') throw Error('GROUP')
   const modern=c.index.edition==='2024'
-  const sphere=name==='Mass Cure Wounds'
-  if(!sphere&&name!=='Mass Healing Word'||sphere!==Boolean(center)) throw Error('GROUP')
+  const sphere=binding.area==='sphere'
+  if(sphere!==Boolean(center)) throw Error('GROUP')
   bounded(targets.length,1,6)
   if(new Set(targets).size!==targets.length) throw Error('DUPLICATE_TARGET')
   const origin=t.get(actor).position
   const sees=(point:Point,id?:string)=>t.view(actor).status.canSee&&sight.visible(actor,point,id)
   if(center&&(distance(origin,center)>60||!sight.clear(origin,center)||modern&&!sees(center))) throw Error('CENTER')
-  const sides=sphere?8:4
-  const quantity=sphere?(modern?5:3)+level-5:(modern?2:1)+level-3
+  const sides=binding.sides
+  const quantity=binding.base+level-binding.rank
   const rolls=[]
   for(const [i,target] of targets.entries()){
     const u=t.get(target)
@@ -1095,7 +980,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
   const spec=attackRow.strike
   if(cmd.pull&&!spec?.displacement?.strengthContest) throw Error('UNREQUESTED_CONTEST')
   if(cmd.displacement&&!spec?.displacement) throw Error('UNREQUESTED_DISPLACEMENT')
-  if(attackRow.name==='Tail'&&victim?.effects.some(e=>e.kind==='condition'&&e.owner===actor&&e.hold&&(spec?.excludesOwnGrapple||e.hold.exclusion==='tail')))
+  if(c.index.tails[attackRow.id]&&victim?.effects.some(e=>e.kind==='condition'&&e.owner===actor&&e.hold&&(spec?.excludesOwnGrapple||e.hold.exclusion==='tail')))
     throw Error('HELD_TARGET')
   if(spec?.spikes){
     const used=bounded(caster.spikesSpent??0,0,spec.spikes.capacity)
@@ -1522,14 +1407,7 @@ export function changeShape(c:Catalog,f:Frame,revision:number,actor:string,actio
   return t.frame
 }
 
-export function recordDeath(u:Unit,time:number){
-  u.diedAt=time
-  if(u.transformed?.revert){
-    u.form=u.transformed.revert.form
-    u.size=u.transformed.revert.size
-    delete u.transformed
-  }
-}
+
 
 export function deathlessAgility(c:Catalog,f:Frame,revision:number,actor:string,action:string,effect:'Dash'|'Disengage'){
   const t=new Transition(c,f,revision)
@@ -1543,7 +1421,8 @@ export function deathlessAgility(c:Catalog,f:Frame,revision:number,actor:string,
 export function mistyStep(c:Catalog,f:Frame,revision:number,cmd:Casting,destination:Point,
   space:Pick<Sight,'visible'>&{vacant:(actor:string,point:Point)=>boolean}){
   const t=new Transition(c,f,revision)
-  if(pay(t,cmd).name!=='Misty Step') throw Error('MISTY_STEP')
+  pay(t,cmd)
+  if(c.index.spells[cmd.spell]?.op!=='teleportSelf') throw Error('MISTY_STEP')
   checkDestination(t,cmd.actor,cmd.actor,destination,30,space)
   t.get(cmd.actor).position=[...destination]
   releaseBeyondReach(t,cmd.actor)
@@ -1626,7 +1505,7 @@ export function locomotion(c:Catalog,f:Frame,revision:number,actor:string,
     if(!status.has('Prone')) throw Error('POSTURE')
     t.frame.battle=turn(c,f.battle,context,event)
     u.effects=u.effects.filter(e=>e.kind!=='condition'||
-      !resolveSource(c.index,c.index.edition,e.id,c.load).name.startsWith('Prone'))
+      c.index.conditionKeys[e.id]!=='Prone')
   }else{
     for(const e of u.effects){
       if(e.kind==='condition'&&e.presence){
@@ -1783,12 +1662,14 @@ export function powerWord(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast
   const caster=t.get(actor),u=t.get(target)
   if(u.health.status==='dead'||distance(caster.position,u.position)>60||!t.view(actor).status.canSee||
     !sight.visible(actor,u.position,target)||!sight.clear(caster.position,u.position)) throw Error('TARGET')
-  const {name}=pay(t,cmd)
+  pay(t,cmd)
+  const binding=c.index.spells[spell]
+  if(binding?.op!=='word') throw Error('WORD')
   const modern=c.index.edition==='2024'
   const source={owner:actor,source:spell}
   switch(input.kind){
     case 'stun':{
-      if(name!=='Power Word Stun') throw Error('WORD')
+      if(binding.effect!=='stun') throw Error('WORD')
       const endSave=bounded(input.dc,1,99)
       if(u.health.hp<=150){
         const id=c.index.progression['power:stunned'][0]
@@ -1798,14 +1679,14 @@ export function powerWord(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast
       break
     }
     case 'heal':{
-      if(!modern||name!=='Power Word Heal') throw Error('WORD')
+      if(!modern||binding.effect!=='heal') throw Error('WORD')
       t.heal(target,u.health.maximum)
       const remove=['Charmed','Frightened','Paralyzed','Poisoned','Stunned']
       if(input.stand) remove.push('Prone')
       const wasProne=t.view(target).status.has('Prone')
       u.effects=u.effects.map(e=>e.kind==='condition'&&e.presence?fearImmunity(e,t.frame.time):e)
       u.effects=u.effects.filter(e=>e.kind!=='condition'||
-        !remove.includes(resolveSource(c.index,c.index.edition,e.id,c.load).name.split(' ')[0]))
+        !remove.includes(c.index.conditionKeys[e.id]))
       if(input.stand){
         if(!wasProne) throw Error('POSTURE')
         t.action(target,'reaction')
@@ -1813,7 +1694,7 @@ export function powerWord(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast
       break
     }
     case 'kill':{
-      if(name!=='Power Word Kill') throw Error('WORD')
+      if(binding.effect!=='kill') throw Error('WORD')
       const conflict=u.health.hp<=100&&u.statblock&&regeneration(c,u.statblock)?.mode==='troll'
       if(!conflict&&input.ruling) throw Error('UNREQUESTED')
       if(u.health.hp<=100||!modern){
@@ -1988,7 +1869,7 @@ export function stabilize(c:Catalog,f:Frame,revision:number,sight:Sight,actor:st
     const {spell,classId}=attempt
     repertoire(c,caster,spell,classId)
     const spare=resolveSource(c.index,c.index.edition,spell,c.load)
-    if(spare.name!=='Spare the Dying') throw Error('SPELL')
+    if(c.index.spells[spell]?.op!=='stabilize') throw Error('SPELL')
     if(spare.casting?.verbal) delete caster.hidden
     const level=bounded(attempt.level,1,20)
     if(caster.hero&&caster.hero.training.choices.length!==level) throw Error('LEVEL')
@@ -2009,11 +1890,7 @@ export function stabilize(c:Catalog,f:Frame,revision:number,sight:Sight,actor:st
 
 // The world owner establishes cause of death, soul availability and bodily
 // viability. The spell does not restore lost parts.
-function restoredHealth(maximum:number):Health{
-  const health:Health={status:'alive',hp:maximum,maximum,temporary:0,successes:0,failures:0}
-  validateHealth(health)
-  return health
-}
+
 
 // Input is resolved damage after attack adjudication. AC and immunity are
 // supplied by the same indexed heart profile, independent of the lord's HP.
@@ -2103,7 +1980,7 @@ export function preventReturn(c:Catalog,f:Frame,revision:number,actor:string,
   const u=t.get(actor)
   const pending=u.restoration
   if(pending?.kind!=='waiting'||pending.at<=f.time||event.source!==pending.prevent||
-    event.target!==(resolveSource(c.index,c.index.edition,event.source,c.load).name==='Wish'?'preventReturn':'remains'))
+    event.target!==(c.index.spells[resolveSource(c.index,c.index.edition,event.source,c.load).id]?.op==='wish'?'preventReturn':'remains'))
     throw Error('PREVENTION')
   u.restoration={kind:'prevented'}
   return t.frame
@@ -2152,7 +2029,7 @@ export function revivify(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Casti
   if(u.health.status!=='dead'||u.diedAt===undefined||f.time-bounded(u.diedAt,0,f.time)>60||
     !sight.touch(cmd.actor,target)||!sight.clear(t.get(cmd.actor).position,u.position)) throw Error('TARGET')
   if(ruling.oldAge!==false||ruling.canReturn!==true) throw Error('REVIVAL')
-  if(resolveSource(c.index,c.index.edition,cmd.spell,c.load).name!=='Revivify') throw Error('SPELL')
+  if(c.index.spells[cmd.spell]?.op!=='revive') throw Error('SPELL')
   pay(t,cmd,undefined,ruling.diamonds)
   u.health={...u.health,hp:1,status:'alive',successes:0,failures:0,temporary:0}
   t.refresh(target)
@@ -2174,14 +2051,16 @@ export function augment(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Castin
   const t=new Transition(c,f,revision)
   const {actor,spell:source}=cmd
   const caster=t.get(actor)
-  const {name,level}=pay(t,cmd)
+  const {level}=pay(t,cmd)
+  const operation=c.index.spells[cmd.spell]?.op
+  if(!operation) throw Error('UNSUPPORTED_SPELL')
   const modern=c.index.edition==='2024'
   const timed=(seconds:number)=>({source,owner:actor,until:{kind:'time' as const,at:f.time+seconds}})
   switch(choice.kind){
     case 'spider':{
       const {targets}=choice
       bounded(targets.length,1,modern?level-1:1)
-      if(name!=='Spider Climb'||new Set(targets.map(x=>x.target)).size!==targets.length) throw Error('SPELL')
+      if(operation!=='climb'||new Set(targets.map(x=>x.target)).size!==targets.length) throw Error('SPELL')
       t.focus(actor,{kind:'begin',effect:t.id,expiresAt:f.time+3600})
       for(const {target,willing} of targets){
         const u=t.get(target)
@@ -2192,13 +2071,13 @@ export function augment(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Castin
       break
     }
     case 'blur':
-      if(name!=='Blur') throw Error('SPELL')
+      if(operation!=='blur') throw Error('SPELL')
       t.focus(actor,{kind:'begin',effect:t.id,expiresAt:f.time+60})
       t.add(actor,{...timed(60),kind:'blur',focus:t.id})
       break
     case 'energy':{
       const u=t.get(choice.target)
-      if(name!=='Protection from Energy'||choice.willing!==true||!energies.includes(choice.damage)||
+      if(operation!=='protection'||choice.willing!==true||!energies.includes(choice.damage)||
         u.health.status==='dead'||!sight.touch(actor,choice.target)||!sight.clear(caster.position,u.position)) throw Error('TARGET')
       t.focus(actor,{kind:'begin',effect:t.id,expiresAt:f.time+3600})
       t.add(choice.target,{...timed(3600),kind:'energy',damage:choice.damage,focus:t.id})
@@ -2211,11 +2090,11 @@ export function augment(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Castin
       if(u.health.status==='dead'||!sight.touch(actor,target)||!sight.clear(caster.position,u.position))
         throw Error('TARGET')
       if(choice.kind==='barkskin'){
-        if(name!=='Barkskin'||choice.willing!==true) throw Error('TARGET')
+        if(operation!=='barkskin'||choice.willing!==true) throw Error('TARGET')
         if(!modern) t.focus(actor,{kind:'begin',effect:t.id,expiresAt:f.time+3600})
         t.add(target,{...timed(3600),kind:'barkskin',...(!modern?{focus:t.id}:{})})
       }else{
-        if(name!=='Greater Invisibility') throw Error('SPELL')
+        if(operation!=='invisibility') throw Error('SPELL')
         const id=c.index.progression['greater:invisible'][0]
         t.focus(actor,{kind:'begin',effect:t.id,expiresAt:f.time+60})
         if(!u.statblock||!conditionImmune(c,u.statblock,id,{}))
@@ -2225,17 +2104,17 @@ export function augment(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Castin
     }
     case 'vision':{
       const u=t.get(choice.target)
-      if(name!=='Darkvision'||choice.willing!==true||u.health.status==='dead'||
+      if(operation!=='darkvision'||choice.willing!==true||u.health.status==='dead'||
         !sight.touch(actor,choice.target)||!sight.clear(caster.position,u.position)) throw Error('TARGET')
       t.add(choice.target,{...timed(28800),kind:'darkvision',feet:modern?150:60})
       break
     }
     case 'sight':
-      if(name!=='See Invisibility') throw Error('SPELL')
+      if(operation!=='detectInvisible') throw Error('SPELL')
       t.add(actor,{...timed(3600),kind:'seeInvisible'})
       break
     case 'vitality':{
-      if(name!=='False Life'||typeof choice.accept!=='boolean') throw Error('SPELL')
+      if(operation!=='falseLife'||typeof choice.accept!=='boolean') throw Error('SPELL')
       const id=t.id+'/falseLife/'+level
       const quantity=modern?2:1
       const proof=choice.proof
@@ -2252,7 +2131,7 @@ export function augment(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Castin
       break
     }
     case 'retreat':{
-      if(name!=='Expeditious Retreat'||typeof choice.dash!=='boolean'||modern&&!choice.dash) throw Error('DASH')
+      if(operation!=='retreat'||typeof choice.dash!=='boolean'||modern&&!choice.dash) throw Error('DASH')
       t.focus(actor,{kind:'begin',effect:t.id,expiresAt:f.time+600})
       t.add(actor,{...timed(600),focus:t.id,kind:'retreat'})
       if(choice.dash) t.frame.battle.dashes.push(t.view(actor).speed)
@@ -2293,10 +2172,7 @@ export function disciplineSave(t:Transition,actor:string,test:Test,prior:Evidenc
 }
 
 
-function fearImmunity(e:Pick<Effect,'source'|'owner'>,now:number):Effect{
-  return {source:e.source,owner:e.owner,kind:'fearImmunity',
-    until:{kind:'time',at:bounded(now+86400,0,Number.MAX_SAFE_INTEGER)}}
-}
+
 
 function fearSave(t:Transition,target:string,dc:number,id:string,input:FearSave){
   const u=t.get(target)
@@ -2354,7 +2230,7 @@ export function stillness(c:Catalog,f:Frame,revision:number,actor:string,effect:
   const e=u.effects[bounded(effect,0,u.effects.length-1)]
   if(c.index.edition!=='2014'||!u.hero||e.kind!=='condition'||
     !character(c,'2014').derive(u.hero.training).features.includes(c.index.progression['passive:Stillness of Mind'][0])||
-    !['Charmed','Frightened'].includes(resolveSource(c.index,'2014',e.id,c.load).name.split(' ')[0]))
+    !['Charmed','Frightened'].includes(c.index.conditionKeys[e.id]))
     throw Error('STILLNESS')
   t.action(actor,'action')
   if(e.presence) u.effects[effect]=fearImmunity(e,t.frame.time)
@@ -2529,7 +2405,7 @@ export function extinguish(c:Catalog,f:Frame,revision:number,id:string,
   if(event.kind==='roll'){
     const u=t.get(id)
     if(!u.burning||event.ground!==true) throw Error('ROLL_GROUND')
-    const prone=c.index.dependencies[source].find(key=>resolveSource(c.index,c.index.edition,key,c.load).name.startsWith('Prone'))
+    const prone=c.index.dependencies[source].find(key=>c.index.conditionKeys[key]==='Prone')
     if(!prone||u.statblock&&conditionImmune(c,u.statblock,prone,{})) throw Error('PRONE')
     t.action(id,'action')
     if(!t.view(id).status.has('Prone')) t.add(id,{kind:'condition',owner:id,source,id:prone,until:{kind:'permanent'}})

@@ -130,10 +130,11 @@ function sensoryCondition(t:Transition,actor:string,source:string,target:string,
 export function sensoryLoss(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeof pay>[1]&{dc:number},sight:Sight,
   choices:ReadonlyMap<string,Response&{condition:'Blinded'|'Deafened'}>){
   const t=new Transition(c,f,revision)
-  const {name,level}=pay(t,cmd)
+  const {level}=pay(t,cmd)
+  const operation=c.index.spells[cmd.spell]?.op
   const {actor,spell}=cmd
   const dc=bounded(cmd.dc,1,99)
-  if(name!=='Blindness/Deafness'||choices.size<1||choices.size>level-1||!t.view(actor).status.canSee)
+  if(operation!=='sensory'||choices.size<1||choices.size>level-1||!t.view(actor).status.canSee)
     throw Error('SENSE_TARGETS')
   const from=t.get(actor).position
   const targets=f.battle.actors.filter(({id})=>choices.has(id))
@@ -154,9 +155,10 @@ export function sensoryLoss(c:Catalog,f:Frame,revision:number,cmd:Parameters<typ
 export function colorSpray(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeof pay>[1],aim:Point,
   clear:Sight['clear'],input:{edition:'2014',order:string[],dice?:Evidence}|{edition:'2024',dc:number,responses:ReadonlyMap<string,Response>}){
   const t=new Transition(c,f,revision)
-  const {name,level}=pay(t,cmd)
+  const {level}=pay(t,cmd)
+  const operation=c.index.spells[cmd.spell]?.op
   const {actor,spell}=cmd
-  if(name!=='Color Spray'||c.index.edition!==input.edition) throw Error('COLOR_SPRAY')
+  if(operation!=='color'||c.index.edition!==input.edition) throw Error('COLOR_SPRAY')
   const inside=directional(t.get(actor).position,aim,{length:15,width:null},clear)
   const targets=f.battle.actors.filter(({id})=>id!==actor&&t.get(id).health.status!=='dead'&&inside(t.get(id).position))
   if(input.edition==='2024'){
@@ -194,7 +196,7 @@ export function acidSplash(c:Catalog,f:Frame,revision:number,cmd:Parameters<type
   aim:{edition:'2014',targets:string[]}|{edition:'2024',center:Point},clear:Sight['clear'],
   responses:ReadonlyMap<string,Response>,damage?:Evidence){
   const t=new Transition(c,f,revision)
-  if(aim.edition!==c.index.edition||resolveSource(c.index,aim.edition,cmd.spell,c.load).name!=='Acid Splash')
+  if(aim.edition!==c.index.edition||c.index.spells[resolveSource(c.index,aim.edition,cmd.spell,c.load).id]?.op!=='splash')
     throw Error('ACID_SPLASH')
   const count=freeCast(t,cmd)
   const origin=t.get(cmd.actor).position
@@ -219,8 +221,9 @@ export function acidSplash(c:Catalog,f:Frame,revision:number,cmd:Parameters<type
 export function inflictWounds(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeof pay>[1]&{dc:number},
   target:string,sight:Sight,response:Response,damage?:Evidence){
   const t=new Transition(c,f,revision)
-  const {name,level}=pay(t,cmd)
-  if(c.index.edition!=='2024'||name!=='Inflict Wounds'||t.get(target).health.status==='dead'||
+  const {level}=pay(t,cmd)
+  const operation=c.index.spells[cmd.spell]?.op
+  if(c.index.edition!=='2024'||operation!=='wounds'||t.get(target).health.status==='dead'||
     !sight.touch(cmd.actor,target)||!sight.clear(t.get(cmd.actor).position,t.get(target).position)) throw Error('WOUNDS')
   return impact(t,{dc:bounded(cmd.dc,1,99),ability:'Con',damage:'Necrotic',count:level+1,sides:10},
     true,id=>target===id,new Map([[target,response]]),damage)
@@ -230,25 +233,26 @@ export function areaSpell(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeo
   dc:number,aim:Point,includeOrigin?:boolean},geometry:Pick<Sight,'clear'>&{aroundCorners?:Sight['clear']},
   responses:ReadonlyMap<string,Response>,damage?:Evidence){
   const t=new Transition(c,f,revision)
-  const {name,level}=pay(t,cmd)
+  const {level}=pay(t,cmd)
+  const operation=c.index.spells[cmd.spell]?.op
   const {aim,actor}=cmd
   const origin=t.get(actor).position
   const modern=c.index.edition==='2024'
   const dc=bounded(cmd.dc,1,99)
   let spec:Breath,contains:(p:Point)=>boolean
-  const shatter=name==='Shatter',cold=name==='Cone of Cold'
-  const sphere=name==='Fireball'||name==='Circle of Death'||shatter
+  const shatter=operation==='shatter',cold=operation==='freeze'
+  const sphere=operation==='fireSphere'||operation==='deathSphere'||shatter
   if(sphere){
     if(distance(origin,aim)>(shatter?60:150)||!geometry.clear(origin,aim)||cmd.includeOrigin!==undefined) throw Error('CENTER')
-    const fire=name==='Fireball'
+    const fire=operation==='fireSphere'
     spec=shatter?{dc,length:10,width:null,count:level+1,sides:8,damage:'Thunder',ability:'Con'}:fire?{dc,length:20,width:null,count:8+level-3,sides:6,damage:'Fire',ability:'Dex'}:
       {dc,length:60,width:null,count:8+2*(level-6),sides:modern?8:6,damage:'Necrotic',ability:'Con'}
     const path=fire&&!modern?geometry.aroundCorners:geometry.clear
     if(!path) throw Error('SPREAD')
     contains=p=>distance(aim,p)<=spec.length&&path(aim,p)
   }else{
-    if(!cold&&name!=='Burning Hands'&&name!=='Lightning Bolt') throw Error('AREA_SPELL')
-    spec=cold?{dc,length:60,width:null,count:level+3,sides:8,damage:'Cold',ability:'Con'}:name==='Burning Hands'?{dc,length:15,width:null,count:3+level-1,sides:6,damage:'Fire',ability:'Dex'}:
+    if(!cold&&operation!=='fireCone'&&operation!=='lightningLine') throw Error('AREA_SPELL')
+    spec=cold?{dc,length:60,width:null,count:level+3,sides:8,damage:'Cold',ability:'Con'}:operation==='fireCone'?{dc,length:15,width:null,count:3+level-1,sides:6,damage:'Fire',ability:'Dex'}:
       {dc,length:100,width:5,count:8+level-3,sides:6,damage:'Lightning',ability:'Dex'}
     contains=directional(origin,aim,spec,geometry.clear)
   }
@@ -578,7 +582,7 @@ export function trapArea(c:Catalog,f:Frame,revision:number,scenario:{
 export function thaw(c:Catalog,f:Frame,revision:number,target:string,source:string){
   const t=new Transition(c,f,revision),u=t.get(target)
   if(!u.frozenStatue||u.frozenStatue.spell!==source||u.health.status!=='dead'||
-    resolveSource(c.index,c.rules.edition,source,c.load).name!=='Cone of Cold') throw Error('STATUE')
+    c.index.spells[resolveSource(c.index,c.rules.edition,source,c.load).id]?.op!=='freeze') throw Error('STATUE')
   delete u.frozenStatue
   return t.frame
 }
@@ -676,8 +680,9 @@ export function thunderwave(c:Catalog,f:Frame,revision:number,cmd:Parameters<typ
     push:(kind:'creature'|'object',id:string,from:Point)=>Displacement},
   responses:ReadonlyMap<string,Response>,damage?:Evidence){
   const t=new Transition(c,f,revision)
-  const {name,level}=pay(t,cmd)
-  if(name!=='Thunderwave') throw Error('SPELL')
+  const {level}=pay(t,cmd)
+  const operation=c.index.spells[cmd.spell]?.op
+  if(operation!=='wave') throw Error('SPELL')
   const origin=t.get(cmd.actor).position
   const contains=cube(origin,cmd.shape)
   const failed:string[]=[]

@@ -1,3 +1,4 @@
+import type {Witnesses} from './evidence.ts'
 import {heal} from '../../src/domain/srd/healing.ts'
 import {challenge} from '../../src/domain/srd/challenge.ts'
 import {march,durationUnits} from '../../src/domain/srd/travel.ts'
@@ -7,6 +8,7 @@ import {character,spend,abilities,changeSlots,halflingReroll} from '../../src/do
 import type {Progression} from '../../src/domain/srd/character.ts'
 
 export function verifyCharacter(catalog:Parameters<typeof character>[0],raw:string){
+  const evidence:Witnesses=new Map()
   const {index,load}=catalog
   const {edition,source}=index
   const get=(id:string)=>load(index.primary[id]).values[id]
@@ -60,6 +62,15 @@ export function verifyCharacter(catalog:Parameters<typeof character>[0],raw:stri
     assert.throws(()=>api.advance(state,choice(name),355000),/XP/)
     assert.deepEqual(api.derive(JSON.parse(JSON.stringify(state))),api.derive(state))
   }
+  for(let n=1;n<=20;n++){
+    const expected=get(wizard[n-1]).data.slots9
+    assert.throws(()=>api.slots(n+0.5),/RANGE/)
+    const copy=api.slots(n)
+    copy[0]++
+    assert.deepEqual(api.slots(n),expected)
+    evidence.set(index.progression['multiclass:'+n][0],{family:'slots',
+      positive:['full-caster-crosscheck'],negative:['fractional-level','mutated-copy'],expected})
+  }
   const base=create('Fighter')
   if(edition==='2014') assert.throws(()=>api.trinket('creation'))
   else{
@@ -82,6 +93,8 @@ export function verifyCharacter(catalog:Parameters<typeof character>[0],raw:stri
       assert.throws(()=>api.grantTrinket(state,'creation',proof),/CREATION_GRANT/)
       const restored=JSON.parse(JSON.stringify(state))
       assert.equal(api.advance(restored,choice('Fighter'),300).startingTrinket,item.row)
+      evidence.set(item.row,{family:'trinket',positive:['percentile-description','restored-advancement'],
+        negative:['duplicate-grant'],expected:{face:i+1,description:item.description}})
     }
     assert.throws(()=>api.derive({...base,startingTrinket:index.category.tableRow.find(k=>!get(k).data.cells||
       !Object.hasOwn(get(k).data.cells as object,'trinket'))!}))
@@ -313,4 +326,5 @@ export function verifyCharacter(catalog:Parameters<typeof character>[0],raw:stri
     for(const face of [9,10]) assert.deepEqual(api.skillTest(base,key,'proficient',test,{edition,id:'check',faces:[face]}),
       {face,total:expected+2+face,success:face===10,critical:false})
   }
+  return evidence
 }

@@ -11,7 +11,8 @@ import type {Evidence} from './rules.ts'
 export function goodberry(c:Catalog,f:Frame,revision:number,cmd:Parameters<typeof pay>[1],count:number){
   const t=new Transition(c,f,revision)
   const caster=t.get(cmd.actor)
-  if(pay(t,cmd).name!=='Goodberry') throw Error('BERRY_SPELL')
+  pay(t,cmd)
+  if(c.index.spells[cmd.spell]?.op!=='berries') throw Error('BERRY_SPELL')
   const batches=caster.berries??=[]
   if(batches.length>=128) throw Error('BERRY_LIMIT')
   const n=bounded(count,c.index.edition==='2014'?1:10,10)
@@ -26,7 +27,7 @@ export function eatBerry(c:Catalog,f:Frame,revision:number,actor:string,holder:s
   const batches=t.get(holder).berries
   if(!batches?.length||accessible(actor,holder)!==true) throw Error('BERRY_ACCESS')
   const item=batches[bounded(batch,0,batches.length-1)]
-  if(resolveSource(c.index,c.index.edition,item.source,c.load).name!=='Goodberry') throw Error('BERRY_SPELL')
+  if(c.index.spells[resolveSource(c.index,c.index.edition,item.source,c.load).id]?.op!=='berries') throw Error('BERRY_SPELL')
   bounded(day,0,2147483647)
   if(u.nutrition&&u.nutrition.day+1!==day||u.nourishedDay!==undefined&&u.nourishedDay!==day) throw Error('DAY')
   t.action(actor,c.index.edition==='2014'?'action':'bonus')

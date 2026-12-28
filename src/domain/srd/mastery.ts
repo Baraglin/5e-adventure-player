@@ -20,9 +20,9 @@ function limits(c:Catalog,hero:Hero,feature:string){
     throw Error('MASTERY_FEATURE')
   const cls=get(String(get(feature).data.parent)),level=sheet.levels[cls.id]
   const row=get((cls.data.levels as string[])[level-1])
-  const drills=cls.name==='Barbarian'||cls.name==='Fighter'
+  const {drills,meleeOnly}=c.index.classes[cls.id]
   const count=drills?bounded(Number(row.data.mastery),2,10):2
-  return {count,drills,melee:cls.name==='Barbarian'}
+  return {count,drills,melee:meleeOnly}
 }
 
 // One selection per acquired feature. Growth preserves all earlier choices.

@@ -1,10 +1,11 @@
+import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {conditions} from '../../src/domain/srd/conditions.ts'
 import {cantrip} from '../../src/domain/srd/cantrips.ts'
 import {planCast} from '../../src/domain/srd/casting.ts'
 
 type Cast=Parameters<typeof planCast>[1]
-export function verifyCasting(catalog:Parameters<typeof planCast>[0]){
+export function verifyCasting(catalog:Parameters<typeof planCast>[0],cases:Witnesses){
   const {index,load}=catalog
   const get=(id:string)=>load(index.primary[id]).values[id]
   const modern=index.edition==='2024'
@@ -80,6 +81,13 @@ export function verifyCasting(catalog:Parameters<typeof planCast>[0]){
       assert.equal(res.spent,context.spent)
       rituals++
     }else assert.throws(()=>planCast(catalog,ritual,context),/RITUAL/)
+    const check={family:'casting-plan',positive:['timing','slot','concentration'],
+      negative:['unavailable-action'],expected:{cost,rank}}
+    cases.set(key,check)
+    const bySpell=cases.get(spell.id)??{family:'casting-plan',positive:[],negative:[],expected:{cost,rank}}
+    bySpell.positive.push(...check.positive.map(k=>key+'/'+k))
+    bySpell.negative.push(...check.negative.map(k=>key+'/'+k))
+    cases.set(spell.id,bySpell)
     tested.add(key)
     tested.add(spell.id)
     listEntries++

@@ -8,7 +8,7 @@ The design calls for 5EAW PAP JSON to be transformed by an administrator-operate
 
 Target stack: Cloudflare Workers, Durable Objects, R2 and Neon PostgreSQL. Codex owns CI/CD. Only main and development remote branches are permitted.
 
-Status — [PAP compatibility audit](docs/contracts/PAP.md) and [approved AMP identity and contract design](docs/contracts/AMP.md) available. [AMP validation and qualification](docs/contracts/AMP.md#contract-checks-and-interpretation) are available. Runtime conformance and gameplay remain pending.
+Status — [PAP compatibility audit](docs/contracts/PAP.md) and [approved AMP identity and contract design](docs/contracts/AMP.md) available. [AMP validation and qualification](docs/contracts/AMP.md#contract-checks-and-interpretation) are available. A [local solo reference](DEVELOPMENT.md#local-reference) exercises bounded integration. Complete rules and gameplay qualification remain pending.
 
 - [System architecture](ARCHITECTURE.md) and [approved decisions](docs/architecture/DECISIONS.md)
 - [Development guide](DEVELOPMENT.md) and [delivery roadmap](ROADMAP.md)

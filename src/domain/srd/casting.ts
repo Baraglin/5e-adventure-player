@@ -53,7 +53,7 @@ export function planCast(catalog:Catalog,cast:Cast,context:Context){
   const cls=resolveSource(index,edition,cast.classId,load)
   const entry=spell.casting
   if(!entry||cls.category!=='class') throw Error('SPELL_CLASS')
-  if(modern&&['Phantasmal Force','Mind Spike','Flaming Sphere'].includes(spell.name)) throw Error('SOURCE_REVIEW')
+  if(index.reviewSpells[spell.id]) throw Error('SOURCE_REVIEW')
   if(!entry.classes.includes(cls.id)){
     if(!context.owner) throw Error('SPELL_LIST')
     const grants=subclassSpells(catalog,context.owner.training,cls.id,context.owner.land)
@@ -61,8 +61,8 @@ export function planCast(catalog:Catalog,cast:Cast,context:Context){
   }
   if(typeof cast.ritual!=='boolean'||context.blocked!==false) throw Error('CASTING')
   if(cast.ritual){
-    if(!entry.ritual||!modern&&!['Bard','Cleric','Druid','Wizard'].includes(cls.name)) throw Error('RITUAL')
-    if(cast.access==='book'?cls.name!=='Wizard':cast.access!=='ready'||!modern&&cls.name==='Wizard')
+    if(!entry.ritual||!index.classes[cls.id].ritual) throw Error('RITUAL')
+    if(cast.access==='book'?!index.classes[cls.id].book:cast.access!=='ready'||!modern&&index.classes[cls.id].book)
       throw Error('REPERTOIRE')
   }else if(cast.access!=='ready') throw Error('REPERTOIRE')
   if(!triggered(entry.trigger,cast.trigger,modern)) throw Error('TRIGGER')

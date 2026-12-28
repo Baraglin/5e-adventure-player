@@ -14,6 +14,9 @@ type Operation=
   | {op:'party.availability',actor:'eachHero'}
   | {op:'inventory.grant',actor:'partyRecipient',item:string,quantity:number}
   | {op:'damage.slashing',actor:'saveFailures',dice:'1d6'}
+const vocabulary={ 'check.performance':true, 'save.dexterity':true, 'party.availability':true,
+  'inventory.grant':true, 'damage.slashing':true } satisfies Record<Operation['op'],true>
+export const operations=Object.freeze(Object.keys(vocabulary).sort())
 export type Hero={
   id:string,version:number,progression:Progression,health:Health,conditions:string[],
   effectVisible?:boolean,checkOptions?:{jack:boolean,reliable:boolean},entitled:boolean,training:'none'|'proficient'|'expertise',exhaustion:number,
@@ -21,7 +24,7 @@ export type Hero={
 }
 type Request={
   id:string,revision:number,heroes:Hero[],active:string|null,operation:Operation,
-  compatibility:{edition:Edition,srd:string,catalogue:string}
+  compatibility:{edition:Edition,srd:string,catalogue:string,hash:string}
 }
 type Catalog=Parameters<typeof character>[0]
 type SaveFailure={id:string,revision:number,edition:Edition,versions:[string,number][],failures:string[]}
@@ -34,7 +37,8 @@ export function adjudicate(catalog:Catalog,request:Request,input:Input){
   const {edition}=compatibility
   const {rules,index,load}=catalog
   if(!Object.hasOwn(editions,edition)||compatibility.srd!==editions[edition].edition||
-    compatibility.catalogue!==editions[edition].revision) throw Error('PIN')
+    compatibility.hash!==index.source||compatibility.catalogue!==editions[edition].revision) throw Error('PIN')
+  if(!Object.hasOwn(vocabulary,op.op)) throw Error('OPERATION')
   const api=character(catalog,edition)
   if(!id||id.length>96||heroes.length>256) throw Error('REQUEST')
   bounded(revision,0,Number.MAX_SAFE_INTEGER)

@@ -5,7 +5,7 @@ import {conditions} from '../../src/domain/srd/conditions.ts'
 import {damageTypes} from '../../src/domain/srd/registry.ts'
 import type {Corpus} from '../../tools/srd/content.ts'
 
-export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus){
+export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Pick<Corpus,"lines">){
   const {index,load}=catalog
   const {edition}=index
   const status=conditions(catalog,[])
@@ -21,6 +21,7 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
     advantage:false,disadvantage:false,surprised:false,exhaustion:0}],[{id:'start/0',edition,faces:[5]}])
   assert.equal(start.kind,'ready')
   const turn={actor:'a',speed:30,incapacitated:false}
+  const witnesses=new Map<string,{family:'strike'|'series',positive:string[],negative:string[],expected:number}>()
   const maxima=new Map<string,number>()
   let wounded=0,grips=0,knockdowns=0,simple=0,paired=0,multi=0,ranged=0,dual=0
   for(const action of index.category.creaturePart){
@@ -142,6 +143,8 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
         assert.equal(series.remaining.length,qty-step-1)
       }
       assert.throws(()=>nextStrike(catalog,opened.state,series,{...base,action:row.id}),/SERIES/)
+      witnesses.set(action,{family:'series',positive:['printed-length','pending-preserves-series','miss-consumes-slot'],
+        negative:['reject-after-exhaustion'],expected:qty})
       multi++
     }
     if(!row.strike) continue
@@ -383,9 +386,11 @@ export function verifyStrikes(catalog:Parameters<typeof strike>[0],corpus:Corpus
       if(face===15) maxima.set(action,expected.reduce((n,c)=>n+c.raw,0))
       assert.equal(result.health!.hp,1000-expected.reduce((n,c)=>n+c.raw,0))
     }
+    witnesses.set(action,{family:'strike',positive:['miss','normal-components-and-hp','critical-components-and-hp'],
+      negative:['wrong-attacker','beyond-range'],expected:maxima.get(action)!})
   }
   assert.deepEqual([simple,paired],edition==='2014'?[328,45]:[161,98])
   assert.deepEqual([multi,ranged,dual,knockdowns,grips],edition==='2014'?[108,53,18,10,17]:[106,63,16,36,26])
   assert.equal(wounded,edition==='2014'?0:4)
-  return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima}
+  return {counts:{simple,paired,multi,ranged,dual,knockdowns,grips},maxima,witnesses}
 }

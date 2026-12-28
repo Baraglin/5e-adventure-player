@@ -246,7 +246,32 @@ export type ItemRule=
   | {kind:'bracers',bonus:2}
   | {kind:'protection',bonus:number}
   | {kind:'potion',doses:{count:number,bonus:number}[]}
+export type SpellBinding=
+  | {op:'groupHeal',base:number,rank:3|5,sides:4|8,area:'sphere'|'visible'}
+  | {op:'word',effect:'stun'|'heal'|'kill'}
+  | {op:'massHeal'|'aid'|'stride'|'faith'|'restore'|'touchHeal'|'visibleHeal'|'heal'|'climb'|'blur'|'protection'|'barkskin'|'invisibility'|'darkvision'|'detectInvisible'|'falseLife'|'retreat'|'stabilize'|'wish'}
+  | {op:'blast'|'guide'|'wounds'|'sickness'|'scorch'|'mockery'|'missiles'|'berries'|'sensory'|'color'|'splash'|'shatter'|'freeze'|'fireSphere'|'deathSphere'|'fireCone'|'lightningLine'|'wave'}
+  | {op:'teleportSelf'|'revive'|'reaction'}
+// Parameter payloads stay in their typed source partition or primitive record.
+// Contextual source links never imply a mandatory evaluation dependency.
+export type Capability=Declaration|SpellBinding|
+  {op:'strike'|'series'|'regeneration'|'reactive'|'recharge'|'pointBuy'|'forecast'|'cantrip'|'planCast'}|
+  {op:`trait.${Trait['kind']}`|`item.${ItemRule['kind']}`}
 export type SourceIndex = {
+  requires:Index,consumers:Index,
+  events:Index,
+  recharge:Partial<Record<string,{owner:string,threshold:4|5|6}>>,
+  passive:Record<'regeneration'|'reactive',Partial<Record<string,string>>>,
+  classes:Record<string,{book:boolean,ritual:boolean,half:boolean,pact:boolean,
+    ability:'Intelligence'|'Wisdom'|'Charisma',drills:boolean,meleeOnly:boolean}>,
+  reviewSpells:Partial<Record<string,true>>,
+  styles:Record<string,string>,
+  lands:Record<string,string>,
+  resistanceTypes:Record<string,Damage>,
+  conditionKeys:Record<string,string>,
+  tails:Partial<Record<string,true>>,
+  spells:Partial<Record<string,SpellBinding>>,
+  operations:Index,
   items:Record<string,ItemRule>,
   armor:Record<string,Armor>,
   healing:Record<string,{sides:4|8,base:number,extra:number,mode:'touch'|'visible'}>,

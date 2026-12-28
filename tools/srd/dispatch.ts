@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict'
+import type {SourceIndex,SourceRow,Capability,Index} from '../../src/domain/srd/registry.ts'
+
+// Only trusted structured fields can contribute a dispatch key. A subscription
+// identifies a capability, never completion of the underlying source entry.
+export function subscribe(index:{operations:Index,events:Index},id:string,rule:Capability,events:string[]){
+  const append=(map:Index,key:string)=>{
+    assert(!Object.hasOwn(Object.prototype,key)&&key.trim())
+    ;(map[key]??=[]).push(id)
+  }
+  append(index.operations,rule.op)
+  for(const event of events) append(index.events,event)
+}
+
+export function linkSource(index:SourceIndex,row:SourceRow){
+  const {id,trait}=row
+  const bind=(rule:Capability,event:string)=>subscribe(index,id,rule,[event])
+  const item=index.items[id]
+  if(item) bind({op:`item.${item.kind}`},'item.resolve')
+  if(trait&&trait.kind!=='regeneration'&&trait.kind!=='reactive')
+    bind({op:`trait.${trait.kind}`},'trait.resolve')
+  const spell=index.spells[id]
+  if(spell) bind(spell,'spell.resolve')
+  if(row.casting) bind({op:'planCast'},'cast.request')
+  if(row.casting?.cantrip) bind({op:'cantrip'},'cantrip.resolve')
+  if(row.strike) bind({op:'strike'},'attack.request')
+  if(row.multi) bind({op:'series'},'series.request')
+  const strike=row.strike
+  const required=new Set([
+    ...row.multi?.flat()??[],...row.alternateSeries??[],row.extraBlade,row.followOnHit,
+    row.breathSwap?.action,row.strikeSwap?.action,row.openingPresence,row.repeat?.attack,
+    row.teleport?.bite,row.legendary?.attack,row.legendary?.skill,row.legendary?.wing?.prone,
+    row.presence?.condition,row.controlBreath?.condition,row.repulsion?.prone,
+    strike?.requiresProne,strike?.followBite,strike?.grapple?.condition,strike?.grapple?.restrained,
+    strike?.venom?.condition,strike?.poisonRider?.condition,
+    ...(strike?.timed?.kind==='condition'?strike.timed.ids:[]),
+    ...Object.values(row.creature?.traits??{}),...(item?.kind==='resistance'?item.options:[])
+  ])
+  for(const key of required){
+    if(key===undefined) continue
+    assert(key!==id&&Object.hasOwn(index.primary,key),'mechanical dependency '+id)
+    const forward=index.requires[id]??=[]
+    const reverse=index.consumers[key]??=[]
+    forward.push(key)
+    reverse.push(id)
+  }
+  const threshold=row.breath?.recharge??row.strike?.recharge??row.teleport?.recharge??
+    (row.glare&&!row.glare.mutual?row.glare.recharge:undefined)
+  if(threshold){
+    const owner=String(row.data.parent)
+    assert(index.category.statblock.includes(owner))
+    index.recharge[id]={owner,threshold}
+    bind({op:'recharge'},'turn.start')
+  }
+  if(trait?.kind==='reactive'||trait?.kind==='regeneration'){
+    const owner=String(row.data.parent)
+    const byOwner=index.passive[trait.kind]
+    assert(index.category.statblock.includes(owner)&&!byOwner[owner])
+    byOwner[owner]=id
+    bind({op:trait.kind},trait.kind==='reactive'?'turn.end':'turn.start')
+  }
+}

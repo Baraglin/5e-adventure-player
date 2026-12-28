@@ -44,11 +44,11 @@ export function rays(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast|Cant
   const {actor,spell}=cmd
   const caster=t.get(actor)
   const {edition}=c.index
-  const name=resolveSource(c.index,edition,spell,c.load).name
-  const blast=name==='Eldritch Blast',bolt=name==='Guiding Bolt'
-  const touch=edition==='2014'&&name==='Inflict Wounds'
-  const sickness=edition==='2024'&&name==='Ray of Sickness'
-  if(!blast&&!bolt&&!touch&&!sickness&&name!=='Scorching Ray'||blast!==!('slot' in cmd)) throw Error('RAY')
+  const operation=c.index.spells[resolveSource(c.index,edition,spell,c.load).id]?.op
+  const blast=operation==='blast',bolt=operation==='guide'
+  const touch=edition==='2014'&&operation==='wounds'
+  const sickness=edition==='2024'&&operation==='sickness'
+  if(!blast&&!bolt&&!touch&&!sickness&&operation!=='scorch'||blast!==!('slot' in cmd)) throw Error('RAY')
   const rank='slot' in cmd?pay(t,cmd).level:freeCast(t,cmd)
   const quantity=blast?rank:bolt||touch||sickness?1:rank+1
   const type=sickness?'Poison':touch?'Necrotic':blast?'Force':bolt?'Radiant':'Fire'
@@ -135,7 +135,7 @@ export function mockery(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cantri
   const {target,damage,focus}=input
   const {edition}=c.index
   const modern=edition==='2024'
-  if(resolveSource(c.index,edition,spell,c.load).name!=='Vicious Mockery') throw Error('SPELL')
+  if(c.index.spells[resolveSource(c.index,edition,spell,c.load).id]?.op!=='mockery') throw Error('SPELL')
   const count=freeCast(t,cmd)
   const from=t.get(actor).position,u=t.get(target)
   const a=t.view(actor).status,b=t.view(target).status
@@ -177,9 +177,10 @@ type DartRuling={rolls:'shared'|'perDart',source:'volley'|'perDart'}
 export function missiles(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast,
   groups:Volley[],ruling?:DartRuling,proof?:Evidence){
   const t=new Transition(c,f,revision)
-  const {name,level}=pay(t,cmd)
+  const {level}=pay(t,cmd)
+  const operation=c.index.spells[cmd.spell]?.op
   const {actor}=cmd
-  if(name!=='Magic Missile') throw Error('SPELL')
+  if(operation!=='missiles') throw Error('SPELL')
   bounded(groups.length,1,level+2)
   if(new Set(groups.map(g=>g.target)).size!==groups.length||
     groups.reduce((n,g)=>n+bounded(g.count,1,11),0)!==level+2) throw Error('DARTS')

@@ -151,7 +151,7 @@ for (const edition of Object.keys(editions) as Edition[]) {
     content,
     pages:audit.length,differingPages:deviations.map((x:any)=>x.page),inventory:counts,
     candidates:candidates.length,compiledPrimitives:records.length,testedPrimitives:suite.size,
-    verifiedCompleteEntries:content.verifiedRows,artifact:stats,coverageDigest:sha(JSON.stringify(coverage))}
+    historicalClaims:content.historicalRows,artifact:stats,coverageDigest:sha(JSON.stringify(coverage))}
   console.log(edition,suite.size,'primitive suites passed')
 }
 const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candidate-index','primitive-build','primitive-tests',
@@ -188,7 +188,7 @@ const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candid
     'shape-actions-and-death-reversion','shape-speed-armor-and-weapon-restrictions',
     'legacy-lycanthropy-saves','form-restricted-and-capped-attack-series'],
   sourceInventory:'page-complete, five signature families reconciled, semantic denominator open',registration:'open',mechanics:'open',
-  indexes:'source partitions and primitive bindings',conformance:'partial, see content.verifiedByCategory and creatureChecks',editions:editionsReport,
+  indexes:'source partitions and primitive bindings',conformance:'partial, historicalClaims are frozen at 78f9170. See reconciliation.json for current evidence',editions:editionsReport,
   findings:['2024 publisher conflicts: Flaming Sphere school, Mind Spike and Phantasmal Force lists, Young White Dragon unsigned save. Archmage printed XP differs from CR table',
     'preserve apostrophe mappings and reconcile all semantic boundaries, tables and references',
     'normalize and index remaining entries with edition-specific rules and adjudication evidence',

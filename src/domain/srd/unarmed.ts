@@ -209,7 +209,7 @@ function personalAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
     releaseBeyondReach(t,target)
   }else{
     const name=cmd.kind==='grapple'?'Grappled':'Prone'
-    const condition=c.index.dependencies[source].find(k=>resolveSource(c.index,edition,k,c.load).name.startsWith(name))
+    const condition=c.index.dependencies[source].find(k=>c.index.conditionKeys[k]===name)
     if(!condition) throw Error('CONDITION')
     if(victim.statblock&&conditionImmune(c,victim.statblock,condition,{}))
       return {kind:'resolved',frame:t.frame,success:false} as const

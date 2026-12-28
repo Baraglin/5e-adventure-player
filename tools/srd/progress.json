@@ -212,7 +212,7 @@
   "registration": "open",
   "mechanics": "open",
   "indexes": "source partitions and primitive bindings",
-  "conformance": "partial, see content.verifiedByCategory and creatureChecks",
+  "conformance": "partial, historicalClaims are frozen at 78f9170. See reconciliation.json for current evidence",
   "editions": {
     "2014": {
       "source": "2504d2a0abb0a4d491a939be4f17910a2dde0312570ab8d208080225ccf0a1f0",
@@ -316,7 +316,7 @@
           "legendaryBudget": 30,
           "condition": 14
         },
-        "verifiedByCategory": {
+        "historicalClaimsByCategory": {
           "inlineDefinition": 1,
           "classSection": 39,
           "tableRow": 247,
@@ -330,7 +330,7 @@
           "legendaryBudget": 30,
           "condition": 5
         },
-        "verifiedRows": 1539,
+        "historicalRows": 1539,
         "registered": 5668,
         "indexed": 5668,
         "byCategory": {
@@ -456,12 +456,12 @@
       "candidates": 2203,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1539,
+      "historicalClaims": 1539,
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "7961a159414ce8eca86b356f5cd5532fc624ae735ca256b8f1d8f0de3b93cbdf",
-          "indexBytes": 1522985,
+          "digest": "f631b61aa927572fede261bd292cac1aa2ea96c8cd975b2fbe4fa00f741530de",
+          "indexBytes": 1680211,
           "partitionBytes": 3556302
         },
         "bytes": 7899,
@@ -569,7 +569,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedByCategory": {
+        "historicalClaimsByCategory": {
           "tableRow": 344,
           "section": 16,
           "multiclassSlots": 20,
@@ -585,7 +585,7 @@
           "resistanceOption": 30,
           "legendaryBudget": 30
         },
-        "verifiedRows": 1477,
+        "historicalRows": 1477,
         "registered": 6480,
         "indexed": 6480,
         "byCategory": {
@@ -792,12 +792,12 @@
       "candidates": 3059,
       "compiledPrimitives": 9,
       "testedPrimitives": 9,
-      "verifiedCompleteEntries": 1477,
+      "historicalClaims": 1477,
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "3d71d6b05320ef80dfa8c16cda8725e321a4e19ba36175250196d4a1ad35949e",
-          "indexBytes": 1705665,
+          "digest": "fa588a69a97b065b6c390255b9d12fdf0a0c7f29a1ae1e24e5c8bc001777ba46",
+          "indexBytes": 1842637,
           "partitionBytes": 3788884
         },
         "bytes": 7922,

@@ -1,3 +1,4 @@
+import type {Witnesses} from './evidence.ts'
 import {studyBook,timedDose,potionEffects} from '../../src/domain/srd/items.ts'
 import {initiative} from '../../src/domain/srd/combat.ts'
 import {resistanceOption,consumeResistance,resist,evade,dawn} from '../../src/domain/srd/items.ts'
@@ -5,6 +6,7 @@ import assert from 'node:assert/strict'
 import {travelGear,attune,drink,wornEffects} from '../../src/domain/srd/items.ts'
 
 export function verifyItems(catalog:Parameters<typeof attune>[0]){
+  const evidence:Witnesses=new Map()
   const {index}=catalog
   const {edition}=index
   const keys=Object.keys(index.items)
@@ -118,6 +120,8 @@ export function verifyItems(catalog:Parameters<typeof attune>[0]){
       assert.equal(resist(catalog,bonds,'a',[source],3600,{...damage,type:'Slashing'}),9)
       assert.equal(resist(catalog,bonds,'a',[source],3601,damage),form==='potion'?9:4)
       if(required) assert.throws(()=>resist(catalog,[],'a',[source],1,damage),/NOT_BOUND/)
+      evidence.set(option,{family:'resistance',positive:['roll-and-select','matching-damage','duration'],
+        negative:['different-damage','nonstacking'],expected:{form,type,face:i+1,gem:form==='ring'?gems[i]:null}})
     }
   }
   const evasion=id('ring of evasion')
@@ -175,4 +179,5 @@ export function verifyItems(catalog:Parameters<typeof attune>[0]){
     assert.throws(()=>studyBook(catalog,{...log,periods:[[0,1440],[1439,2879]]},10,20,century),/RANGE/)
     assert.throws(()=>attune(catalog,[],equip(book)),/BOND/)
   }
+  return evidence
 }
