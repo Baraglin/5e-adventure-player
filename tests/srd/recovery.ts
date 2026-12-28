@@ -1,3 +1,5 @@
+import {verifyFighter} from './fighter.ts'
+import {WitnessLedger} from './evidence.ts'
 import {verifyItems} from './items.ts'
 import type {Witnesses} from './evidence.ts'
 import {verifyCastingEffects} from './verifyCastingEffects.ts'
@@ -23,7 +25,7 @@ import {verifyTraits} from './traitsSuite.ts'
 const suites={actions:verifyActions,areas:verifyAreas,legendary:verifyLegendary,sequences:verifySequences,traits:verifyTraits}
 type Combat=ReturnType<typeof verifyStrikes>['witnesses']
 export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?:Witnesses){
-  assert([...Object.keys(suites),'items','crafting','casting','recovery','all','points','amp','weather','temporal','strikes'].includes(family))
+  assert([...Object.keys(suites),'fighter','items','crafting','casting','recovery','all','points','amp','weather','temporal','strikes'].includes(family))
 
   const c=openCatalog(edition)
 
@@ -37,6 +39,12 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
     const fixture=spellFixture(c)
     suites[family as keyof typeof suites]({c,fixture,lines,maxima,verified:new Map(),cases:new Map()})
     assert.deepEqual(fixture.base,fixture.before)
+    return
+  }
+  if(family==='fighter'){
+    const cases=new WitnessLedger()
+    verifyFighter(c,cases)
+    assert.equal(cases.size,edition==='2014'?4:9)
     return
   }
   if(family==='items'){
@@ -141,6 +149,14 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
       assert(pages[location[0]-1].includes(' '+pair+' '))
       review='pair-confirmed'
     }
+    if(evidence?.family==='coinRate'||evidence?.family==='castingFee'){
+      const {printed}=evidence.expected as {printed:string}
+      const page=evidence.family==='coinRate'?(edition==='2014'?62:89):102
+      assert(category==='tableRow'&&location[0]===page)
+      assert.equal(lines.slice(...source.span).join(' ').trim(),printed)
+      assert(pages[page-1].includes(' '+printed+' '))
+      review='pair-confirmed'
+    }
     if(evidence?.family==='classHP'){
       const {group,base,first}=evidence.expected as {group:string,base:number,first:boolean}
       const printed=group+' '+base+' + Con. modifier'
@@ -189,10 +205,10 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
     witnessed:tested.length,claimsWithCases:tested.filter(x=>x.historical.verified).length,
     verifiedRows:matrix.filter(x=>x.complete).length}
   const completed=matrix.filter(x=>x.complete)
-  const families=edition==='2014'?{weather:16}:{weather:16,pointBuy:8,trinket:100,scrollCost:10,classHP:8}
+  const families=edition==='2014'?{weather:16,coinRate:5}:{weather:16,coinRate:5,castingFee:7,pointBuy:8,trinket:100,scrollCost:10,classHP:8}
   for(const [family,count] of Object.entries(families))
     assert.equal(completed.filter(x=>x.evidence?.family===family).length,count,family)
-  assert.equal(summary.verifiedRows,edition==='2014'?16:142)
+  assert.equal(summary.verifiedRows,edition==='2014'?21:154)
   const report=JSON.stringify({summary,identity:c.identity,source:index.source,legacy:lock.digest,matrix})
   writeFileSync(c.root+'reconciliation.json',report)
   console.log({edition,...summary,report:hash(report)})

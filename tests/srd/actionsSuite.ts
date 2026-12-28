@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {changeShape,rollSeries,deathlessAgility,locomotion,pounce,blinkBite,teleport,creatureAttack,Transition,project} from '../../src/domain/srd/effects.ts'
 import {type CombatSuite,attackFixture} from './combatSuite.ts'
 
-export function verifyActions({c,lines,maxima,verified,fixture}:CombatSuite){
+export function verifyActions({c,lines,maxima,verified,cases,fixture}:CombatSuite){
   const {dying,index,edition,modern,get,cond,ready,base,before,sight,cmd,b,a,run,advance,next,permanent}=fixture
   const {defenses,source,move}=attackFixture()
   let charges=0
@@ -42,6 +42,7 @@ export function verifyActions({c,lines,maxima,verified,fixture}:CombatSuite){
       assert.equal(done.frame.battle.bonus,false)
       assert.throws(()=>pounce(c,done.frame,3,sight,cmd),/POUNCE/)
       verified.set(id,'pounce')
+      cases.set(id,{family:'pounce',positive:['failed-save', 'bonus-hit'],negative:['saved', 'wrong-target', 'spent'],expected:{bonus:false}})
       charges++
     }else if(row.chargeAttack){
       const text=lines.slice(...row.span).join(' ')
@@ -89,6 +90,7 @@ export function verifyActions({c,lines,maxima,verified,fixture}:CombatSuite){
         assert.equal(use(feet,9,0).kind,'hit')
       }
       verified.set(id,'creatureAttack')
+      cases.set(id,{family:'charge',positive:['threshold-damage'],negative:['short-charge'],expected:{feet,count,sides}})
       charges++
     }
     if(['Deathly Teleport','Radiant Teleport'].includes(row.name)) assert(row.legendary?.flash)
@@ -122,6 +124,7 @@ export function verifyActions({c,lines,maxima,verified,fixture}:CombatSuite){
         assert.equal(done.frame.battle.bonus,!trample)
       }
       verified.set(id,'saveHit')
+      cases.set(id,{family:'saveHit',positive:['failed-save', 'saved'],negative:['invalid-target'],expected:{count,sides,bonus}})
     }
     if(row.glare){
       const start=structuredClone(base)
@@ -166,6 +169,7 @@ export function verifyActions({c,lines,maxima,verified,fixture}:CombatSuite){
         assert.equal(victim.health.hp,hp)
       }
       verified.set(id,'deathGlare')
+      cases.set(id,{family:'deathGlare',positive:['hp-20', 'hp-21'],negative:['out-of-range', 'saved'],expected:{hp21:modern?11:0}})
     }
     if(row.shape){
       const start=structuredClone(base)
@@ -243,6 +247,7 @@ export function verifyActions({c,lines,maxima,verified,fixture}:CombatSuite){
         }
       }
       verified.set(id,'changeShape')
+      cases.set(id,{family:'changeShape',positive:['assume', 'return'],negative:['invalid-form', 'spent-action'],expected:forms})
     }
     if(row.agility){
       const start=structuredClone(base)
@@ -253,6 +258,7 @@ export function verifyActions({c,lines,maxima,verified,fixture}:CombatSuite){
       assert.throws(()=>deathlessAgility(c,dash,1,'a',id,'Disengage'),/ACTION/)
       assert(deathlessAgility(c,start,0,'a',id,'Disengage').battle.disengaged)
       verified.set(id,'deathlessAgility')
+      cases.set(id,{family:'deathlessAgility',positive:['dash', 'disengage'],negative:['spent-bonus'],expected:{dash:30}})
     }
     if(row.holyBurst||row.legendary?.flash){
       const start=structuredClone(base)
@@ -289,6 +295,7 @@ export function verifyActions({c,lines,maxima,verified,fixture}:CombatSuite){
       world.vacant=()=>false
       assert.throws(()=>use(),/RESPONSES|TELEPORT/)
       verified.set(id,holy?'holyBurst':'teleportBurst')
+      cases.set(id,{family:'burst',positive:['fail', 'pass'],negative:['invalid-targets'],expected:holy?[27,13]:[11,5]})
     }
     if(row.teleport){
       const text=lines.slice(...row.span).join(' ')
@@ -361,6 +368,7 @@ export function verifyActions({c,lines,maxima,verified,fixture}:CombatSuite){
         }
       }
       verified.set(row.id,'teleport')
+      cases.set(row.id,{family:'teleport',positive:['maximum-range'],negative:['beyond-range', 'unseen', 'occupied'],expected:range})
     }
     if(row.repeat){
       assert(!modern)
@@ -395,6 +403,7 @@ export function verifyActions({c,lines,maxima,verified,fixture}:CombatSuite){
         assert.throws(()=>creatureAttack(c,frame,frame.revision,sight,swing),/SERIES/)
       }
       verified.set(id,'rollSeries')
+      cases.set(id,{family:'rollSeries',positive:['counts-1-to-4'],negative:['out-of-range', 'spent-series'],expected:{sides:4}})
     }
   }
   assert.equal(charges,modern?0:21)

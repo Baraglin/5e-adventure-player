@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {coins,copper,settle,fee,payService} from '../../src/domain/srd/coins.ts'
 import type {Catalog} from '../../src/domain/srd/effects.ts'
 
-export function verifyCoins(c:Catalog,verified:Map<string,string>){
+export function verifyCoins(c:Catalog,verified:Map<string,string>,cases:Witnesses){
   const {edition,progression,reverse}=c.index
   const empty={cp:0,sp:0,ep:0,gp:0,pp:0}
   const buyer={edition,counts:{...empty,pp:1}},seller={edition,counts:{...empty,sp:3,ep:1}}
@@ -21,6 +21,23 @@ export function verifyCoins(c:Catalog,verified:Map<string,string>){
   const table=progression.coins[0]
   const rows=reverse[table].filter(id=>c.index.category.tableRow.includes(id))
   assert.equal(rows.length,5)
+  rows.sort((a,b)=>resolveSource(c.index,edition,a,c.load).span[0]-resolveSource(c.index,edition,b,c.load).span[0])
+  const rates=[1,10,50,100,1000]
+  for(const [i,key] of coins.entries()){
+    const name=['Copper','Silver','Electrum','Gold','Platinum'][i]
+    const modern=edition==='2024'
+    const label=modern?name+' Piece ('+key.toUpperCase()+')':name+' ('+key+')'
+    const ratios=(modern?[3]:[0,1,2,3,4]).map(j=>{
+      const a=rates[i],b=rates[j]
+      const left=copper(c,{edition,counts:{...empty,[key]:b}})
+      assert.equal(left,copper(c,{edition,counts:{...empty,[coins[j]]:a}}))
+      return a<b?'1/'+(b/a).toLocaleString('en-US'):(a/b).toLocaleString('en-US')
+    })
+    assert.throws(()=>copper(c,{edition,counts:{...empty,[key]:-1}}),/RANGE/)
+    cases.set(rows[i],{family:'coinRate',positive:['unit','exchange-ratios'],negative:['negative-count'],
+      expected:{printed:[label,...ratios].join(' ')}})
+  }
+  cases.set(table,{family:'copper',positive:['exact-change'],negative:['price-mismatch','unavailable-tender'],expected:rates})
   for(const id of [table,...rows]) verified.set(id,'copper')
 }
 
@@ -58,6 +75,7 @@ export function verifyServices(c:Catalog,verified:Map<string,string>,cases:Witne
     const food=category.table.map(get).find(r=>r.name==='Food, Drink, and Lodging')!
     const fleet=category.table.map(get).find(r=>r.name==='Airborne and Waterborne Vehicles')!
     assert.equal((food.data.continuation as number[])[0],fleet.span[1])
+    const fees=new Map<string,{ranks:number[],gp:number,place:string}>()
     for(const [rank,gp] of [30,50,200,300,2000,2000,20000,20000,20000,100000].entries()){
       const ids=progression['castingFee:'+rank]
       assert.equal(ids.length,1)
@@ -68,6 +86,16 @@ export function verifyServices(c:Catalog,verified:Map<string,string>,cases:Witne
       }
       assert.throws(()=>fee(c,ids[0],{kind:'casting',rank:rank===9?0:9,settlement:'city',componentsCopper:0}))
       verified.set(ids[0],'fee')
+      const place=rank<3?'Village, town, or city':rank<6?'Town or city only':'City only'
+      const group=fees.get(ids[0])??{ranks:[],gp,place}
+      assert(group.gp===gp&&group.place===place)
+      group.ranks.push(rank)
+      fees.set(ids[0],group)
+    }
+    for(const [id,{ranks,gp,place}] of fees){
+      const label=ranks.length>1?ranks[0]+'–'+ranks.at(-1):ranks[0]||'Cantrip'
+      cases.set(id,{family:'castingFee',positive:ranks.map(k=>'quote-'+k),negative:ranks.map(k=>'wrong-rank-'+k),
+        expected:{printed:[label,place,gp.toLocaleString('en-US'),'GP'].join(' ')}})
     }
   }else{
     check('Food, Drink, and Lodging',[20,4,1000,2,10,7,10,50,80,200,400,3,6,30,50,80,200,30,20,1000],

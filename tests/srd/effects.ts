@@ -49,7 +49,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   verifyWorkshop(c,verified,cases)
   verifyTransport(c,verified,cases)
   verifyTraps(c,base,verified)
-  verifyCoins(c,verified)
+  verifyCoins(c,verified,cases)
   verifyServices(c,verified,cases)
   verifyBags(c,base,sight,next,verified,cases)
   verifyRecoveryEffects(c,fixture,verified)

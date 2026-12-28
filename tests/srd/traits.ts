@@ -1,6 +1,6 @@
 import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
-import {bloodiedEdge,evade,regeneration,incorporeal,swarmMember,appearance,illumination,sunPenalty,reactive,parryBonus,iceWalk,amorphousPassage,bloodFrenzy,senses,flyby,strikeTraits,standingLeap,webContact,breathing,creatureSave,creatureSkill,legendarySave,packAdvantage,spiderClimb} from '../../src/domain/srd/creatures.ts'
+import {jumpCost,bloodiedEdge,evade,regeneration,incorporeal,swarmMember,appearance,illumination,sunPenalty,reactive,parryBonus,iceWalk,amorphousPassage,bloodFrenzy,senses,flyby,strikeTraits,standingLeap,webContact,breathing,creatureSave,creatureSkill,legendarySave,packAdvantage,spiderClimb} from '../../src/domain/srd/creatures.ts'
 import type {Corpus} from '../../tools/srd/content.ts'
 
 export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corpus,cases:Witnesses){
@@ -84,6 +84,7 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
         assert(source.includes('20 feet'))
         break
       case 'bloodied':{
+        cases.set(key,{family:kind,positive:['below-half'],negative:['above-half','missing-health'],expected:{maximum:21,threshold:10}})
         assert.throws(()=>bloodiedEdge(catalog,id,undefined,'melee'),/BLOODIED_HEALTH/)
         for(const hp of [10,11]){
           const health={hp,maximum:21,temporary:20,successes:0,failures:0,status:'alive' as const}
@@ -101,15 +102,26 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
         assert.equal(row.trait.radius,source.includes('10 feet')||source.includes('10-foot')?10:5)
         assert.equal(row.trait.ability,source.replaceAll('- ','').includes('Constitution')?'Con':'Dex')
         break
-      case 'jump':
+      case 'jump':{
+        const running=source.startsWith('Running Leap.')
+        const mode=running?'running':'bonus',range=running?25:30,cost=running?25:10
         assert.equal(row.trait.range,source.includes('25 feet')?25:30)
+        assert.equal(jumpCost(catalog,id,mode,range,running?10:0),cost)
+        assert.throws(()=>jumpCost(catalog,id,mode,range+1,10),/LEAP/)
+        assert.throws(()=>jumpCost(catalog,id,running?'bonus':'running',range,10),/LEAP/)
+        if(running) assert.throws(()=>jumpCost(catalog,id,mode,range,9),/LEAP/)
+        cases.set(key,{family:'jumpCost',positive:['maximum-range'],negative:['over-range','wrong-mode'],expected:{range,cost}})
         break
+      }
       case 'evasion':
+        assert(!evade(catalog,control,false))
+        cases.set(key,{family:kind,positive:['active'],negative:['ordinary-cat'],expected:true})
         assert(evade(catalog,id,false))
         assert.equal(evade(catalog,id,true),!source.includes('Incapacitated'))
         break
       case 'saveEdge':{
         assert.equal(index.edition,'2014')
+        cases.set(key,{family:kind,positive:['applicable-advantage'],negative:['unrelated-cause'],expected:row.name})
         if(source.startsWith('Duergar Resilience.')){
           for(const against of ['Poison','Paralyzed','Charmed','Frightened','Prone',undefined] as const)
             for(const cause of ['spell','illusion','otherMagic','mundane']){

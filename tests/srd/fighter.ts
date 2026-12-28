@@ -1,7 +1,8 @@
+import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {fighter} from '../../src/domain/srd/fighter.ts'
 
-export function verifyFighter(catalog:Parameters<typeof fighter>[0]){
+export function verifyFighter(catalog:Parameters<typeof fighter>[0],cases:Witnesses){
   const {index}=catalog
   const {edition,source}=index
   const modern=edition==='2024'
@@ -46,6 +47,15 @@ export function verifyFighter(catalog:Parameters<typeof fighter>[0]){
   assert.deepEqual(f.recover(used,'short'),empty)
   if(modern) assert.throws(()=>f.surge(empty,1,'magic'),/SURGE/)
   else assert.equal(f.surge(empty,1,'magic').surge,1)
+  function record(name:string,positive:string[],negative:string[],expected:unknown){
+    const ids=index.progression['fighter:'+name]
+    assert.equal(ids.length,1)
+    cases.set(ids[0],{family:'fighter',positive,negative,expected})
+  }
+  record('Second Wind',['heal-1-20','recover-short','recover-long'],['spent'],{dieFace:6,bonus:'level'})
+  record('Action Surge',['different-turn','short-rest'],['same-turn'],{magic:!modern,usesAt17:2})
+  record('Indomitable',['reroll','long-rest'],['before-nine','short-rest-no-recovery'],{levelBonus:modern})
+  record('Extra Attack',['level-five'],['level-four'],2)
   const mind={kind:'mind' as const,prior:{...prior,test:{...prior.test,purpose:'ability' as const}}}
   if(!modern){
     assert.throws(()=>f.wind(empty,mind),/TACTICAL/)
@@ -57,10 +67,15 @@ export function verifyFighter(catalog:Parameters<typeof fighter>[0]){
     assert.equal(result.success,n===5)
     assert.equal(result.spent.wind,n-4)
   }
+  record('Tactical Mind',['pass-consumes'],['fail-retains'],{threshold:5})
+  record('Tactical Shift',['wind-at-five'],['before-five'],{speed:35,safeMovement:17})
+  record('Two Extra Attacks',['level-eleven'],['level-ten'],3)
+  record('Three Extra Attacks',['level-twenty'],['level-nineteen'],4)
   const missed=f.study(new Map(),'a',1,false,false).active
   assert(!f.study(missed,'b',1,false).advantage)
   assert(f.study(missed,'a',2,false).advantage)
   assert(!f.study(missed,'a',2,true).advantage)
   const landed=f.study(missed,'a',2,false,true)
   assert(!f.study(landed.active,'a',2,false).advantage)
+  record('Studied Attacks',['retry-same-target'],['different-target','after-hit'],{advantage:true})
 }

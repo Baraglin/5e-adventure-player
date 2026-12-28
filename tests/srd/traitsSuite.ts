@@ -190,6 +190,12 @@ export function verifyTraits({c,lines,verified,cases,fixture}:CombatSuite){
           return turn.frame
         }
         assert.equal(activate('Cold').units.a.health.hp,25+amount)
+        const blocked=new Transition(c,start,1)
+        blocked.add('a',{kind:'noHealing',owner:'b',source:spell('Chill Touch').id,until:{kind:'time',at:10}})
+        blocked.hit('a',5,false,undefined,undefined,{types:['Cold']})
+        blocked.advance(1,true,undefined,[],undefined,environment)
+        assert.equal(blocked.get('a').health.hp,25)
+        cases.set(id,{family:'regeneration',positive:['turn-start'],negative:['healing-blocked'],expected:amount})
         if(text.includes('acid or fire')){
           const dilemma=word(100)
           dilemma.units.b.statblock=creature.units.a.statblock
@@ -439,6 +445,7 @@ export function verifyTraits({c,lines,verified,cases,fixture}:CombatSuite){
         blocked.add('a',{...permanent,kind:'noHealing'})
         assert(blocked.absorb('a',element,10))
         assert.equal(blocked.get('a').health.hp,12)
+        cases.set(id,{family:'absorb',positive:['heal','cap'],negative:['healing-blocked'],expected:element})
         verified.set(id,'absorb')
       }
       if(row.trait.kind==='waterHarm'){
@@ -713,6 +720,7 @@ export function verifyTraits({c,lines,verified,cases,fixture}:CombatSuite){
           assert(second.frame.units.a.burstSpent&&second.frame.units.b.burstSpent)
         }
         verified.set(row.id,'deathBurst')
+        cases.set(row.id,{family:'deathBurst',positive:['saved','failed','blocked'],negative:['missing-response'],expected:{dc,blind,negate}})
       }
       if(row.trait.kind==='jump'){
         const bonus=row.name==='Leap'

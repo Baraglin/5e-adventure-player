@@ -82,7 +82,7 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const byId=new Map(primitives.map(r=>[r.id,r]))
   const catalog={index,load,rules:compileRules(edition,primitives)}
   const rowsTested=verifyCharacter(catalog,raw)
-  verifyFighter(catalog)
+  verifyFighter(catalog,rowsTested)
   const casts=verifyCasting(catalog,rowsTested)
   for(const suite of [verifyTables(catalog,raw),verifyItems(catalog)])
     for(const [id,result] of suite){
