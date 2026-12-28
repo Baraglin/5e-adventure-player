@@ -12,6 +12,7 @@ import {verifyAmp} from './amp.ts'
 
 import {verifyStrikes} from './strikes.ts'
 import type {Edition} from '../../src/domain/srd/registry.ts'
+import {verifyCrafting,verifyWorkshop} from './crafting.ts'
 import {spellFixture} from './spellFixture.ts'
 import {verifyActions} from './actionsSuite.ts'
 import {verifyAreas} from './areasSuite.ts'
@@ -21,7 +22,7 @@ import {verifyTraits} from './traitsSuite.ts'
 const suites={actions:verifyActions,areas:verifyAreas,legendary:verifyLegendary,sequences:verifySequences,traits:verifyTraits}
 type Combat=ReturnType<typeof verifyStrikes>['witnesses']
 export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?:Witnesses){
-  assert([...Object.keys(suites),'casting','recovery','all','points','amp','weather','temporal','strikes'].includes(family))
+  assert([...Object.keys(suites),'crafting','casting','recovery','all','points','amp','weather','temporal','strikes'].includes(family))
 
   const c=openCatalog(edition)
 
@@ -35,6 +36,13 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
     const fixture=spellFixture(c)
     suites[family as keyof typeof suites]({c,fixture,lines,maxima,verified:new Map(),cases:new Map()})
     assert.deepEqual(fixture.base,fixture.before)
+    return
+  }
+  if(family==='crafting'){
+    const cases:Witnesses=new Map()
+    verifyCrafting(c,new Map(),cases)
+    verifyWorkshop(c,new Map(),cases)
+    assert.equal(cases.size,edition==='2024'?14:0)
     return
   }
   if(family==='casting'){
@@ -128,6 +136,23 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
       assert(pages[location[0]-1].includes(' '+pair+' '))
       review='pair-confirmed'
     }
+    if(evidence?.family==='classHP'){
+      const {group,base,first}=evidence.expected as {group:string,base:number,first:boolean}
+      const printed=group+' '+base+' + Con. modifier'
+      assert(edition==='2024'&&category==='tableRow'&&location[0]===(first?22:23))
+      assert.equal(lines.slice(...source.span).join(' ').trim(),printed)
+      assert(pages[location[0]-1].includes(' '+printed+' '))
+      review='pair-confirmed'
+    }
+    if(evidence?.family==='scrollCost'){
+      const {rank,days,gp}=evidence.expected as {rank:number,days:number,gp:number}
+      const printed=[rank||'Cantrip',days,days===1?'day':'days',gp.toLocaleString('en-US'),'GP'].join(' ')
+      assert(edition==='2024'&&category==='tableRow'&&location[0]===103)
+      assert.equal(index.progression['scroll:'+rank][0],id)
+      assert.equal(lines.slice(...source.span).join(' ').trim(),printed)
+      assert(pages[102].includes(' '+printed+' '))
+      review='pair-confirmed'
+    }
     if(evidence?.family==='trinket'){
       assert(edition==='2024'&&category==='tableRow')
       const {face,description}=evidence.expected as {face:number,description:string}
@@ -158,7 +183,11 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
   const summary={historical,registered:matrix.length,indexed:matrix.length,
     witnessed:tested.length,claimsWithCases:tested.filter(x=>x.historical.verified).length,
     verifiedRows:matrix.filter(x=>x.complete).length}
-  assert.equal(summary.verifiedRows,edition==='2014'?16:124)
+  const completed=matrix.filter(x=>x.complete)
+  const families=edition==='2014'?{weather:16}:{weather:16,pointBuy:8,trinket:100,scrollCost:10,classHP:8}
+  for(const [family,count] of Object.entries(families))
+    assert.equal(completed.filter(x=>x.evidence?.family===family).length,count,family)
+  assert.equal(summary.verifiedRows,edition==='2014'?16:142)
   const report=JSON.stringify({summary,identity:c.identity,source:index.source,legacy:lock.digest,matrix})
   writeFileSync(c.root+'reconciliation.json',report)
   console.log({edition,...summary,report:hash(report)})

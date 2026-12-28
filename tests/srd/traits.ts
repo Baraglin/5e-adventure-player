@@ -7,6 +7,8 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
   const {index,load}=catalog
   const get=(id:string)=>load(index.primary[id]).values[id]
   const perception=index.category.skill.find(k=>get(k).name==='Perception')!
+  const control=index.category.statblock.find(k=>get(k).name==='Cat')!
+  assert(control)
   const counts:Record<string,number>={}
   const input={id:'test',target:15,advantage:false,disadvantage:false,modifier:0,exhaustion:0}
   const rest={day:9,spent:0}
@@ -237,13 +239,18 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
       }
       case 'reactive':
         assert(reactive(catalog,id))
+        assert.equal(reactive(catalog,control),false)
+        cases.set(key,{family:kind,positive:['trait-present'],negative:['cat-without-trait'],expected:true})
         break
       case 'echo':
         assert(senses(catalog,id,{deafened:false,ratForm:false}).blindsight>0)
         assert.equal(senses(catalog,id,{deafened:true,ratForm:false}).blindsight,0)
+        cases.set(key,{family:kind,positive:['hearing-blindsight'],negative:['deafened'],expected:0})
         break
       case 'devil':
         assert(senses(catalog,id,{deafened:false,ratForm:false}).magicalDarkness)
+        assert(!senses(catalog,control,{deafened:false,ratForm:false}).magicalDarkness)
+        cases.set(key,{family:kind,positive:['magical-darkness'],negative:['cat-without-trait'],expected:true})
         break
       case 'webSense':
         assert(webContact(catalog,id,true).located)
@@ -282,6 +289,8 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
       case 'flyby':
         assert(source.includes('flies out'))
         assert(flyby(catalog,id))
+        assert.equal(flyby(catalog,control),false)
+        cases.set(key,{family:kind,positive:['trait-present'],negative:['cat-without-trait'],expected:true})
         break
       case 'web':
         assert.deepEqual(webContact(catalog,id,false),{unimpeded:true,located:false})
@@ -322,6 +331,8 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
       case 'spider':
         assert(spiderClimb(catalog,id,true))
         assert.equal(spiderClimb(catalog,id,false),get(id).name!=='Swarm of Insects')
+        assert.equal(spiderClimb(catalog,control,true),false)
+        cases.set(key,{family:kind,positive:['trait-present'],negative:['cat-without-trait'],expected:true})
         break
       case 'amphibious':
         for(const medium of ['air','water'] as const) assert(breathing(catalog,id,medium).canBreathe)

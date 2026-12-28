@@ -16,21 +16,21 @@
   },
   "evidence":{
     "columns":["registered","historical","witnessed","historicalWithCases","completeRows"],
-    "2014":[5668,1539,2334,1285,16],
-    "2024":[6480,1477,2318,1162,124],
-    "scope":"No final denominator. Complete rows only for point costs, weather and trinkets. Other claims have no complete scope review. Werewolf 329.27 unresolved."
+    "2014":[5668,1539,2362,1313,16],
+    "2024":[6480,1477,2363,1207,142],
+    "scope":"No final denominator. Complete rows only for point costs, weather, class HP, scroll costs and trinkets. Other claims have no complete scope review. Werewolf 329.27 unresolved."
   },
-  "qualification":"npm run srd:impact -- --aggregate passed including strict typecheck, AMP, both SRD suites, reverse compilation, impact tests and local replay. Independent actions, areas, legendary, sequences and traits suites passed for both editions. Four Chromium paths passed during integration.",
+  "qualification":"npm run srd:impact -- --aggregate passed including strict typecheck, AMP, both SRD suites, reverse compilation, impact tests and local replay. Independent crafting passed for both editions. Prior independent actions, areas, legendary, sequences and traits suites passed for both editions. Four Chromium paths passed during integration.",
   "localSamples":{
     "order":["before","after"],
     "moduleLines":{"effects":[2545,2421],"advance":[225,120],"compiler":[1518,1102],"effectsTests":[3566,904]},
     "buildMs":{"2014":[1327,873],"2024":[1326,776]},
     "srdTestSeconds":[12.037,14.737],
-    "aggregateSeconds":27.690,
-    "reuseSeconds":1.085,
+    "aggregateSeconds":32.730,
+    "reuseSeconds":0.882,
     "turnUsByEffectCount":{"counts":[0,8,64],"2014":[[108.57,257.78,856.89],[145.93,190.84,555.96]],"2024":[[86.73,167.61,522.12],[89.69,186.99,702.24]]},
     "limits":"Local samples with variable host load. Baseline uses the same workload driver against archived source. No causal speedup or production claim."
   },
-  "stoppingReason":"Repeated execution context exhaustion during consolidation. Evidence review incomplete, with 254 legacy and 315 revised historical claims lacking case links.",
+  "checkpoint":"73 additional historical cases linked, 18 additional printed rows confirmed. Unmapped historical claims 226 legacy and 270 revised.",
   "next":"Use the edition reconciliation matrices to address historical records without mapped positive and negative cases, then review remaining source obligations. Keep unrestricted expansion suspended."
 }

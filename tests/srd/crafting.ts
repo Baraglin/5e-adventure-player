@@ -1,10 +1,11 @@
+import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {brew,scribe,craft} from '../../src/domain/srd/crafting.ts'
 import {spellTraining} from '../../src/domain/srd/character.ts'
 import {resolveSource} from '../../src/domain/srd/registry.ts'
 import type {Catalog} from '../../src/domain/srd/effects.ts'
 
-export function verifyCrafting(c:Catalog,verified:Map<string,string>){
+export function verifyCrafting(c:Catalog,verified:Map<string,string>,cases:Witnesses){
   const {edition,source,progression,category}=c.index
   const get=(id:string)=>resolveSource(c.index,edition,id,c.load)
   const batch={hours:8,day:1,proficient:true,herbalismKit:true,rawMaterialsGP:25}
@@ -17,6 +18,7 @@ export function verifyCrafting(c:Catalog,verified:Map<string,string>){
   for(const patch of [{hours:7},{proficient:false},{herbalismKit:false},{rawMaterialsGP:24}])
     assert.throws(()=>brew(c,{...batch,...patch}))
   verified.set(progression['craft:Brewing Potions of Healing'][0],'brew')
+  cases.set(progression['craft:Brewing Potions of Healing'][0],{family:'brew',positive:['brew-and-spend'],negative:['short-day','missing-kit','untrained','insufficient-materials'],expected:batch})
   const classId=progression['class:Wizard'][0]
   const hero={source,edition,scores:{Strength:10,Dexterity:12,Constitution:14,Intelligence:18,Wisdom:10,Charisma:10},
     choices:Array(17).fill({classId,hp:'fixed'})}
@@ -57,11 +59,12 @@ export function verifyCrafting(c:Catalog,verified:Map<string,string>){
     assert.equal(result.supplies.components[spell],rank===3?0:1)
     assert.equal(start.components[spell],1)
     assert.equal(result.supplies.inscriptionGP,0)
+    cases.set(progression['scroll:'+rank][0],{family:'scrollCost',positive:['complete-on-required-day','spend-price'],negative:['one-gp-short','unprepared','untrained'],expected:{rank,days,gp}})
     verified.set(progression['scroll:'+rank][0],'scribe')
   }
 }
 
-export function verifyWorkshop(c:Catalog,verified:Map<string,string>){
+export function verifyWorkshop(c:Catalog,verified:Map<string,string>,cases:Witnesses){
   const {edition,progression,category}=c.index
   const find=(kind:string,name:string)=>category[kind].find(id=>resolveSource(c.index,edition,id,c.load).name===name)!
   const smith=find('tool','Smith’s Tools'),item=find('armor','Plate Armor')
@@ -101,5 +104,12 @@ export function verifyWorkshop(c:Catalog,verified:Map<string,string>){
   const shield={...job,item:find('armor','Shield')}
   assert.throws(()=>craft(c,shield),/TOOL_RULING/)
   assert.equal(craft(c,{...shield,assignment:{authority:'authorized',item:shield.item,tool:smith,reference:'smith'}}).kind,'complete')
-  for(const key of ['Tools','Raw Materials','Time']) verified.set(progression['work:'+key][0],'craft')
+  for(const [key,positive,negative,expected] of [
+    ['Tools','smith-plate','missing-tool',smith],['Raw Materials','plate-cost','one-copper-short',75000],
+    ['Time','plate-after-one-day','short-day',149*480]
+  ] as const){
+    const id=progression['work:'+key][0]
+    verified.set(id,'craft')
+    cases.set(id,{family:'craft',positive:[positive],negative:[negative],expected})
+  }
 }

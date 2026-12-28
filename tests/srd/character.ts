@@ -43,6 +43,28 @@ export function verifyCharacter(catalog:Parameters<typeof character>[0],raw:stri
   // Class Hit Points and Core Traits. Every class follows the total-level bonus table.
   const dice:Record<string,number>={Barbarian:12,Bard:8,Cleric:8,Druid:8,Fighter:10,Monk:8,
     Paladin:10,Ranger:10,Rogue:8,Sorcerer:6,Warlock:8,Wizard:6}
+  if(edition==='2024'){
+    for(const [die,group] of [[12,'Barbarian'],[10,'Fighter, Paladin, or Ranger'],
+      [8,'Bard, Cleric, Druid, Monk, Rogue, or Warlock'],[6,'Sorcerer or Wizard']] as const){
+      const names=group.split(/, or |, | or /)
+      for(const stage of ['first','fixed']){
+        const first=stage==='first',base=first?die:die/2+1
+        const row=index.progression[stage+':'+id(names[0])][0]
+        const cells=get(row).data.cells as {classes:string[],base:number}
+        assert.equal(cells.base,base)
+        assert.deepEqual([...cells.classes].sort(),names.map(id).sort())
+        for(const name of names){
+          assert.deepEqual(index.progression[stage+':'+id(name)],[row])
+          const hero=first?create(name):create(name,name)
+          assert.equal(api.derive(hero).maximum,base+3+(first?0:die+3))
+          hero.choices[hero.choices.length-1]={classId:id(name),hp:die+1}
+          assert.throws(()=>api.derive(hero),first?/FIRST_HP/:/RANGE/)
+        }
+        evidence.set(row,{family:'classHP',positive:names.map(n=>stage+'-'+n),
+          negative:names.map(n=>'invalid-'+stage+'-'+n),expected:{group,base,first}})
+      }
+    }
+  }
   const wizard=get(id('Wizard')).data.levels as string[]
   for(const [name,die] of Object.entries(dice)){
     let state=create(name)
