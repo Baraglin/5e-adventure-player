@@ -3,7 +3,7 @@ import type {Catalog} from './effects.ts'
 
 export const coins=['cp','sp','ep','gp','pp'] as const
 type Counts=Record<typeof coins[number],number>
-type Purse={edition:Edition,counts:Counts}
+export type Purse={edition:Edition,counts:Counts}
 
 function check(counts:Counts){
   if(Object.keys(counts).length!==coins.length) throw Error('COINS')
@@ -11,6 +11,17 @@ function check(counts:Counts){
     if(!Object.hasOwn(counts,key)) throw Error('DENOMINATION')
     bounded(counts[key],0,2147483647)
   }
+}
+
+// SRD 5.1 p62 and 5.2.1 p89. Compare in fiftieths of an ounce so
+// fractional loads never round down or accumulate per-denomination rounding.
+export function exceedsLoad(c:Catalog,limit:number,otherOunces:number,purse?:Purse){
+  bounded(otherOunces,0,2147483647)
+  if(purse===undefined) return otherOunces>limit
+  if(purse.edition!==c.index.edition||c.rules.edition!==purse.edition) throw Error('EDITION')
+  check(purse.counts)
+  const count=coins.reduce((n,key)=>n+purse.counts[key],0)
+  return otherOunces*50+count*16>limit*50
 }
 
 export function copper(c:Catalog,purse:Purse){

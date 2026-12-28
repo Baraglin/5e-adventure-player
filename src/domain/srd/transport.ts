@@ -1,6 +1,6 @@
 import {bounded,resolveSource,marketSpec} from './registry.ts'
 import type {Catalog} from './effects.ts'
-import {copper,settle} from './coins.ts'
+import {copper,settle,exceedsLoad} from './coins.ts'
 import {hurtObject} from './effects.ts'
 
 type Cost={currency:'gp'|'sp'|'cp',amount:number}
@@ -25,8 +25,7 @@ export function purchase(c:Catalog,id:string,buyer:Purse,seller:Purse,tender:Pur
   return {...payment,receipt:{id,edition:c.index.edition,kind:item.kind}}
 }
 
-export function cargo(c:Catalog,team:readonly {animal:string,mount:string}[],vehicle:string|null,ounces:number){
-  bounded(ounces,0,2147483647)
+export function cargo(c:Catalog,team:readonly {animal:string,mount:string}[],vehicle:string|null,ounces:number,purse?:Purse){
   bounded(team.length,1,vehicle===null?1:256)
   const seen=new Set<string>()
   let limit=0
@@ -41,7 +40,7 @@ export function cargo(c:Catalog,team:readonly {animal:string,mount:string}[],veh
     if(cart.kind!=='vehicle') throw Error('VEHICLE')
     limit=limit*5-cart.weight*16
   }
-  return {maximumOunces:Math.max(0,limit),allowed:ounces<=limit}
+  return {maximumOunces:Math.max(0,limit),allowed:!exceedsLoad(c,limit,ounces,purse)}
 }
 
 export function saddle(c:Catalog,id:string|null,aquaticOrFlying:boolean){
@@ -81,6 +80,14 @@ function hull(c:Catalog,id:string){
   if(ship.kind!=='ship'||!ship.hull||c.index.edition!=='2024') throw Error('HULL')
   return ship.hull
 }
+function passage(c:Catalog){
+  const ids=c.index.operations['market.passage']
+  if(c.rules.edition!=='2024'||ids?.length!==1) throw Error('PASSAGE')
+  const spec=marketSpec(resolveSource(c.index,c.rules.edition,ids[0],c.load),'passage')
+  if(!spec) throw Error('PASSAGE')
+  return spec
+}
+
 export function board(c:Catalog,id:string,crew:number,skilled:number,passengers:number,privateCabins:boolean,cargoHalfTons:number){
   const h=hull(c,id)
   bounded(crew,0,2147483647)
@@ -88,9 +95,30 @@ export function board(c:Catalog,id:string,crew:number,skilled:number,passengers:
   bounded(passengers,0,2147483647)
   bounded(cargoHalfTons,0,2147483647)
   if(typeof privateCabins!=='boolean') throw Error('CABINS')
-  const seats=privateCabins?Math.floor(h.passengers/5):h.passengers
+  const seats=privateCabins?Math.floor(h.passengers/passage(c).privateDivisor):h.passengers
   return {seats,allowed:(c.index.progression.river.includes(id)?crew:skilled)>=h.crew&&passengers<=seats&&cargoHalfTons<=h.halfTons}
 }
+// A booking covers one party aboard an already provisioned vessel.
+// The world supplies any agreed ship-specific daily rate per traveler.
+type Booking={crew:number,skilled:number,cargoHalfTons:number,occupied:number,privateCabins:boolean,
+  party:readonly ('Small'|'Medium')[],days:number,agreedDailyCopper?:number}
+export function bookPassage(c:Catalog,id:string,b:Booking,buyer:Purse,operator:Purse,
+  tender:Purse['counts'],change:Purse['counts']){
+  const rates=passage(c)
+  if(!Array.isArray(b.party)) throw Error('PASSENGERS')
+  const count=bounded(b.party.length,1,hull(c,id).passengers)
+  for(const size of b.party) if(size!=='Small'&&size!=='Medium') throw Error('PASSENGER_SIZE')
+  const occupied=bounded(b.occupied,0,2147483647-count)+count
+  if(!board(c,id,b.crew,b.skilled,occupied,b.privateCabins,b.cargoHalfTons).allowed) throw Error('BOARDING')
+  const daily=b.agreedDailyCopper===undefined?price(c,b.privateCabins?
+    {currency:'gp',amount:rates.cabinGP}:{currency:'sp',amount:rates.hammockSP}):
+    bounded(b.agreedDailyCopper,0,2147483647)
+  const days=bounded(b.days,1,2147483647)
+  const cost=bounded(daily*count*days,0,Number.MAX_SAFE_INTEGER)
+  return {...settle(c,buyer,operator,cost,tender,change),occupied,
+    receipt:{id,count,days,privateCabins:b.privateCabins,daily,cost}}
+}
+
 export function damageHull(c:Catalog,id:string,hp:number,damage:number){
   const h=hull(c,id)
   const obj={hp:bounded(hp,1,h.hp),threshold:h.threshold}

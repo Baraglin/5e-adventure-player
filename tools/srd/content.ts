@@ -290,6 +290,14 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
   }
   put(index.progression,'fighter:class',fighter.id)
   const compiled=(row:SourceRow)=>groups.get(Math.floor((row.location[0]-1)/8))![row.id]
+  if(edition==='2024'){
+    const passengers=rows.get('bc227aab508cc083f656e7b3')!
+    const text=lines.slice(...passengers.span).join(' ').replaceAll('- ','')
+    assert(text.includes('Small and Medium')&&text.includes('one-fifth as many passengers'))
+    const prices=/(\d+) SP per day for a hammock.*small private cabin usually costs (\d+) GP per day/.exec(text)
+    assert(prices)
+    compiled(passengers).passage={hammockSP:Number(prices[1]),cabinGP:Number(prices[2]),privateDivisor:5}
+  }
   compileActions({index,lines,rows,sorted,compiled,put,conditionIds,skillIds,
     replace(row,value){groups.get(Math.floor((row.location[0]-1)/8))![row.id]=value}})
   // Match printed tool lists once. Preserve all alternatives and explicit class exceptions.
@@ -421,6 +429,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
       edition==='2024'&&category==='glossary'&&name==='Carrying Capacity') put(index.progression,'capacity:rule',id)
     if(category==='table'&&name===(edition==='2014'?'Standard Exchange Rates':'Coin Values')){
       const parts=tableRows.get(id)!
+      assert.match(lines.slice(row.span[0]-2,row.span[0]).join(' '),/so fifty coins weigh a pound\.$/)
       assert.equal(parts.length,coins.length)
       const cells=coins.map(key=>{
         const entry=parts.find(part=>part.name.toLowerCase().endsWith('('+key+')'))

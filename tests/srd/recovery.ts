@@ -38,7 +38,7 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
   assert.throws(()=>c.load('../'))
   assert.throws(()=>character(c,edition==='2014'?'2024':'2014'),/EDITION/)
   const {index,load}=c
-  if(family==='market'||family==='all') verifyMarket(c)
+  if(family==='market'||family==='all') verifyMarket(c,family==='market')
   if(family==='market') return
   if(family==='strikes'||Object.hasOwn(suites,family)){
     const lines=index.pages.flatMap(c.lines)

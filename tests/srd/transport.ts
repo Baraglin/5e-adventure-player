@@ -2,7 +2,7 @@ import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {resolveSource} from '../../src/domain/srd/registry.ts'
 import type {Catalog} from '../../src/domain/srd/effects.ts'
-import {cargo,purchase,saddle,vessel,board,damageHull,repair} from '../../src/domain/srd/transport.ts'
+import {bookPassage,cargo,purchase,saddle,vessel,board,damageHull,repair} from '../../src/domain/srd/transport.ts'
 
 export function verifyTransport(c:Catalog,verified:Map<string,string>,cases:Witnesses){
   const {edition,category}=c.index,modern=edition==='2024'
@@ -36,6 +36,10 @@ export function verifyTransport(c:Catalog,verified:Map<string,string>,cases:Witn
     assert(item?.kind==='mount')
     assert.equal(item.speed,modern?undefined:speed)
     sale(mount,gp)
+    const purse={edition,counts:{cp:10,sp:10,ep:10,gp:10,pp:10}}
+    assert(cargo(c,team,null,16*(capacity-1),purse).allowed)
+    purse.counts.pp++
+    assert(!cargo(c,team,null,16*(capacity-1),purse).allowed)
     assert(cargo(c,team,null,16*capacity).allowed)
     assert(!cargo(c,team,null,16*capacity+1).allowed)
     verified.set(mount,'cargo')
@@ -78,6 +82,28 @@ export function verifyTransport(c:Catalog,verified:Map<string,string>,cases:Witn
     ['longship',12,10000,40,150,20,15,300,15],['rowboat',6,50,1,3,0,11,50,0],
     ['sailing ship',8,10000,20,20,200,15,300,15],['warship',10,25000,60,60,400,15,500,20]]
   if(modern) ships.push(['airship',32,40000,10,20,2,13,300,0])
+  const trip={crew:20,skilled:20,cargoHalfTons:0,occupied:0,privateCabins:false,
+    party:['Small','Medium'] as const,days:2}
+  const book=(input:Parameters<typeof bookPassage>[2],gp:number)=>bookPassage(c,key('sailing ship'),
+    input,purse(10),purse(0),purse(gp).counts,empty)
+  if(!modern) assert.throws(()=>book(trip,2),/PASSAGE/)
+  else{
+    // SRD 5.2.1 p101, two passengers for two days, 5 SP or 2 GP per day.
+    const result=book(trip,2)
+    assert.equal(result.occupied,2)
+    assert.equal(result.seller.counts.gp,2)
+    assert.equal(result.buyer.counts.gp,8)
+    const cabin={...trip,privateCabins:true,occupied:2}
+    assert.equal(book(cabin,8).occupied,4)
+    assert.equal(book({...trip,agreedDailyCopper:75},3).receipt.cost,300)
+    assert.throws(()=>book({...cabin,occupied:3},8),/BOARDING/)
+    assert.throws(()=>book({...trip,skilled:19},2),/BOARDING/)
+    assert.throws(()=>book({...trip,party:['Large' as 'Small']},1),/PASSENGER_SIZE/)
+    assert.throws(()=>book({...trip,days:0},2),/RANGE/)
+    assert.throws(()=>book(trip,1),/PRICE/)
+    cases.set('bc227aab508cc083f656e7b3',{family:'passage',positive:['hammock','cabin','agreed-price'],
+      negative:['size','capacity','crew','duration','payment'],expected:{hammockSP:5,cabinGP:2,privateDivisor:5}})
+  }
   for(const [name,speed,gp,crew,seats,tons,ac,hp,threshold] of ships){
     const id=key(name)
     sale(id,gp)

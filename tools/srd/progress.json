@@ -206,7 +206,9 @@
     "shape-actions-and-death-reversion",
     "shape-speed-armor-and-weapon-restrictions",
     "legacy-lycanthropy-saves",
-    "form-restricted-and-capped-attack-series"
+    "form-restricted-and-capped-attack-series",
+    "coin-load-character-and-team",
+    "2024-passenger-boarding-and-payment"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -796,9 +798,9 @@
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "cdd13fc0f61332891ddab4064eec744c30d18528c8a4a5df4c65911b8fd92769",
-          "indexBytes": 1862451,
-          "partitionBytes": 3788884
+          "digest": "a07a9e0eeb8b38f104a520b3f36e34cebc1f5ad1997144251f0b4d2f4c963a91",
+          "indexBytes": 1862624,
+          "partitionBytes": 3788941
         },
         "bytes": 7922,
         "normalized": 4396,

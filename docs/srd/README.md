@@ -118,6 +118,10 @@ At 2024 character creation the optional d100 trinket grant records its source ro
 
 Legacy trap tables provide indexed guidance for authored levels and danger bands. The scenario selects exact DCs or attack bonuses. Mundane Dexterity or Constitution saves for half damage use the shared area resolver. Attack tests return hit evidence for further resolution. This does not qualify every trap or rider.
 
+Character load and team cargo accept an optional purse alongside non-coin ounces. Compare all denominations together at 50 coins per pound. Re-evaluate using the returned purses after settlement.
+
+SRD 5.2.1 passenger booking uses the ship's existing crew and cargo checks. Supply occupied places, accommodation mode and Small or Medium travelers. Settlement covers whole days at printed defaults or an explicitly agreed daily price per traveler. Commit the returned occupancy and purses together. Other sizes require adjudication. Older saves require the original pinned catalogue.
+
 Transport purchases settle printed prices. Teams use unique animal instances, printed capacity and vehicle tare in ounces. Vessel speed uses quarter miles per hour. The scenario supplies current, propulsion, crew and berth conditions. Modern hull repairs settle labor and materials together. Eligibility for upstream towing, animal behavior and exceptional vessel configurations still need scenario decisions.
 
 Food, lodging and service rows use printed billing units and settle against separate purses. Skilled pay and legacy aristocratic living costs are minima. Modern spellcasting fees require a qualifying settlement and explicit component cost. The modern food table retains its continuation coordinates after the intervening ship table.

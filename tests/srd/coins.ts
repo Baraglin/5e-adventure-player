@@ -1,3 +1,4 @@
+import {loadLimit} from '../../src/domain/srd/objects.ts'
 import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {coins,copper,settle,fee,payService} from '../../src/domain/srd/coins.ts'
@@ -19,6 +20,22 @@ export function verifyCoins(c:Catalog,verified:Map<string,string>,cases:Witnesse
   assert.throws(()=>copper(c,{edition:edition==='2014'?'2024':'2014',counts:empty}))
   for(const cp of [-1,0.5,2147483648]) assert.throws(()=>copper(c,{edition,counts:{...empty,cp}}))
   const table=progression.coins[0]
+  const capacity=150*16
+  const pack=(counts:typeof empty)=>({edition,counts})
+  for(const key of coins){
+    const limit=pack({...empty,[key]:50})
+    assert(loadLimit(c,'Medium',10,'carry',capacity-16,30,limit).allowed)
+    assert.equal(loadLimit(c,'Medium',10,'push',capacity-16,30,limit).speed,30)
+    limit.counts[key]++
+    assert(!loadLimit(c,'Medium',10,'carry',capacity-16,30,limit).allowed)
+    assert.equal(loadLimit(c,'Medium',10,'push',capacity-16,30,limit).speed,5)
+  }
+  const mixed=pack({cp:1,sp:1,ep:1,gp:0,pp:0})
+  assert(loadLimit(c,'Medium',10,'carry',capacity-1,30,mixed).allowed)
+  assert(!loadLimit(c,'Medium',10,'carry',capacity-1,30,result.buyer).allowed)
+  assert(loadLimit(c,'Medium',10,'carry',capacity-1,30,buyer).allowed)
+  assert.throws(()=>loadLimit(c,'Medium',10,'carry',0,30,{...mixed,edition:edition==='2014'?'2024':'2014'}),/EDITION/)
+  assert.throws(()=>loadLimit(c,'Medium',10,'carry',0,30,pack({...empty,cp:-1})),/RANGE/)
   const rows=reverse[table].filter(id=>c.index.category.tableRow.includes(id))
   assert.equal(rows.length,5)
   rows.sort((a,b)=>resolveSource(c.index,edition,a,c.load).span[0]-resolveSource(c.index,edition,b,c.load).span[0])
@@ -37,7 +54,7 @@ export function verifyCoins(c:Catalog,verified:Map<string,string>,cases:Witnesse
     cases.set(rows[i],{family:'coinRate',positive:['unit','exchange-ratios'],negative:['negative-count'],
       expected:{printed:[label,...ratios].join(' ')}})
   }
-  cases.set(table,{family:'copper',positive:['exact-change'],negative:['price-mismatch','unavailable-tender'],expected:rates})
+  cases.set(table,{family:'copper',positive:['exact-change','coin-weight','mixed-denominations','post-payment-load'],negative:['price-mismatch','unavailable-tender','over-capacity','foreign-purse','negative-count'],expected:rates})
   for(const id of [table,...rows]) verified.set(id,'copper')
 }
 

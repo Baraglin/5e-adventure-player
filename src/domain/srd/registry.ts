@@ -184,6 +184,7 @@ export type SourceRow = {
   trap?:{save:[number,number],attack:[number,number]}
   severity?:{Setback:number,Dangerous:number,Deadly:number}
   copper?:number[]
+  passage?:{hammockSP:number,cabinGP:number,privateDivisor:number}
   capacity?:{carry:number,haul:number}
   durability?:Record<'fragile'|'resilient',{average:number,count:number,sides:4|6|8|10}>
   quarters?:number[]
@@ -269,11 +270,12 @@ export function actionSpec<K extends ActionKey>(row:SourceRow,owner:string|undef
 }
 
 export const marketEvents=Object.freeze({
-  copper:'price.convert',tariff:'service.quote',transport:'transport.quote'
+  passage:'passage.book',copper:'price.convert',tariff:'service.quote',transport:'transport.quote'
 } as const)
 export type MarketKey=keyof typeof marketEvents
 export const marketKeys=Object.freeze(Object.keys(marketEvents) as MarketKey[])
 export function marketSpec<K extends MarketKey>(row:SourceRow,key:K):SourceRow[K]|undefined{
+  if(key==='passage') return row.category==='section'?row[key]:undefined
   if(key==='transport'&&row.category==='armor'&&row.transport?.kind==='barding') return row[key]
   if(!Object.hasOwn(marketEvents,key)||row.category!==(key==='copper'?'table':'tableRow')) return
   return row[key]

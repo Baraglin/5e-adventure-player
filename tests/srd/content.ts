@@ -130,8 +130,12 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const bits=Buffer.from(lock.claims,'base64')
   const coverage=records.map((r,position)=>{
     const row=resolveSource(index,edition,r.id,load)
-    const {shot,ranged,melee,recipe,scroll,tariff,transport,trap,severity,copper,capacity,durability,quarters,creation,creature,trait,chargeAttack,strike,repeat,extraBlade,meleeSequence,multi,humanoidOrHybrid,repeatForms,strikeSwap,followOnHit,differentTargets,breathSwap,alternateSeries,openingPresence,presence,repulsion,slowing,controlBreath,breath,legendary,teleport,saveHit,glare,shape,agility,holyBurst,casting,...sourceRow}=row
+    const {shot,ranged,melee,recipe,scroll,tariff,transport,passage,trap,severity,copper,capacity,durability,quarters,creation,creature,trait,chargeAttack,strike,repeat,extraBlade,meleeSequence,multi,humanoidOrHybrid,repeatForms,strikeSwap,followOnHit,differentTargets,breathSwap,alternateSeries,openingPresence,presence,repulsion,slowing,controlBreath,breath,legendary,teleport,saveHit,glare,shape,agility,holyBurst,casting,...sourceRow}=row
     assert.deepEqual(sourceRow,r)
+    if(edition==='2024'&&r.id==='bc227aab508cc083f656e7b3') {
+      assert.deepEqual(r.location,[101,9])
+      assert.deepEqual(passage,{hammockSP:5,cabinGP:2,privateDivisor:5})
+    }else assert.equal(passage,undefined)
     assert.equal(Boolean(casting),r.category==='spell')
     assert.equal(Boolean(creature),r.category==='statblock')
     indexed++

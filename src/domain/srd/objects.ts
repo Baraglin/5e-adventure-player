@@ -1,3 +1,4 @@
+import {exceedsLoad,type Purse} from './coins.ts'
 import type {Catalog,Frame} from './effects.ts'
 import {bounded,resolveSource,sizes} from './registry.ts'
 import {execute,type Evidence} from './rules.ts'
@@ -33,9 +34,8 @@ export function objectProfile(c:Catalog,spec:Pick<Scenery,'position'|'threshold'
   return {position:[position[0],position[1],position[2]],armor,hp,threshold,flammable,carriedOrWorn,burning:false}
 }
 
-export function loadLimit(c:Catalog,size:Size,strength:number,mode:'carry'|'lift'|'push'|'drag',ounces:number,speed:number){
+export function loadLimit(c:Catalog,size:Size,strength:number,mode:'carry'|'lift'|'push'|'drag',ounces:number,speed:number,purse?:Purse){
   bounded(strength,1,30)
-  bounded(ounces,0,2147483647)
   bounded(speed,0,2147483647)
   if(!sizes.includes(size)||!['carry','lift','push','drag'].includes(mode)) throw Error('LOAD')
   entry(c,'capacity:rule')
@@ -44,6 +44,6 @@ export function loadLimit(c:Catalog,size:Size,strength:number,mode:'carry'|'lift
   const rates=modern?entry(c,'capacity:'+size).capacity:{carry:240*factor,haul:480*factor}
   if(!rates) throw Error('CAPACITY')
   const carry=rates.carry*strength,maximum=mode==='carry'?carry:rates.haul*strength
-  const allowed=ounces<=maximum
-  return {carry,maximum,allowed,speed:!allowed?0:ounces>carry&&(modern||mode!=='lift')?Math.min(5,speed):speed}
+  const allowed=!exceedsLoad(c,maximum,ounces,purse)
+  return {carry,maximum,allowed,speed:!allowed?0:exceedsLoad(c,carry,ounces,purse)&&(modern||mode!=='lift')?Math.min(5,speed):speed}
 }

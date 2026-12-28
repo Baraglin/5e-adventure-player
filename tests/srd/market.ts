@@ -1,15 +1,27 @@
+import {verifyCoins} from './coins.ts'
+import {verifyTransport} from './transport.ts'
 import assert from 'node:assert/strict'
 import {marketEvents,marketKeys,marketSpec,resolveSource} from '../../src/domain/srd/registry.ts'
 import type {Catalog} from '../../src/domain/srd/effects.ts'
 import {impactClosure} from './evidence.ts'
 
-export function verifyMarket({index,load}:Catalog){
+export function verifyMarket(c:Catalog,local=false){
+  const {index,load}=c
+  if(local){
+    verifyCoins(c,new Map(),new Map())
+    verifyTransport(c,new Map(),new Map())
+  }
   const [table]=index.progression.coins
   const rates=index.requires[table]
   assert.equal(rates.length,5)
   const affected=impactClosure(index,[rates[0]])
   for(const key of marketKeys){
     const ids=index.operations['market.'+key]
+    if(key==='passage'&&index.edition==='2014'){
+      assert.equal(ids,undefined)
+      assert.equal(index.events[marketEvents[key]],undefined)
+      continue
+    }
     assert(ids.length)
     assert.deepEqual(ids,index.events[marketEvents[key]])
     for(const id of ids){
