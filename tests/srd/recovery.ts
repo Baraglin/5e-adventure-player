@@ -12,18 +12,29 @@ import {verifyAmp} from './amp.ts'
 
 import {verifyStrikes} from './strikes.ts'
 import type {Edition} from '../../src/domain/srd/registry.ts'
+import {spellFixture} from './spellFixture.ts'
+import {verifyActions} from './actionsSuite.ts'
+import {verifyAreas} from './areasSuite.ts'
+import {verifyLegendary} from './legendarySuite.ts'
+import {verifySequences} from './sequencesSuite.ts'
+import {verifyTraits} from './traitsSuite.ts'
+const suites={actions:verifyActions,areas:verifyAreas,legendary:verifyLegendary,sequences:verifySequences,traits:verifyTraits}
 type Combat=ReturnType<typeof verifyStrikes>['witnesses']
 export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?:Witnesses){
-  assert(['casting','recovery','all','points','amp','weather','temporal','strikes'].includes(family))
+  assert([...Object.keys(suites),'casting','recovery','all','points','amp','weather','temporal','strikes'].includes(family))
 
   const c=openCatalog(edition)
 
   assert.throws(()=>c.load('../'))
   assert.throws(()=>character(c,edition==='2014'?'2024':'2014'),/EDITION/)
   const {index,load}=c
-  if(family==='strikes'){
+  if(family==='strikes'||Object.hasOwn(suites,family)){
     const lines=index.pages.flatMap(c.lines)
-    verifyStrikes(c,{lines})
+    if(family==='strikes'){verifyStrikes(c,{lines});return}
+    const maxima=family==='areas'||family==='traits'?new Map<string,number>():verifyStrikes(c,{lines}).maxima
+    const fixture=spellFixture(c)
+    suites[family as keyof typeof suites]({c,fixture,lines,maxima,verified:new Map(),cases:new Map()})
+    assert.deepEqual(fixture.base,fixture.before)
     return
   }
   if(family==='casting'){
