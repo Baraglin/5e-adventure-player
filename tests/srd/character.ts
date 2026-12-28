@@ -1,4 +1,4 @@
-import type {Witnesses} from './evidence.ts'
+import {WitnessLedger} from './evidence.ts'
 import {heal} from '../../src/domain/srd/healing.ts'
 import {challenge} from '../../src/domain/srd/challenge.ts'
 import {march,durationUnits} from '../../src/domain/srd/travel.ts'
@@ -8,7 +8,7 @@ import {character,spend,abilities,changeSlots,halflingReroll} from '../../src/do
 import type {Progression} from '../../src/domain/srd/character.ts'
 
 export function verifyCharacter(catalog:Parameters<typeof character>[0],raw:string){
-  const evidence:Witnesses=new Map()
+  const evidence=new WitnessLedger()
   const {index,load}=catalog
   const {edition,source}=index
   const get=(id:string)=>load(index.primary[id]).values[id]

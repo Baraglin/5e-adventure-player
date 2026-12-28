@@ -5,7 +5,7 @@ import {splashWater,douseElemental,contactHeat,burnObject,extinguish,heartProfil
 import {opportunity} from '../../src/domain/srd/combat.ts'
 import {type CombatSuite,attackFixture} from './combatSuite.ts'
 
-export function verifyTraits({c,lines,verified,fixture}:CombatSuite){
+export function verifyTraits({c,lines,verified,cases,fixture}:CombatSuite){
   const {boost,vitality,proofLife,dying,word,kill,index,edition,modern,get,spell,cond,base,before,sight,cmd,b,a,run,advance,next,permanent}=fixture
   const {defenses,source,move}=attackFixture()
   for(const id of index.category.creaturePart){
@@ -27,6 +27,7 @@ export function verifyTraits({c,lines,verified,fixture}:CombatSuite){
         deaf.units.a.effects.push({...permanent,kind:'condition',id:cond('Deafened')})
         assert(!hearStatement(c,deaf,0,'a',event).units.a.detectedLies)
         verified.set(id,'hearStatement')
+        cases.set(id,{family:'hearStatement',positive:['detect-lie', 'deduplicate'],negative:['truth', 'inaudible', 'deafened'],expected:['s1']})
       }
       if(!modern&&row.trait.kind==='evasive'){
         const hide={kind:'Hide',light:'dim',appropriate:true,observers:[{id:'b',passive:10,clear:false}],
@@ -51,6 +52,7 @@ export function verifyTraits({c,lines,verified,fixture}:CombatSuite){
         nextAttack(attack.get('a'),attack.get('b'),'b')
         assert(!attack.get('a').concealed)
         verified.set(id,'evasiveAction')
+        cases.set(id,{family:'evasiveAction',positive:['conceal', 'search-tie'],negative:['clear-view', 'noise'],expected:total})
       }
       if(modern&&row.trait.kind==='evasive'){
         const hide={kind:'Hide',light:'dim',outOfSight:true,cover:'total',fearVisible:false,advantage:false,disadvantage:false} as const
@@ -88,6 +90,7 @@ export function verifyTraits({c,lines,verified,fixture}:CombatSuite){
         assert(!attack.view('a').status.has('Invisible'))
         assert(!creature.units.a.hidden)
         verified.set(id,'evasiveAction')
+        cases.set(id,{family:'evasiveAction',positive:['hide-20'],negative:['hide-1', 'reused-bonus'],expected:{invisible:true}})
       }
       if(row.trait.kind==='rush'){
         const block=creature.units.a.statblock
@@ -128,6 +131,7 @@ export function verifyTraits({c,lines,verified,fixture}:CombatSuite){
           assert(opportunity(c,result.battle,observer,crossing))
         }else assert.throws(()=>locomotion(c,creature,0,'a',{...move(feet),destination:[-feet,0,0]}),/DIRECTION/)
         verified.set(id,'locomotion')
+        cases.set(id,{family:'locomotion',positive:['movement-limit'],negative:['excess-distance', 'difficult-terrain'],expected:feet})
       }
       if(row.trait.kind==='incorporeal'){
         const enter={...segment,objectPassage:'inside' as const}
@@ -149,6 +153,7 @@ export function verifyTraits({c,lines,verified,fixture}:CombatSuite){
         creature.units.b.size='Medium'
         const occupiedBy={id:'b',stop:false,relation:'hostile' as const}
         assert.equal(locomotion(c,creature,0,'a',{...segment,occupiedBy}).battle.spent,10)
+        cases.set(id,{family:'incorporeal',positive:['enter', 'exit', 'phase-damage'],negative:['missing-roll', 'ordinary-actor'],expected:{average:5,sides:10}})
       }
       if(row.trait.kind==='relentless'){
         const limit=new Map([['Boar',7],['Giant Boar',10],['Wereboar',14]]).get(get(String(row.data.parent)).name)!
@@ -170,6 +175,7 @@ export function verifyTraits({c,lines,verified,fixture}:CombatSuite){
         heavy.hit('a',limit+1,false)
         assert.equal(heavy.get('a').health.hp,0)
         assert.equal(heavy.get('a').relentlessSpent,undefined)
+        cases.set(id,{family:'relentless',positive:['threshold','short-rest','long-rest'],negative:['spent','over-threshold'],expected:limit})
       }
       if(row.trait.kind==='regeneration'){
         const text=lines.slice(...row.span).join(' ').toLowerCase()
@@ -241,6 +247,7 @@ export function verifyTraits({c,lines,verified,fixture}:CombatSuite){
         assert.throws(()=>locomotion(c,swarmed,0,'a',{...segment,occupiedBy}),/OCCUPIED/)
         assert.equal(run(creature,'Heal',[a]).units.a.health.hp,30)
         assert.equal(boost('False Life',{...vitality,proof:proofLife},creature,3).units.a.health.temporary,0)
+        cases.set(id,{family:'swarm',positive:['share-space'],negative:['narrow-opening', 'temporary-hp'],expected:{temporary:0}})
       }
       if(row.trait.kind==='ice'){
         for(const frozen of ['ice','snow'] as const){
@@ -414,6 +421,7 @@ export function verifyTraits({c,lines,verified,fixture}:CombatSuite){
         assert.throws(()=>planarRestoration(c,away,2,'b',{deathPlane:'other',destination}),/NO_RESTORATION/)
         assert(!f.units.b.restoration)
         verified.set(id,'planarRestoration')
+        cases.set(id,{family:'planarRestoration',positive:['home-death', 'away-return'],negative:['wrong-destination', 'repeat-settlement'],expected:plane})
       }
       if(row.trait.kind==='absorb'){
         const name=get(String(row.data.parent)).name
@@ -467,6 +475,7 @@ export function verifyTraits({c,lines,verified,fixture}:CombatSuite){
         assert.equal(step.units.b.health.hp,30)
         assert.equal(locomotion(c,creature,0,'a',{...segment,narrowInches:1}).battle.spent,5)
         verified.set(id,'locomotion')
+        cases.set(id,{family:'waterForm',positive:['one-inch', 'shared-space'],negative:['narrow-opening'],expected:{spent:5}})
       }
       if(row.trait.kind==='glide'||row.trait.kind==='tunnel'){
         const name=get(String(row.data.parent)).name
@@ -487,6 +496,7 @@ export function verifyTraits({c,lines,verified,fixture}:CombatSuite){
           assert(!creature.tunnels)
         }
         verified.set(id,'locomotion')
+        cases.set(id,{family:'burrow',positive:['earth', 'solid-rock'],negative:['excess-distance'],expected:{speed,glide}})
       }
       if(row.trait.kind==='fireForm'){
         creature.units.a.size='Large'

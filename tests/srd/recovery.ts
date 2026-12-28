@@ -1,3 +1,4 @@
+import {verifyItems} from './items.ts'
 import type {Witnesses} from './evidence.ts'
 import {verifyCastingEffects} from './verifyCastingEffects.ts'
 import {verifyRecoveryEffects} from './verifyRecoveryEffects.ts'
@@ -22,7 +23,7 @@ import {verifyTraits} from './traitsSuite.ts'
 const suites={actions:verifyActions,areas:verifyAreas,legendary:verifyLegendary,sequences:verifySequences,traits:verifyTraits}
 type Combat=ReturnType<typeof verifyStrikes>['witnesses']
 export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?:Witnesses){
-  assert([...Object.keys(suites),'crafting','casting','recovery','all','points','amp','weather','temporal','strikes'].includes(family))
+  assert([...Object.keys(suites),'items','crafting','casting','recovery','all','points','amp','weather','temporal','strikes'].includes(family))
 
   const c=openCatalog(edition)
 
@@ -36,6 +37,10 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
     const fixture=spellFixture(c)
     suites[family as keyof typeof suites]({c,fixture,lines,maxima,verified:new Map(),cases:new Map()})
     assert.deepEqual(fixture.base,fixture.before)
+    return
+  }
+  if(family==='items'){
+    assert.equal(verifyItems(c).size,52)
     return
   }
   if(family==='crafting'){

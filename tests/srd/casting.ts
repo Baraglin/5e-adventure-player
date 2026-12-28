@@ -18,6 +18,7 @@ export function verifyCasting(catalog:Parameters<typeof planCast>[0],cases:Witne
     Shield:{kind:'incoming',event:'magicMissile'},Counterspell:{kind:'cast',distance:60,visible:true,perceptibleComponent:true},
     'Feather Fall':{kind:'fall',distance:60,self:false,visible:true},
     'Hellish Rebuke':{kind:'damaged',distance:60,visible:true}}
+  const plans:Witnesses=new Map()
   const tested=new Set<string>()
   const reviewed=new Set<string>()
   let listEntries=0,rituals=0,blocked=0
@@ -84,14 +85,15 @@ export function verifyCasting(catalog:Parameters<typeof planCast>[0],cases:Witne
     const check={family:'casting-plan',positive:['timing','slot','concentration'],
       negative:['unavailable-action'],expected:{cost,rank}}
     cases.set(key,check)
-    const bySpell=cases.get(spell.id)??{family:'casting-plan',positive:[],negative:[],expected:{cost,rank}}
+    const bySpell=plans.get(spell.id)??{family:'casting-plan',positive:[],negative:[],expected:{cost,rank}}
     bySpell.positive.push(...check.positive.map(k=>key+'/'+k))
     bySpell.negative.push(...check.negative.map(k=>key+'/'+k))
-    cases.set(spell.id,bySpell)
+    plans.set(spell.id,bySpell)
     tested.add(key)
     tested.add(spell.id)
     listEntries++
   }
+  for(const [id,plan] of plans) cases.set(id,plan)
   if(modern){
     const key=index.names['phantasmal force'].find(k=>get(k).category==='spell')!
     assert.throws(()=>planCast(catalog,{classId:index.category.class[0],spell:key,ritual:false,access:'ready',slot:null},context),/SOURCE_REVIEW/)

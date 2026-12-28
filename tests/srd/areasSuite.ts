@@ -1,3 +1,4 @@
+import type {Witness} from './evidence.ts'
 import {controlCone,wakeFromBreath,repel,exhale} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {locomotion,frightfulPresence,recoverPools,Transition,project} from '../../src/domain/srd/effects.ts'
@@ -56,6 +57,7 @@ export function verifyAreas({c,lines,verified,cases,fixture}:CombatSuite){
   let breaths=0,repulsions=0,controls=0,slows=0
   for(const id of index.category.creaturePart){
     const row=get(id)
+    const modes:Witness[]=[]
     if(row.slowing){
       const text=lines.slice(...row.span).join(' ').split('Slowing Breath. ')[1]
       const [x,y]=text.match(/\d+/g)!.map(Number)
@@ -101,6 +103,7 @@ export function verifyAreas({c,lines,verified,cases,fixture}:CombatSuite){
         assert.equal(project(c,advance(own,60),'b').speed,30)
       }
       verified.set(id,'controlCone')
+      modes.push({family:'controlCone',positive:['slow',modern?'turn-expiration':'end-save'],negative:['reaction'],expected:{speed:15}})
       slows++
     }
     if(row.controlBreath){
@@ -167,6 +170,7 @@ export function verifyAreas({c,lines,verified,cases,fixture}:CombatSuite){
       start.units.b.position=[length+1,0,0]
       assert.throws(()=>use(9),/RESPONSES/)
       verified.set(id,'controlCone')
+      modes.push({family:'controlCone',positive:['incapacitate'],negative:['successful-save', 'missing-response'],expected:name})
       controls++
     }
     if(row.repulsion){
@@ -208,9 +212,16 @@ export function verifyAreas({c,lines,verified,cases,fixture}:CombatSuite){
       start.units.b.position=[length+1,0,0]
       assert.throws(()=>use(9),/RESPONSES/)
       verified.set(id,'repel')
+      modes.push({family:'repel',positive:['clear-push', 'blocked-push'],negative:['excess-distance', 'missing-response'],expected:{feet,prone:modern}})
       repulsions++
     }
-    if(!row.breath) continue
+    if(!row.breath){
+      if(modes.length){
+        assert.equal(modes.length,1)
+        cases.set(id,modes[0])
+      }
+      continue
+    }
     const text=lines.slice(...row.span).join(' ')
     const numbers=text.split('). ').slice(1).join(' ').match(/\d+/g)!.map(Number)
     const dc=Number(text.split('DC ')[1].match(/^\d+/)![0])
@@ -275,8 +286,16 @@ export function verifyAreas({c,lines,verified,cases,fixture}:CombatSuite){
       else assert.throws(()=>use(),/GRAPPLING/)
     }
     verified.set(id,'exhale')
-    cases.set(id,{family:'breath',positive:['failed-save','half-on-save','rest-and-recharge'],
+    modes.push({family:'breath',positive:['failed-save','half-on-save','rest-and-recharge'],
       negative:['missing-response','before-recharge'],expected:{count,sides,threshold:text.includes('(Recharge 6)')?6:5}})
+    if(modes.length===1) cases.set(id,modes[0])
+    else{
+      assert(!modern&&modes.length===2)
+      cases.set(id,{family:'breath-options',
+        positive:modes.flatMap(m=>m.positive.map(k=>m.family+'/'+k)),
+        negative:modes.flatMap(m=>m.negative.map(k=>m.family+'/'+k)),
+        expected:Object.fromEntries(modes.map(m=>[m.family,m.expected]))})
+    }
     breaths++
   }
   assert.equal(repulsions,4)

@@ -16,21 +16,21 @@
   },
   "evidence":{
     "columns":["registered","historical","witnessed","historicalWithCases","completeRows"],
-    "2014":[5668,1539,2362,1313,16],
-    "2024":[6480,1477,2363,1207,142],
+    "2014":[5668,1539,2408,1359,16],
+    "2024":[6480,1477,2448,1292,142],
     "scope":"No final denominator. Complete rows only for point costs, weather, class HP, scroll costs and trinkets. Other claims have no complete scope review. Werewolf 329.27 unresolved."
   },
-  "qualification":"npm run srd:impact -- --aggregate passed including strict typecheck, AMP, both SRD suites, reverse compilation, impact tests and local replay. Independent crafting passed for both editions. Prior independent actions, areas, legendary, sequences and traits suites passed for both editions. Four Chromium paths passed during integration.",
+  "qualification":"npm run srd:impact -- --aggregate passed including strict typecheck, AMP, both SRD suites, reverse compilation, impact tests and local replay. Independent items and crafting passed for both editions. Prior independent actions, areas, legendary, sequences and traits suites passed for both editions. Four Chromium paths passed during integration.",
   "localSamples":{
     "order":["before","after"],
     "moduleLines":{"effects":[2545,2421],"advance":[225,120],"compiler":[1518,1102],"effectsTests":[3566,904]},
     "buildMs":{"2014":[1327,873],"2024":[1326,776]},
     "srdTestSeconds":[12.037,14.737],
-    "aggregateSeconds":32.730,
-    "reuseSeconds":0.882,
+    "aggregateSeconds":36.869,
+    "reuseSeconds":1.697,
     "turnUsByEffectCount":{"counts":[0,8,64],"2014":[[108.57,257.78,856.89],[145.93,190.84,555.96]],"2024":[[86.73,167.61,522.12],[89.69,186.99,702.24]]},
     "limits":"Local samples with variable host load. Baseline uses the same workload driver against archived source. No causal speedup or production claim."
   },
-  "checkpoint":"73 additional historical cases linked, 18 additional printed rows confirmed. Unmapped historical claims 226 legacy and 270 revised.",
+  "checkpoint":"204 additional historical claims linked, 18 additional printed rows confirmed. Unmapped historical claims 180 legacy and 185 revised. Duplicate witness checks preserve 16 dual-mode legacy breath records.",
   "next":"Use the edition reconciliation matrices to address historical records without mapped positive and negative cases, then review remaining source obligations. Keep unrestricted expansion suspended."
 }

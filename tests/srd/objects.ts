@@ -31,17 +31,22 @@ export function verifyObjects(c:Catalog,verified:Map<string,string>,cases:Witnes
   const base={position:[0,0,0] as const,threshold:3,carriedOrWorn:false,flammable:false,
     material:'stone',kind:'fragile' as const,size:'Medium' as const}
   const substances=['cloth paper rope','crystal glass ice',edition==='2014'?'wood bone':'wood','stone','iron steel','mithral','adamantine']
-  for(const [i,group] of substances.entries()) for(const material of group.split(' ')){
-    const obj=objectProfile(c,{...base,material})
-    assert('armor' in obj)
-    assert.equal(obj.armor,11+i*2)
-    hurtObject(obj,2)
-    assert.equal(obj.hp,4)
-    hurtObject(obj,6)
-    assert.equal(obj.hp,0)
-    mark('object:ac:'+material,'objectProfile')
-    cases.set(progression['object:ac:'+material][0],{family:'object-ac',positive:['armor','threshold-hit'],
-      negative:['subthreshold-hit'],expected:11+i*2})
+  for(const [i,group] of substances.entries()){
+    const materials=group.split(' ')
+    const row=progression['object:ac:'+materials[0]][0]
+    for(const material of materials){
+      assert.deepEqual(progression['object:ac:'+material],[row])
+      const obj=objectProfile(c,{...base,material})
+      assert('armor' in obj)
+      assert.equal(obj.armor,11+i*2)
+      hurtObject(obj,2)
+      assert.equal(obj.hp,4)
+      hurtObject(obj,6)
+      assert.equal(obj.hp,0)
+      mark('object:ac:'+material,'objectProfile')
+    }
+    cases.set(row,{family:'object-ac',positive:materials.flatMap(m=>[m+'/armor',m+'/threshold-hit']),
+      negative:materials.map(m=>m+'/subthreshold-hit'),expected:11+i*2})
   }
   if(edition==='2024') assert.throws(()=>objectProfile(c,{...base,material:'bone'}))
   for(const [i,size] of sizes.slice(0,4).entries()){

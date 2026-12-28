@@ -1,4 +1,4 @@
-import type {Witnesses} from './evidence.ts'
+import {WitnessLedger} from './evidence.ts'
 import {studyBook,timedDose,potionEffects} from '../../src/domain/srd/items.ts'
 import {initiative} from '../../src/domain/srd/combat.ts'
 import {resistanceOption,consumeResistance,resist,evade,dawn} from '../../src/domain/srd/items.ts'
@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import {travelGear,attune,drink,wornEffects} from '../../src/domain/srd/items.ts'
 
 export function verifyItems(catalog:Parameters<typeof attune>[0]){
-  const evidence:Witnesses=new Map()
+  const evidence=new WitnessLedger()
   const {index}=catalog
   const {edition}=index
   const keys=Object.keys(index.items)
@@ -33,6 +33,11 @@ export function verifyItems(catalog:Parameters<typeof attune>[0]){
   assert.equal(travelGear(catalog,'a',[slippers],[],travelContext).spider,false)
   assert.equal(travelGear(catalog,'a',[slippers],[slippers],travelContext).spider,true)
   assert.equal(travelGear(catalog,'a',[slippers],[slippers],{...travelContext,slippery:true}).spider,false)
+  for(const [entry,property,value] of [[boots,'silent',true],[fins,'swimSpeed',40],[goggles,'darkvision',60]] as const){
+    assert.equal(travelGear(catalog,'a',[entry],[],travelContext)[property],value)
+    evidence.set(entry.item,{family:'travelGear',positive:[property],negative:['invalid-bond'],expected:value})
+  }
+  evidence.set(slippers.item,{family:'travelGear',positive:['bonded-climb'],negative:['unbound','slippery'],expected:true})
   const scores={Strength:11,Dexterity:12,Constitution:13,Intelligence:14,Wisdom:15,Charisma:16}
   const ring=id('ring of protection')
   const cloak=id('cloak of protection')
@@ -44,6 +49,7 @@ export function verifyItems(catalog:Parameters<typeof attune>[0]){
   assert.equal(wear(null,index.category.armor[12]).acBonus,0)
   assert.equal(wear(index.category.armor[0],null).acBonus,0)
   assert.throws(()=>wornEffects(catalog,bound,'a',[{instance:bracers}],scores),/EQUIPMENT/)
+  evidence.set(bracers,{family:'wornEffects',positive:['unarmored'],negative:['shield','armor','unknown-equipment'],expected:2})
   const one=attune(catalog,[],equip(ring))
   const two=attune(catalog,one,equip(cloak))
   const three=attune(catalog,two,equip(belt))
@@ -53,6 +59,11 @@ export function verifyItems(catalog:Parameters<typeof attune>[0]){
   assert.throws(()=>attune(catalog,one,{...equip(cloak),rest:{...rest,uninterrupted:false}}),/ATTUNEMENT/)
   assert.equal(attune(catalog,one,equip(ring,ring,'b'))[0].owner,'b')
   assert.equal(one[0].owner,'a')
+  for(const instance of [ring,cloak]){
+    assert.deepEqual(wornEffects(catalog,three,'a',[{instance}],scores),{effective:scores,acBonus:1,saveBonus:1})
+    assert.throws(()=>wornEffects(catalog,[],'a',[{instance}],scores),/NOT_BOUND/)
+    evidence.set(instance,{family:'wornEffects',positive:['ac-and-save','stack-distinct'],negative:['unbound'],expected:1})
+  }
   for(const minutes of [1439,1440,1441])
     assert.equal(attune(catalog,one,{kind:'distance',instance:ring,continuousMinutesBeyond100Feet:minutes}).length,minutes<1440?1:0)
   assert.deepEqual(attune(catalog,three,{kind:'death',owner:'a'}),[])
@@ -73,12 +84,14 @@ export function verifyItems(catalog:Parameters<typeof attune>[0]){
     ['headband of intellect','Intelligence']] as const){
     const instance=id(name)
     const bonds=attune(catalog,[],equip(instance))
+    evidence.set(instance,{family:'wornEffects',positive:['raise-score'],negative:['equal-score','higher-score'],expected:{ability,floor:19}})
     for(const n of [10,19,21]){
       const current={...scores,[ability]:n}
       assert.deepEqual(wornEffects(catalog,bonds,'a',[{instance}],current).effective,
         {...scores,[ability]:n===10?19:n})
     }
   }
+  evidence.set(belt,{family:'wornEffects',positive:['six-giant-forms'],negative:['higher-score'],expected:[21,23,23,25,27,29]})
   const item=id(edition==='2014'?'potion of healing':'potions of healing')
   assert.throws(()=>attune(catalog,[],equip(item)),/BOND/)
   const health={status:'dying' as const,maximum:100,hp:0,temporary:1,successes:1,failures:2}
@@ -98,6 +111,7 @@ export function verifyItems(catalog:Parameters<typeof attune>[0]){
     assert.throws(()=>drink(catalog,{...dose,quantity:0}),/RANGE/)
     assert.throws(()=>drink(catalog,dose,{id:'use',edition,faces:[5]}),/ROLL_BINDING/)
   }
+  evidence.set(item,{family:'drink',positive:['minimum','maximum','revive'],negative:['empty','wrong-action','bad-face'],expected:[2,4,8,10]})
   const types=['Acid','Cold','Fire','Force','Lightning','Necrotic','Poison','Psychic','Radiant','Thunder']
   const gems=['Pearl','Tourmaline','Garnet','Sapphire','Citrine','Jet','Amethyst','Jade','Topaz','Spinel']
   for(const form of ['ring','armor','potion']){
@@ -144,6 +158,7 @@ export function verifyItems(catalog:Parameters<typeof attune>[0]){
     assert.equal(result.ring.charges,[1,1,2,2,3,3][n-1])
     assert.throws(()=>dawn(catalog,result.ring,1,'d'),/RANGE/)
   }
+  evidence.set(evasion,{family:'evade',positive:['reaction','dawn'],negative:['spent','successful-save','empty','duplicate-dawn'],expected:[1,1,2,2,3,3]})
   const action=edition==='2014'?'action' as const:'bonus' as const
   const dose={action,now:0,quantity:1,item:id('potion of water breathing')}
   const water=timedDose(catalog,dose)
@@ -162,6 +177,9 @@ export function verifyItems(catalog:Parameters<typeof attune>[0]){
     assert.equal(potionEffects(catalog,effects,3599,30,30).strength,30)
     assert.equal(potionEffects(catalog,effects,3600,10,30).strength,10)
   }
+  evidence.set(dose.item,{family:'timedDose',positive:['water-breathing'],negative:['expiration'],expected:duration})
+  evidence.set(id('potion of climbing'),{family:'timedDose',positive:['speed','advantage'],negative:['expiration'],expected:3600})
+  evidence.set(id('potion of giant strength'),{family:'timedDose',positive:['six-giant-forms'],negative:['higher-score','expiration'],expected:3600})
   for(const [title,ability] of Object.entries({
     'manual of bodily health':'Constitution','manual of gainful exercise':'Strength',
     'manual of quickness of action':'Dexterity','tome of clear thought':'Intelligence',
@@ -178,6 +196,7 @@ export function verifyItems(catalog:Parameters<typeof attune>[0]){
     assert.throws(()=>studyBook(catalog,{...log,periods:[[0,1440],[7201,8641]]},10,20,century),/RANGE/)
     assert.throws(()=>studyBook(catalog,{...log,periods:[[0,1440],[1439,2879]]},10,20,century),/RANGE/)
     assert.throws(()=>attune(catalog,[],equip(book)),/BOND/)
+    evidence.set(book,{family:'studyBook',positive:['48-hours','century','cap'],negative:['duration','overlap','unavailable'],expected:{ability,maximum:edition==='2014'?22:20}})
   }
   return evidence
 }
