@@ -1,3 +1,4 @@
+import {actionSpec} from './registry.ts'
 import {admit} from './admission.ts'
 import {project,pure,unit,protectedFrom} from './projection.ts'
 export {project,pure,unit,protectedFrom} from './projection.ts'
@@ -735,15 +736,16 @@ export function legendaryCost(t:Transition,actor:string,option:string,inLair:boo
   const slot=actors.find(x=>x.id===actor)
   const ids=c.index.progression['legendary:'+u.statblock]
   const row=resolveSource(c.index,c.index.edition,option,c.load)
-  if(!slot||slot.surprised||!u.statblock||ids?.length!==1||!row.legendary||row.data.parent!==u.statblock||
+  const spec=actionSpec(row,u.statblock,'legendary')
+  if(!slot||slot.surprised||!u.statblock||ids?.length!==1||!spec||
     typeof inLair!=='boolean'||actors[current].id===actor||t.view(actor).status.incapacitated||
     u.legendary?.round===round&&u.legendary.turn===current) throw Error('LEGENDARY_WINDOW')
   const budget=resolveSource(c.index,c.index.edition,ids[0],c.load)
   const maximum=Number(inLair?budget.data.lair:budget.data.uses)
-  const spent=bounded(u.legendary?.spent??0,0,maximum)+row.legendary.cost
+  const spent=bounded(u.legendary?.spent??0,0,maximum)+spec.cost
   if(spent>maximum) throw Error('LEGENDARY_COST')
   u.legendary={spent,round,turn:current}
-  return row.legendary
+  return spec
 }
 
 export function legendaryAttack(c:Catalog,f:Frame,revision:number,sight:Sight,
@@ -1187,8 +1189,8 @@ export function changeShape(c:Catalog,f:Frame,revision:number,actor:string,actio
   const t=new Transition(c,f,revision)
   const u=t.get(actor)
   const row=resolveSource(c.index,c.index.edition,action,c.load)
-  const spec=row.shape
-  if(!spec||row.data.parent!==u.statblock) throw Error('SHAPE_BINDING')
+  const spec=actionSpec(row,u.statblock,'shape')
+  if(!spec) throw Error('SHAPE_BINDING')
   t.action(actor,spec.cost)
   if(choice.kind==='return'){
     u.form=spec.original
@@ -1218,7 +1220,7 @@ export function changeShape(c:Catalog,f:Frame,revision:number,actor:string,actio
 export function deathlessAgility(c:Catalog,f:Frame,revision:number,actor:string,action:string,effect:'Dash'|'Disengage'){
   const t=new Transition(c,f,revision)
   const row=resolveSource(c.index,'2024',action,c.load)
-  if(!row.agility||row.data.parent!==t.get(actor).statblock||!['Dash','Disengage'].includes(effect)) throw Error('AGILITY')
+  if(!actionSpec(row,t.get(actor).statblock,'agility')||!['Dash','Disengage'].includes(effect)) throw Error('AGILITY')
   const {status,speed}=t.view(actor)
   t.frame.battle=turn(c,f.battle,{actor,speed,incapacitated:status.incapacitated},{kind:'act',effect,cost:'bonus',bonusGranted:true})
   return t.frame
@@ -1256,14 +1258,14 @@ function teleportIn(t:Transition,actor:string,action:string,destination:Point,
   const c=t.catalog
   const u=t.get(actor)
   const row=resolveSource(c.index,c.index.edition,action,c.load)
-  const spec=row.teleport
+  const spec=actionSpec(row,u.statblock,'teleport')
   const {status}=t.view(actor)
   const target=ally?ally.target:actor
   const subject=t.get(target)
   if(ally&&(!spec?.willingDemonReach||ally.willing!==true||actor===target||!subject.statblock||
     subject.health.status==='dead'||distance(u.position,subject.position)>spec.willingDemonReach||
     !resolveSource(c.index,c.index.edition,subject.statblock,c.load).creature?.demon)) throw Error('TELEPORT_ALLY')
-  if(!spec||!u.statblock||row.data.parent!==u.statblock||status.incapacitated) throw Error('TELEPORT')
+  if(!spec||!u.statblock||status.incapacitated) throw Error('TELEPORT')
   checkDestination(t,actor,target,destination,spec.range,space)
   if(spec.cost==='legendary') legendaryCost(t,actor,action,false)
   else t.action(actor,spec.cost)
@@ -1996,8 +1998,8 @@ export function frightfulPresence(c:Catalog,f:Frame,revision:number,owner:string
   const t=new Transition(c,f,revision)
   const actor=t.get(owner)
   const row=resolveSource(c.index,'2014',source,c.load)
-  const spec=row.presence
-  if(!spec||row.data.parent!==actor.statblock||choices.size>f.battle.actors.length) throw Error('PRESENCE')
+  const spec=actionSpec(row,actor.statblock,'presence')
+  if(!spec||choices.size>f.battle.actors.length) throw Error('PRESENCE')
   if(multi===undefined) t.action(owner,'action')
   else{
     if(f.series||!actor.statblock||resolveSource(c.index,'2014',multi,c.load).openingPresence!==source)

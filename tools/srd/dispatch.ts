@@ -1,4 +1,4 @@
-import {supportBinding} from '../../src/domain/srd/registry.ts'
+import {actionEvents,actionKeys,actionSpec,supportBinding} from '../../src/domain/srd/registry.ts'
 import assert from 'node:assert/strict'
 import type {SourceIndex,SourceRow,Capability,Index} from '../../src/domain/srd/registry.ts'
 
@@ -27,12 +27,21 @@ export function linkSource(index:SourceIndex,row:SourceRow){
   if(row.casting?.cantrip) bind({op:'cantrip'},'cantrip.resolve')
   if(row.strike) bind({op:'strike'},'attack.request')
   if(row.multi) bind({op:'series'},'series.request')
+  if(row.category==='creaturePart'){
+    for(const key of actionKeys){
+      if(row[key]===undefined) continue
+      const owner=row.data.parent
+      assert(typeof owner==='string'&&Object.hasOwn(index.primary,owner))
+      assert(actionSpec(row,owner,key)!==undefined)
+      bind({op:`action.${key}`},actionEvents[key])
+    }
+  }
   const strike=row.strike
   const required=new Set([
     ...row.multi?.flat()??[],...row.alternateSeries??[],row.extraBlade,row.followOnHit,
     row.breathSwap?.action,row.strikeSwap?.action,row.openingPresence,row.repeat?.attack,
     row.teleport?.bite,row.legendary?.attack,row.legendary?.skill,row.legendary?.wing?.prone,
-    row.presence?.condition,row.controlBreath?.condition,row.repulsion?.prone,
+    row.presence?.condition,row.controlBreath?.first,row.controlBreath?.prone,row.controlBreath?.condition,row.repulsion?.prone,
     strike?.requiresProne,strike?.followBite,strike?.grapple?.condition,strike?.grapple?.restrained,
     strike?.venom?.condition,strike?.poisonRider?.condition,
     ...(strike?.timed?.kind==='condition'?strike.timed.ids:[]),

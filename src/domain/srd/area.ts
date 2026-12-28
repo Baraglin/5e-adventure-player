@@ -1,3 +1,4 @@
+import {actionSpec} from './registry.ts'
 import {beginSeries} from './strikes.ts'
 import {freeCast} from './rays.ts'
 import {character} from './character.ts'
@@ -59,8 +60,8 @@ export function exhale(c:Catalog,f:Frame,revision:number,actor:string,action:str
   const t=new Transition(c,f,revision)
   const owner=t.get(actor)
   const row=resolveSource(c.index,c.index.edition,action,c.load)
-  const spec=row.breath
-  if(!spec||row.data.parent!==owner.statblock||owner.discharged) throw Error('BREATH')
+  const spec=actionSpec(row,owner.statblock,'breath')
+  if(!spec||owner.discharged) throw Error('BREATH')
   if(spec.requiresFreeJaws&&Object.values(f.units).some(u=>u.effects.some(e=>
     e.kind==='condition'&&e.owner===actor&&e.hold))) throw Error('GRAPPLING')
   payBreath(t,actor,action,choice)
@@ -387,11 +388,11 @@ export function saveHit(c:Catalog,f:Frame,revision:number,actor:string,action:st
   sight:Sight,response:Response,damage?:Evidence){
   const t=new Transition(c,f,revision)
   const row=resolveSource(c.index,'2024',action,c.load)
-  const spec=row.saveHit
   const caster=t.get(actor),victim=t.get(target)
+  const spec=actionSpec(row,caster.statblock,'saveHit')
   const range=distance(caster.position,victim.position)
   const status=t.view(target).status
-  if(!spec||row.data.parent!==caster.statblock||actor===target||victim.health.status==='dead'||
+  if(!spec||actor===target||victim.health.status==='dead'||
     !sight.clear(caster.position,victim.position)) throw Error('SAVE_TARGET')
   if(spec.kind==='trample'&&(range>5||!status.has('Prone'))||
     spec.kind==='pummel'&&(!status.has('Grappled')||!victim.effects.some(e=>
@@ -407,11 +408,11 @@ export function deathGlare(c:Catalog,f:Frame,revision:number,actor:string,action
   sight:Sight,response:Response,damage?:Evidence){
   const t=new Transition(c,f,revision)
   const row=resolveSource(c.index,c.index.edition,action,c.load)
-  const spec=row.glare
   const hag=t.get(actor),victim=t.get(target)
+  const spec=actionSpec(row,hag.statblock,'glare')
   const slot=f.battle.actors.find(a=>a.id===target)
   const status=t.view(target).status
-  if(!spec||!slot||row.data.parent!==hag.statblock||actor===target||victim.health.status==='dead'||
+  if(!spec||!slot||actor===target||victim.health.status==='dead'||
     !status.has('Frightened')||distance(hag.position,victim.position)>spec.range||
     t.view(actor).status.has('Blinded')||!sight.visible(actor,victim.position,target)||
     !sight.clear(hag.position,victim.position)) throw Error('GLARE_TARGET')
@@ -451,9 +452,9 @@ export function holyBurst(c:Catalog,f:Frame,revision:number,actor:string,action:
   world:Pick<Sight,'visible'|'clear'>&{enemy:(actor:string,target:string)=>boolean},responses:ReadonlyMap<string,Response>,damage?:Evidence,start?:string){
   const t=new Transition(c,f,revision)
   const row=resolveSource(c.index,'2024',action,c.load)
-  const spec=row.holyBurst
   const u=t.get(actor)
-  if(!spec||row.data.parent!==u.statblock||distance(u.position,center)>spec.range||
+  const spec=actionSpec(row,u.statblock,'holyBurst')
+  if(!spec||distance(u.position,center)>spec.range||
     t.view(actor).status.has('Blinded')||!world.visible(actor,center)) throw Error('HOLY_BURST')
   if(start!==undefined){
     if(f.series) throw Error('SERIES')
@@ -609,8 +610,8 @@ export function controlCone(c:Catalog,f:Frame,revision:number,actor:string,actio
   const t=new Transition(c,f,revision)
   const owner=t.get(actor)
   const row=resolveSource(c.index,c.index.edition,action,c.load)
-  const spec=row.controlBreath??row.slowing
-  if(!spec||row.data.parent!==owner.statblock||row.breath&&owner.discharged) throw Error('CONTROL_BREATH')
+  const spec=actionSpec(row,owner.statblock,'controlBreath')??actionSpec(row,owner.statblock,'slowing')
+  if(!spec||row.breath&&owner.discharged) throw Error('CONTROL_BREATH')
   payBreath(t,actor,action,choice)
   if(row.breath) owner.discharged=action
   const contains=directional(owner.position,aim,{length:spec.length,width:null},clear)
@@ -639,8 +640,8 @@ export function repel(c:Catalog,f:Frame,revision:number,actor:string,action:stri
   const t=new Transition(c,f,revision)
   const owner=t.get(actor)
   const row=resolveSource(c.index,c.index.edition,action,c.load)
-  const spec=row.repulsion
-  if(!spec||row.data.parent!==owner.statblock||row.breath&&owner.discharged) throw Error('REPULSION')
+  const spec=actionSpec(row,owner.statblock,'repulsion')
+  if(!spec||row.breath&&owner.discharged) throw Error('REPULSION')
   payBreath(t,actor,action,choice)
   if(row.breath) owner.discharged=action
   const contains=directional(owner.position,aim,{length:spec.length,width:null},world.clear)

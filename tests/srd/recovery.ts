@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {openCatalog,hash} from '../../tools/srd/catalog.ts'
 import {character} from '../../src/domain/srd/character.ts'
-import {resolveSource} from '../../src/domain/srd/registry.ts'
+import {actionSpec,actionKeys,actionEvents,resolveSource} from '../../src/domain/srd/registry.ts'
 import {verifyWeather} from './weather.ts'
 import {verifyAmp} from './amp.ts'
 
@@ -100,6 +100,22 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
   for(const id of Object.keys(index.recharge)) assert(index.events['turn.start'].includes(id))
   for(const owner of Object.keys(index.passive.reactive))
     assert(index.events['turn.end'].includes(index.passive.reactive[owner]!))
+  const options=new Map<string,string[]>()
+  for(const key of actionKeys){
+    const op='action.'+key,event=actionEvents[key]
+    const ids=index.operations[op]??[]
+    assert.deepEqual(index.events[event]??[],ids)
+    for(const id of ids){
+      const row=resolveSource(index,edition,id,load)
+      const parent=String(row.data.parent)
+      assert.equal(resolveSource(index,edition,parent,load).category,'statblock')
+      assert(actionSpec(row,parent,key))
+      assert.equal(actionSpec(row,id,key),undefined)
+      const list=options.get(id)??[]
+      list.push(key)
+      options.set(id,list)
+    }
+  }
   const api=character(c,edition)
   if(family==='all'||family==='temporal') verifyBoundary(c)
   if(family==='temporal') return
@@ -158,6 +174,8 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
     const hit=combat.get(id)??rowsTested.get(id)
     const source=resolveSource(index,edition,id,load)
     assert.deepEqual(source.location,location)
+    const actions=options.get(id)??[]
+    if(category==='creaturePart') assert.deepEqual(actions,actionKeys.filter(k=>source[k]!==undefined))
     const expectation=row?{family:'pointBuy',positive:['cost-and-balance'],negative:['over-budget'],expected:row}:
       forecast?{family:'weather',positive:['stage-at-delay'],negative:['pending-conflict'],expected:source.data.cells}:hit
     const cases=(keys:string[])=>keys.map(key=>edition+'/'+id+'/'+key)
@@ -216,7 +234,7 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
       findings.push('publisher-werewolf-bite-form')
     }
     return {id,category,location,findings,span:source.span,historical:{verified,handlers,tests,dependencies},
-      registration:true,indexed:true,evidence,required:index.requires[id]??[],bindings:index.spells[id]??index.items[id]??source.trait??source.strike??source.multi??null,
+      registration:true,indexed:true,evidence,actions,required:index.requires[id]??[],bindings:index.spells[id]??index.items[id]??source.trait??source.strike??source.multi??null,
       complete,decision:complete?'printed-pair-reconciled-and-tested':evidence?'behavior-tested-awaiting-scope-review':
         verified?'historical-suite-lacks-reviewed-obligation-map':'unreviewed',
       review}

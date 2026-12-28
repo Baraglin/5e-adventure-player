@@ -254,7 +254,21 @@ export type SpellBinding=
   | {op:'teleportSelf'|'revive'|'reaction'}
 // Parameter payloads stay in their typed source partition or primitive record.
 // Contextual source links never imply a mandatory evaluation dependency.
-export type Capability=Declaration|SpellBinding|
+// Keys select structured parameters in the immutable source partition.
+// Compound legacy actions can grant more than one operation on the same ID.
+export const actionEvents={
+  breath:'breath.damage',controlBreath:'breath.control',slowing:'breath.slow',repulsion:'breath.repel',
+  shape:'form.change',teleport:'position.teleport',presence:'fear.request',saveHit:'save.attack',
+  glare:'glare.request',holyBurst:'burst.holy',legendary:'legendary.request',agility:'agility.request'
+} as const satisfies Partial<Record<keyof SourceRow,string>>
+export type ActionKey=keyof typeof actionEvents
+export const actionKeys=Object.freeze(Object.keys(actionEvents) as ActionKey[])
+export function actionSpec<K extends ActionKey>(row:SourceRow,owner:string|undefined,key:K):SourceRow[K]|undefined{
+  if(!owner||row.category!=='creaturePart'||row.data.parent!==owner||!Object.hasOwn(actionEvents,key)) return
+  return row[key]
+}
+
+export type Capability=Declaration|SpellBinding|{op:`action.${ActionKey}`}|
   {op:'strike'|'series'|'regeneration'|'reactive'|'recharge'|'pointBuy'|'forecast'|'cantrip'|'planCast'}|
   {op:`trait.${Trait['kind']}`|`item.${ItemRule['kind']}`}
 export type SourceIndex = {
