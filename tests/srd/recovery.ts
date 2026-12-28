@@ -4,7 +4,7 @@ import {verifySorcery} from './sorcery.ts'
 import {verifyStyles,armedPlayer} from './styles.ts'
 import {verifyMasteries} from './mastery.ts'
 import {verifyFighter} from './fighter.ts'
-import {WitnessLedger} from './evidence.ts'
+import {WitnessLedger,impactClosure,evidenceIndex} from './evidence.ts'
 import {verifyItems} from './items.ts'
 import type {Witnesses} from './evidence.ts'
 import {verifyCastingEffects} from './verifyCastingEffects.ts'
@@ -167,6 +167,7 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
   assert(rowsTested,'Run the aggregate gate to reconcile complete evidence')
   const pages=second.toString().split('\f').map(page=>page.replace(/\s+/gu,' '))
   const lines=index.pages.flatMap(c.lines)
+  const dispatch=evidenceIndex(index)
   const matrix=claims.map(({id,category,location,verified,handlers,tests,dependencies})=>{
     assert(Object.hasOwn(index.primary,id))
     const row=reviewed.get(id)
@@ -227,24 +228,49 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
     const complete=review==='pair-confirmed'&&!!evidence?.positive.length&&!!evidence.negative.length
     const findings=complete?[]:evidence?['review-remaining-clauses-and-dependencies']:
       verified?['missing-positive-negative-case-map']:['classify-source-obligations']
-    if(index.reviewSpells[id]) findings.push('publisher-list-conflict')
+    if(index.reviewSpells[id]||category==='spellListRow'&&index.reviewSpells[String(source.data.spell)])
+      findings.push('publisher-list-conflict')
+    if(source.creature){
+      if(Object.values(source.creature.saves).includes(null)) findings.push('publisher-unsigned-save')
+      if((source.data.rating as {review?:boolean}|undefined)?.review) findings.push('publisher-xp-conflict')
+    }
     if(edition==='2014'&&id==='b7b2ffea41d731323715df98'){
       assert.deepEqual(location,[329,27])
       assert(!source.multi)
       findings.push('publisher-werewolf-bite-form')
     }
-    return {id,category,location,findings,span:source.span,historical:{verified,handlers,tests,dependencies},
+    const link=dispatch(id)
+    // Case identifiers and expectations live once under evidence.
+    const obligation=evidence?{
+      id:edition+'/'+id+'/'+evidence.family,
+      scope:complete?'printed-row':'tested-behavior-only',
+      status:'exercised'
+    }:null
+    return {id,category,location,findings,link,obligation,span:source.span,historical:{verified,handlers,tests,dependencies},
       registration:true,indexed:true,evidence,actions,required:index.requires[id]??[],bindings:index.spells[id]??index.items[id]??source.trait??source.strike??source.multi??null,
       complete,decision:complete?'printed-pair-reconciled-and-tested':evidence?'behavior-tested-awaiting-scope-review':
         verified?'historical-suite-lacks-reviewed-obligation-map':'unreviewed',
       review}
   })
+  // Propagate publisher findings to consumers, without confusing a contextual
+  // citation with a prerequisite or changing the frozen historical decisions.
+  const conflicts=matrix.filter(x=>x.findings.some(f=>f.startsWith('publisher-'))).map(x=>x.id)
+  assert.equal(conflicts.length,edition==='2014'?1:10)
+  const blocked=impactClosure(index,conflicts)
+  for(const record of matrix){
+    if(!blocked.has(record.id)) continue
+    if(!conflicts.includes(record.id)) record.findings.push('publisher-conflict-in-required-dependency')
+    assert(!record.complete,'blocked record counted as complete: '+record.id)
+  }
   const tested=matrix.filter(x=>x.evidence)
   assert.equal(tested.length,combat.size+weather.size+reviewed.size+rowsTested.size)
   assert(tested.every(x=>x.evidence!.positive.length&&x.evidence!.negative.length))
   const historical=claims.filter(x=>x.verified).length
   assert.equal(historical,edition==='2014'?1539:1477)
   const summary={historical,registered:matrix.length,indexed:matrix.length,
+    directConflicts:conflicts.length,dependentConflicts:blocked.size-conflicts.length,
+    operationIndexed:matrix.filter(x=>x.link.operations.length).length,
+    semanticRows:matrix.filter(x=>x.review==='pair-confirmed').length,
     witnessed:tested.length,claimsWithCases:tested.filter(x=>x.historical.verified).length,
     verifiedRows:matrix.filter(x=>x.complete).length}
   assert.equal(summary.claimsWithCases,historical,'Historical case mapping lost')

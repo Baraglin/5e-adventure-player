@@ -8,13 +8,15 @@
     "AUD-003":"indexed deadlines, consumables, start recovery, recharge, end saves, retained bounded roster refresh",
     "AUD-004":"source IDs and typed spell, class, resistance, trait, skill and condition tags, compiled mastery and cantrip enums retained",
     "AUD-005":"partial, independent family commands, compiler and fixture separation, large residual aggregate functions",
-    "AUD-006":"partial, all historical IDs and reports locked with explicit decisions, outstanding obligation maps and scope reviews",
+    "AUD-006":"all historical IDs have locked baseline reports and explicit scoped evidence. Remaining full-rule reviews stay open",
     "AUD-007":"partial, selective expiry, focus owner invalidation and turn budget resets, cross-unit invalidation remains conservative",
     "AUD-008":"strict ES2024 typecheck on Node 24.22.3 npm 11.19.1 passed",
     "AUD-009":"local partition, derive, combat, turn and effect workloads only",
     "AUD-010":"local source, revision, artifact and operation pins checked at loader and settlement"
   },
   "evidence":{
+    "directPublisherConflictRecords":{"2014":1,"2024":10},
+    "operationIndexed":{"2014":1444,"2024":1339},
     "columns":["registered","historical","witnessed","historicalWithCases","completeRows"],
     "2014":[5668,1539,2588,1539,32],
     "2024":[6480,1477,2633,1477,170],
@@ -27,8 +29,8 @@
     "buildMs":{"2014":[1327,873],"2024":[1326,776]},
     "srdTestSeconds":[12.037,14.737],
     "familySeconds":{"compile-items":1.375,"compile-tables":1.130},
-    "aggregateSeconds":27.999,
-    "reuseSeconds":0.832,
+    "aggregateSeconds":36.291,
+    "reuseSeconds":1.635,
     "focusExpiryUs":{"baseline":"b006d9c","actors":[2,16,64],"2014":[[64.55,1135.25,2785.78],[56.17,559.32,2206.53]],"2024":[[75.44,543.68,2476.43],[129.30,821.95,2616.33]]},
     "turnUsByEffectCount":{"counts":[0,8,64],"2014":[[108.57,257.78,856.89],[145.93,190.84,555.96]],"2024":[[86.73,167.61,522.12],[89.69,186.99,702.24]]},
     "limits":"Local samples with variable host load. Baseline uses the same workload driver against archived source. No causal speedup or production claim."

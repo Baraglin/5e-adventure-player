@@ -1,4 +1,4 @@
-import {WitnessLedger} from './evidence.ts'
+import {WitnessLedger,impactClosure} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {impact} from '../../tools/srd/impact.ts'
 const a={'tests/srd/temporal.ts':'old',node:'24', 'src/domain/srd/registry.ts':'old'}
@@ -16,3 +16,9 @@ assert.equal(ledger.get('one'),check)
 for(const negative of [[],['eligible'],[' ']])
   assert.throws(()=>ledger.set('two',{...check,negative}),/INVALID_WITNESS/)
 assert.equal(ledger.size,1)
+
+const graph={primary:{a:'x',b:'x',c:'y',d:'z'},consumers:{a:['b'],b:['c'],c:['a']}}
+assert.deepEqual([...impactClosure(graph,['a','a'])],['a','b','c'])
+assert.deepEqual([...impactClosure(graph,['d'])],['d'])
+assert.throws(()=>impactClosure(graph,['constructor']),/UNKNOWN_DEPENDENCY/)
+assert.throws(()=>impactClosure({...graph,consumers:{a:['missing']}},['a']),/UNKNOWN_DEPENDENCY/)
