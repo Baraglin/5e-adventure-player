@@ -31,4 +31,30 @@ export function verifyBoundary(c:Catalog){
   assert.deepEqual(result,run(true))
   assert.throws(()=>new Transition(c,f,0).advance(10,true,undefined,[null]),/END_SAVES/)
   assert.deepEqual(f,original)
+
+  // Identical spell instances on different owners must expire independently.
+  const linked=duel(c)
+  for(const [actor,u] of Object.entries(linked.units)){
+    u.focus={source:c.index.source,effect:'shared',expiresAt:actor==='a'?5:10}
+    u.effects=['a','b'].map(owner=>({...speed(owner,{kind:'time',at:60}),owner,focus:'shared'}))
+  }
+  const staged=new Transition(c,linked,0)
+  staged.advance(5,false)
+  for(const actor of ['a','b']){
+    assert.deepEqual(staged.get(actor).effects.map(e=>e.owner),['b'])
+    assert.equal(staged.view(actor).speed,40)
+    assert.equal(linked.units[actor].effects.length,2)
+  }
+  const resumed=new Transition(c,staged.frame,1)
+  resumed.advance(10,false)
+  const simultaneous=new Transition(c,linked,0)
+  simultaneous.advance(10,false)
+  for(const actor of ['a','b']){
+    assert.equal(resumed.view(actor).speed,30)
+    assert.deepEqual(resumed.get(actor),simultaneous.get(actor))
+  }
+  assert.throws(()=>new Transition(c,linked,1),/STALE/)
+  assert.throws(()=>new Transition(c,linked,0,'a'),/NO_BURST/)
+  assert.throws(()=>new Transition(c,linked,0,undefined,'b'),/NO_RESTORATION/)
+  assert.throws(()=>new Transition(c,linked,0,undefined,undefined,true),/NO_CONTACT/)
 }

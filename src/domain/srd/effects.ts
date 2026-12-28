@@ -1,20 +1,23 @@
+import {admit} from './admission.ts'
+import {project,pure,unit,protectedFrom} from './projection.ts'
+export {project,pure,unit,protectedFrom} from './projection.ts'
 import {distance} from './distance.ts'
 export {distance} from './distance.ts'
-import {temporal,recordDeath,tick,restoredHealth,aidBonus,adjustAid,fearImmunity} from './temporal.ts'
+import {applyFocus,temporal,recordDeath,tick,restoredHealth,aidBonus,adjustAid,fearImmunity} from './temporal.ts'
 export {recordDeath} from './temporal.ts'
 import type {Nutrition} from './needs.ts'
 import {exchange,restoreSorcery} from './sorcery.ts'
 import {execute} from './rules.ts'
 import type {Damage} from './registry.ts'
 import {damageTypes,sizes} from './registry.ts'
-import {creatureProfile,fireForm,bloodiedEdge,relentless,regeneration,incorporeal,swarmMember,sunPenalty,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,jumpCost,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
+import {creatureProfile,fireForm,bloodiedEdge,relentless,regeneration,incorporeal,sunPenalty,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,jumpCost,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
 import {character,changeSlots,spellTraining,prepareClass} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {turn} from './combat.ts'
-import {concentrate} from './concentration.ts'
+import type {concentrate} from './concentration.ts'
 import {conditions} from './conditions.ts'
 import {planCast} from './casting.ts'
-import {changeHealth,validateHealth} from './vitality.ts'
+import {changeHealth} from './vitality.ts'
 import type {Health} from './vitality.ts'
 import type {Evidence,Test} from './rules.ts'
 import {heal} from './healing.ts'
@@ -70,11 +73,6 @@ export type Frame={tunnels?:{from:Point,to:Point,diameter:10}[],flameEntries?:st
 export type Sight={humanoid?:(target:string)=>boolean,enlarged?:(actor:string)=>boolean,flying?:(actor:string)=>boolean,bright?:(position:Point)=>boolean,sunlit?:(position:Point)=>boolean,perception?:(actor:string,target:string)=>'sight'|'blindsight'|'truesight'|'nonvisual',clear:(a:Point,b:Point)=>boolean,visible:(actor:string,b:Point,target?:string)=>boolean,
   touch:(actor:string,target:string)=>boolean}
 
-export function unit(frame:Frame,key:string){
-  if(!Object.hasOwn(frame.units,key)) throw Error('UNIT')
-  return frame.units[key]
-}
-
 // Mutate only the staged frame. Retries start from the original revision,
 // so the next-roll effects are spent exactly once, including on a miss.
 export function unnoticed(u:Unit|undefined,observer:string){
@@ -107,73 +105,6 @@ export function blurred(c:Catalog,sight:Sight,actor:string,target:string,victim?
   if(sense!=='sight') throw Error('PERCEPTION')
   return true
 }
-export function pure(c:Catalog,u:Unit){
-  return c.index.edition==='2014'&&!!u.hero&&character(c,'2014').derive(u.hero.training)
-    .features.includes(c.index.progression['passive:Purity of Body'][0])
-}
-export function protectedFrom(u:Unit|undefined,damage:string){
-  return !!u?.effects.some(e=>e.kind==='energy'&&e.damage===damage)
-}
-export function project(c:Catalog,f:Frame,key:string,mode:'walk'|'fly'|'burrow'|'swim'|'climb'='walk'){
-  const u=unit(f,key)
-  const ids=new Set<string>()
-  const bonuses=new Map<string,number>()
-  const swarm=u.statblock?swarmMember(c,u.statblock):null
-  let slowed=false,seeInvisible=false,darkvision=0,spider=false,immobile=false,invulnerable=false
-  let barkskin=false,concealsGear=false,shield=false,noHealing=!!swarm,noReaction=false,noOpportunity=false
-  for(const e of u.effects){
-    switch(e.kind){
-      case 'condition':
-        ids.add(e.id)
-        if(e.blocksHealing) noHealing=true
-        if(e.concealsGear) concealsGear=true
-        break
-      case 'slowing':slowed=true;break
-      case 'seeInvisible':seeInvisible=true;break
-      case 'darkvision':darkvision=Math.max(darkvision,e.feet);break
-      case 'spider':spider=true;break
-      case 'immobile':immobile=true;break
-      case 'invulnerability':if(e.until.kind==='time'&&f.time<e.until.at) invulnerable=true;break
-      case 'barkskin':barkskin=true;break
-      case 'speed':case 'armor':{
-        const k=e.kind+':'+e.source
-        if(!bonuses.has(k)||Math.abs(bonuses.get(k)!)<=Math.abs(e.amount)) bonuses.set(k,e.amount)
-        break
-      }
-      case 'shield':shield=true;break
-      case 'noHealing':noHealing=true;break
-      case 'noReaction':noReaction=true;break
-      case 'noOpportunity':noOpportunity=true;break
-    }
-  }
-  if(u.concealed){
-    if(c.index.edition!=='2014') throw Error('CONCEALMENT')
-    bounded(u.concealed.observers.length,1,f.battle.actors.length)
-  }
-  if(u.hidden){
-    if(c.index.edition!=='2024'||u.hidden.invisible!==c.index.progression['hide:invisible']?.[0]) throw Error('HIDDEN')
-    bounded(u.hidden.dc,15,2147483647)
-    ids.add(u.hidden.invisible)
-  }
-  const status=conditions(c,[...ids],u.health.hp===0)
-  if(invulnerable) status.resistant=true
-  let armor=u.armor+(u.transformed?.armorDelta??0)+(shield?5:0),speed=u.transformed?.movement?u.transformed.movement[mode]:mode==='walk'?u.speed:
-    resolveSource(c.index,c.index.edition,u.statblock!,c.load).creature!.movement[mode]
-  for(const [k,v] of bonuses) if(k.startsWith('speed:')) speed+=v
-  else armor+=v
-  if(u.exhaustion){
-    const limit=execute(c.rules,c.index.edition,{op:'exhaustion',level:u.exhaustion,speed:Math.max(0,speed),maximum:u.health.maximum})
-    if(typeof limit!=='object'||!('dead' in limit)) throw Error('EXHAUSTION')
-    speed=limit.dead?0:limit.speed!
-  }
-  if(mode==='fly'&&u.transformed?.grounded) speed=0
-  if(slowed){speed=Math.floor(speed/2);noReaction=true}
-  if(barkskin) armor=Math.max(armor,c.index.edition==='2014'?16:17)
-  return {status,armor,barkskin,concealsGear,swarm,slowed,spider,seeInvisible,etherealSight:seeInvisible,darkvision,speed:immobile||status.zeroSpeed||status.cannotMove?0:Math.max(0,speed),
-    shield,noHealing,noReaction:noReaction||status.incapacitated,
-    noOpportunity:noOpportunity||noReaction||status.incapacitated}
-}
-
 export function lockedExhaustion(u:Unit){
   const food=bounded(u.nutrition?.foodLocks??0,0,u.exhaustion)
   return food+bounded(u.nutrition?.waterLocks??0,0,u.exhaustion-food)
@@ -213,63 +144,7 @@ export class Transition {
   readonly id:string
   readonly run?:Frame['run']
   constructor(c:Catalog,previous:Frame,revision:number,burstActor?:string,restoreActor?:string,contact=false){
-    if(previous.revision!==revision) throw Error('STALE')
-    bounded(revision,0,Number.MAX_SAFE_INTEGER-1)
-    if(c.index.edition!==c.rules.edition||c.index.source!==c.rules.source||previous.battle.source!==c.index.source)
-      throw Error('EDITION')
-    bounded(previous.time,0,Number.MAX_SAFE_INTEGER)
-    bounded(previous.tunnels?.length??0,0,256)
-    bounded(previous.raisedHoods?.length??0,0,256)
-    bounded(Object.keys(previous.bags??{}).length,0,256)
-    bounded(Object.keys(previous.objects??{}).length,0,256)
-    const keys=Object.keys(previous.units)
-    bounded(keys.length,1,256)
-    if(previous.battle.actors.length!==keys.length||new Set(previous.battle.actors.map(x=>x.id)).size!==keys.length)
-      throw Error('ROSTER')
-    let pending:string|undefined,restore=false
-    for(const a of previous.battle.actors){
-      const u=unit(previous,a.id)
-      bounded(u.effects.length,0,128)
-      bounded(u.berries?.length??0,0,128)
-      for(const batch of u.berries??[]){
-        bounded(batch.count,1,10)
-        bounded(batch.expires,previous.time+1,Number.MAX_SAFE_INTEGER)
-      }
-      bounded(u.ready.length,0,1024)
-      bounded(Object.keys(u.diamonds??{}).length,0,512)
-      if(u.resources.spent.created!==undefined){
-        if(!Array.isArray(u.resources.spent.created)||u.resources.spent.created.length!==5) throw Error('CREATED_SLOTS')
-        for(const count of u.resources.spent.created) bounded(count,0,2147483647)
-      }
-      if(u.hero){
-        bounded(u.hero.disciplineSpent??0,0,20)
-        bounded(u.hero.handsSpent??0,0,100)
-        bounded(u.hero.sorcerySpent??0,0,20)
-        bounded(u.hero.restCredit??0,0,previous.time)
-        bounded(u.hero.lastLongRest??0,0,previous.time)
-        bounded(u.hero.spentDice?.length??0,0,20)
-        bounded(u.hero.training.choices.length,1,20)
-        bounded(Object.keys(u.hero.books).length,0,256)
-        bounded(Object.keys(u.hero.bottles).length,0,256)
-        bounded(u.hero.doses.length,0,256)
-      }
-      validateHealth(u.health)
-      // Initiative order breaks simultaneous ties. A chain consumes at most one event per corpse.
-      if(!pending&&u.health.status==='dead'&&u.diedAt!==undefined&&u.statblock){
-        const traits=resolveSource(c.index,c.index.edition,u.statblock,c.load).creature?.traits
-        if((traits?.burst||traits?.throes)&&!u.burstSpent) pending=a.id
-        else if((traits?.restoration||traits?.naga||traits?.hellish||traits?.undeadReturn||traits?.rebuild)&&!u.restoration){pending=a.id;restore=true}
-      }
-    }
-    if(Boolean(previous.contact)!==contact) throw Error(previous.contact?'CONTACT_PENDING':'NO_CONTACT')
-    if(contact){
-      if(burstActor||restoreActor) throw Error('CONTACT_WINDOW')
-      pending=undefined
-      restore=false
-    }
-    if(restore&&(restoreActor!==pending||burstActor!==undefined)) throw Error('RESTORATION_PENDING:'+pending)
-    if(!restore&&restoreActor!==undefined) throw Error('NO_RESTORATION')
-    if(!restore&&pending!==burstActor) throw Error(pending?'BURST_PENDING:'+pending:'NO_BURST')
+    admit(c,previous,revision,burstActor,restoreActor,contact)
     this.catalog=c
     this.frame=structuredClone(previous)
     this.run=this.frame.run
@@ -322,13 +197,7 @@ export class Transition {
     else delete slot.slowed
   }
   focus(actor:string,event:Parameters<typeof concentrate>[3],proof?:Evidence){
-    const u=this.get(actor)
-    if(event.kind==='begin'&&this.view(actor).status.incapacitated) throw Error('FOCUS')
-    const result=concentrate(this.catalog,u.focus,this.frame.time,event,proof)
-    if(result.kind==='pending') throw Error('FOCUS_EVIDENCE')
-    u.focus=result.focus
-    if(result.ended) for(const target of Object.values(this.frame.units))
-      target.effects=target.effects.filter(e=>e.owner!==actor||e.focus!==result.ended)
+    applyFocus(this,actor,event,proof)
   }
   hit(target:string,amount:number,critical:boolean,proof?:Evidence,request=this.id+'/focus',origin?:DamageOrigin){
     const u=this.get(target)

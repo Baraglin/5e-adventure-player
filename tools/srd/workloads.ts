@@ -1,3 +1,4 @@
+import {tick} from '../../src/domain/srd/temporal.ts'
 import {openCatalog} from './catalog.ts'
 import {duel} from '../../tests/srd/duel.ts'
 import {Transition} from '../../src/domain/srd/effects.ts'
@@ -35,6 +36,27 @@ for(const edition of ['2014','2024'] as const){
     for(let i=0;i<count;i++) f.units.a.effects.push({kind:'speed',amount:10,owner:'a',source:String(i),until:{kind:'time',at:10}})
     return {count,clone:medianUs(()=>structuredClone(f)),turn:medianUs(()=>new Transition(c,f,0).advance(10,true))}
   })
+  // Include staging but exclude downstream battle refresh to isolate fan-out.
+  const expiry=[2,16,64].map(size=>{
+    const f=duel(c)
+    for(let i=2;i<size;i++){
+      const id='actor'+i
+      f.units[id]=structuredClone(f.units.a)
+      f.battle.actors.push({...f.battle.actors[0],id})
+    }
+    const ids=Object.keys(f.units)
+    for(const [i,id] of ids.entries()){
+      const u=f.units[id]
+      u.focus={source:index.source,effect:'boost',expiresAt:10}
+      u.effects.push({kind:'speed',amount:10,owner:ids[(i+1)%size],source:'boost',focus:'boost',until:{kind:'time',at:60}})
+    }
+    const stagedTick=medianUs(()=>{
+      const tx=new Transition(c,f,0)
+      tx.frame.time=10
+      tick(tx,10,undefined,undefined)
+    })
+    return {size,stagedTick}
+  })
   global.gc?.()
-  console.log(JSON.stringify({edition,openMs,heapDelta:process.memoryUsage().heapUsed-heap,us:timing,boundaries}))
+  console.log(JSON.stringify({edition,openMs,heapDelta:process.memoryUsage().heapUsed-heap,us:timing,boundaries,expiry}))
 }

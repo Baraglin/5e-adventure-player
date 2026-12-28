@@ -4,12 +4,12 @@
   "phase1.5A":"suspended",
   "findings":{
     "AUD-001":"partial, shared subscription compiler and separate required edges, remaining operation and dependency inventory open",
-    "AUD-002":"partial, temporal and projection changes use existing staged transition, domain separation incomplete",
+    "AUD-002":"partial, admission and interruption priority, read-only projection and temporal decisions separated from staging, residual domain handlers remain",
     "AUD-003":"indexed deadlines, consumables, start recovery, recharge, end saves, retained bounded roster refresh",
     "AUD-004":"source IDs and typed spell, class, resistance, trait, skill and condition tags, compiled mastery and cantrip enums retained",
     "AUD-005":"partial, independent family commands, compiler and fixture separation, large residual aggregate functions",
     "AUD-006":"partial, all historical IDs and reports locked with explicit decisions, outstanding obligation maps and scope reviews",
-    "AUD-007":"partial, selective expiry and turn budget resets, cross-unit invalidation remains conservative",
+    "AUD-007":"partial, selective expiry, focus owner invalidation and turn budget resets, cross-unit invalidation remains conservative",
     "AUD-008":"strict ES2024 typecheck on Node 24.22.3 npm 11.19.1 passed",
     "AUD-009":"local partition, derive, combat, turn and effect workloads only",
     "AUD-010":"local source, revision, artifact and operation pins checked at loader and settlement"
@@ -20,14 +20,15 @@
     "2024":[6480,1477,2633,1477,170],
     "scope":"No final denominator. Complete rows only for point costs, weather, class HP, scroll costs, coin conversion, object AC and HP, carrying capacities, casting fees and trinkets. Other claims have no complete scope review. Werewolf 329.27 unresolved."
   },
-  "qualification":"npm run srd:impact -- --aggregate passed including strict typecheck, AMP, both SRD suites, reverse compilation, impact tests and local replay. Independent weapons, resources, fighter, items and crafting passed for both editions. Prior independent actions, areas, legendary, sequences and traits suites passed for both editions. Four Chromium paths passed during integration.",
+  "qualification":"npm run srd:impact -- --aggregate passed including strict typecheck, AMP, both SRD suites, reverse compilation, impact tests and local replay. 41 runtime domain modules acyclic. Independent temporal, weapons, resources, fighter, items and crafting passed for both editions. Prior independent actions, areas, legendary, sequences and traits suites passed for both editions. Four Chromium paths passed during integration.",
   "localSamples":{
     "order":["before","after"],
-    "moduleLines":{"effects":[2545,2421],"advance":[225,120],"compiler":[1518,1102],"effectsTests":[3566,947]},
+    "moduleLines":{"effects":[2545,2290],"advance":[225,120],"compiler":[1518,1102],"effectsTests":[3566,947]},
     "buildMs":{"2014":[1327,873],"2024":[1326,776]},
     "srdTestSeconds":[12.037,14.737],
-    "aggregateSeconds":52.957,
-    "reuseSeconds":1.189,
+    "aggregateSeconds":47.879,
+    "reuseSeconds":1.767,
+    "focusExpiryUs":{"baseline":"b006d9c","actors":[2,16,64],"2014":[[64.55,1135.25,2785.78],[56.17,559.32,2206.53]],"2024":[[75.44,543.68,2476.43],[129.30,821.95,2616.33]]},
     "turnUsByEffectCount":{"counts":[0,8,64],"2014":[[108.57,257.78,856.89],[145.93,190.84,555.96]],"2024":[[86.73,167.61,522.12],[89.69,186.99,702.24]]},
     "limits":"Local samples with variable host load. Baseline uses the same workload driver against archived source. No causal speedup or production claim."
   },

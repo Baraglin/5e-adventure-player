@@ -1,6 +1,7 @@
 import {studyWeapons} from './mastery.ts'
 import {character} from './character.ts'
-import {lockedExhaustion,syncMaximum,recoverPools,project,unit} from './effects.ts'
+import {project,unit} from './projection.ts'
+import {lockedExhaustion,syncMaximum,recoverPools} from './effects.ts'
 import type {Frame,Catalog} from './effects.ts'
 import {bounded} from './registry.ts'
 import {execute} from './rules.ts'

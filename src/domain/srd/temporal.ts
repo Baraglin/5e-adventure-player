@@ -1,3 +1,4 @@
+import {concentrate} from './concentration.ts'
 import {distance} from './distance.ts'
 import {validateHealth,type Health} from './vitality.ts'
 import type {Effect,Boundary,Transition,Unit} from './effects.ts'
@@ -164,6 +165,40 @@ export function restoredHealth(maximum:number):Health{
   return health
 }
 
+type Targets=(actor:string)=>Iterable<Unit>
+
+function resolveFocus(t:Transition,actor:string,event:Parameters<typeof concentrate>[3],proof?:Evidence,targets?:Targets){
+  const u=t.get(actor)
+  if(event.kind==='begin'&&t.view(actor).status.incapacitated) throw Error('FOCUS')
+  const result=concentrate(t.catalog,u.focus,t.frame.time,event,proof)
+  if(result.kind==='pending') throw Error('FOCUS_EVIDENCE')
+  u.focus=result.focus
+  if(result.ended) for(const target of targets?targets(actor):Object.values(t.frame.units))
+    target.effects=target.effects.filter(e=>e.owner!==actor||e.focus!==result.ended)
+}
+
+export function applyFocus(t:Transition,actor:string,event:Parameters<typeof concentrate>[3],proof?:Evidence){
+  resolveFocus(t,actor,event,proof)
+}
+
+// A time window can remove focus effects but cannot start new ones. Build
+// the reverse index only on first expiry, and discard it before any action.
+function focusTargets(units:Record<string,Unit>):Targets{
+  let owners:Map<string,Set<Unit>>|undefined
+  return actor=>{
+    if(!owners){
+      owners=new Map()
+      for(const unit of Object.values(units)) for(const e of unit.effects){
+        if(!e.focus) continue
+        let subscribers=owners.get(e.owner)
+        if(!subscribers) owners.set(e.owner,subscribers=new Set())
+        subscribers.add(unit)
+      }
+    }
+    return owners.get(actor)??[]
+  }
+}
+
 type TurnBoundary=NonNullable<Parameters<typeof deadlines>[1]>
 type Subscription='restore'|'consumable'|'focus'|'duration'|'reaction'|'spellBudget'
 
@@ -172,6 +207,8 @@ type Subscription='restore'|'consumable'|'focus'|'duration'|'reaction'|'spellBud
 export function tick(t:Transition,to:number,turn:TurnBoundary|undefined,placements:Boundary['placements']){
   const f=t.frame
   const expire=deadlines(to,turn)
+  const targets=focusTargets(f.units)
+  const actors=turn?new Map(f.battle.actors.map(a=>[a.id,a])):undefined
   let placed=0
   const dispatch:Record<Subscription,(u:Unit,key:string)=>void>={
     restore(u,key){
@@ -197,11 +234,11 @@ export function tick(t:Transition,to:number,turn:TurnBoundary|undefined,placemen
       }
     },
     consumable(u){temporal.expire(t,{unit:u,to})},
-    focus(u,key){if(u.focus) t.focus(key,{kind:'time'})},
+    focus(u,key){if(u.focus) resolveFocus(t,key,{kind:'time'},undefined,targets)},
     duration(u){expire(u)},
     reaction(u,key){
       if(u.statblock&&reactive(t.catalog,u.statblock))
-        f.battle.actors.find(a=>a.id===key)!.reactionUsed=false
+        actors!.get(key)!.reactionUsed=false
     },
     spellBudget(u){u.resources.turn={bonusSpell:false,otherThanActionCantrip:false,slotCast:false}}
   }
