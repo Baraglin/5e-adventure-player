@@ -18,7 +18,7 @@ import {character,changeSlots,spellTraining,prepareClass} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {turn} from './combat.ts'
 import type {concentrate} from './concentration.ts'
-import {conditions} from './conditions.ts'
+import {conditions,collapseRules} from './conditions.ts'
 import {planCast} from './casting.ts'
 import {changeHealth} from './vitality.ts'
 import type {Health} from './vitality.ts'
@@ -52,6 +52,7 @@ export type Effect={source:string,owner:string,until:Deadline,focus?:string,pois
   | {kind:'slowing'|'fearImmunity'|'immobile'|'shield'|'noHealing'|'noReaction'|'noOpportunity'|'undeadPenalty'})
 export type Ammunition=Partial<Record<import('./registry.ts').Missile,number>>
 export type Unit={
+  heldObjects?:string[]
   transformed?:{source:string,likeness?:string,armorDelta?:number,revert?:{form:string,size:'Tiny'|'Medium'|'Large'},
     movement?:Record<'walk'|'fly'|'swim'|'climb'|'burrow',number>,glaive?:'reduced'|'normal',grounded?:true}
   wetFeet?:number,magminFire?:true,elementalFire?:true,burning?:true,detectedLies?:string[],
@@ -192,15 +193,45 @@ export class Transition {
     if(u.health.status!=='stable') delete u.wakeAt
     if(u.health.status!=='dead'){delete u.diedAt;delete u.burstSpent;delete u.restoration}
     const {status,speed,slowed}=this.view(actor)
+    if(status.has('Unconscious')) this.collapse(actor)
     if(status.incapacitated) releaseBeyondReach(this,actor,true)
-    if(status.incapacitated&&this.get(actor).focus) this.focus(actor,{kind:'incapacitated'})
+    if(status.incapacitated&&u.focus) this.focus(actor,{kind:'incapacitated'})
     this.frame.battle=turn(this.catalog,this.frame.battle,{actor,speed,incapacitated:status.incapacitated},{kind:'condition'})
     const slot=this.frame.battle.actors.find(a=>a.id===actor)!
     if(slowed) slot.slowed=true
     else delete slot.slowed
   }
+  private collapse(actor:string){
+    const u=this.get(actor)
+    if(u.heldObjects){
+      for(const id of u.heldObjects){
+        const object=this.frame.objects![id]
+        object.carriedOrWorn=false
+        object.position=[...u.position]
+      }
+      delete u.heldObjects
+    }
+    if(u.health.status==='dead') return
+    const {prone,unconscious}=collapseRules(this.catalog)
+    if(u.effects.some(e=>e.kind==='condition'&&e.id===prone&&e.until.kind==='permanent')||
+      u.statblock&&conditionImmune(this.catalog,u.statblock,prone,{})) return
+    if(u.effects.length>=128) throw Error('EFFECT_LIMIT')
+    // The projected posture already applies. Persist it without recursively refreshing.
+    u.effects.push({kind:'condition',owner:actor,source:unconscious,id:prone,until:{kind:'permanent'}})
+  }
   focus(actor:string,event:Parameters<typeof concentrate>[3],proof?:Evidence){
     applyFocus(this,actor,event,proof)
+  }
+  // Stage only natural sleep removal. The caller refreshes once after all wake triggers.
+  interruptSleep(actor:string){
+    if(this.catalog.index.edition!=='2024') return
+    const u=this.get(actor),source=this.catalog.index.progression['rest:Long Rest'][0]
+    const remaining=u.effects.filter(e=>e.kind!=='condition'||e.source!==source||
+      this.catalog.index.conditionKeys[e.id]!=='Unconscious')
+    if(remaining.length!==u.effects.length){
+      u.effects=remaining
+      return true
+    }
   }
   hit(target:string,amount:number,critical:boolean,proof?:Evidence,request=this.id+'/focus',origin?:DamageOrigin){
     const u=this.get(target)
@@ -225,7 +256,10 @@ export class Transition {
       u.health={...u.health,hp:1,status:'alive',successes:0,failures:0}
       u.relentlessSpent=true
     }
-    if(amount>0) u.effects=u.effects.filter(e=>e.kind!=='condition'||e.breathStage!=='sleep')
+    if(amount>0){
+      u.effects=u.effects.filter(e=>e.kind!=='condition'||e.breathStage!=='sleep')
+      this.interruptSleep(target)
+    }
     if(regen?.mode==='troll'&&!u.health.hp) u.health={...u.health,status:'stable',successes:0,failures:0}
     if(u.health.status==='dead') recordDeath(u,this.frame.time)
     this.refresh(target)
@@ -290,10 +324,6 @@ export class Transition {
     const until:Deadline=first?this.until(target,'end'):{kind:'time',at:this.frame.time+spec.seconds}
     this.add(target,{owner,source,kind:'condition',id,until,
       breathStage:first?'initial':spec.prone?'sleep':'paralysis'})
-    // Waking ends unconsciousness but does not stand the creature back up.
-    if(!first&&spec.prone&&(!u.statblock||!conditionImmune(c,u.statblock,spec.prone,{}))&&
-      !u.effects.some(e=>e.kind==='condition'&&e.id===spec.prone))
-      this.add(target,{owner,source,kind:'condition',id:spec.prone,until:{kind:'permanent'}})
   }
   phaseRequest(){
     const actor=this.frame.battle.actors[this.frame.battle.current].id
@@ -1129,10 +1159,11 @@ export function flexibleCasting(c:Catalog,f:Frame,revision:number,actor:string,e
 
 // Apply the resource event only after the caller establishes completed rest.
 export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest:'short'|'long',
-  recovery?:{day:number,studied:boolean,ranks:number[]},sorcery?:number,meditationSeconds=0){
+  recovery?:{day:number,studied:boolean,ranks:number[]},sorcery?:number,meditationSeconds=0,interrupted=false){
   const t=new Transition(c,f,revision)
   if(rest!=='short'&&rest!=='long') throw Error('REST')
   const u=t.get(actor)
+  if(interrupted&&t.interruptSleep(actor)) t.refresh(actor)
   restoreSorcery(t,actor,rest,sorcery)
   bounded(meditationSeconds,0,Number.MAX_SAFE_INTEGER)
   if(u.hero&&(c.index.edition==='2024'||meditationSeconds>=1800)) delete u.hero.disciplineSpent

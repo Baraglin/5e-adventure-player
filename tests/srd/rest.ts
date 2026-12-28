@@ -7,11 +7,53 @@ import {sleepInterval,finishRest,interruptRest,restWindow} from '../../src/domai
 export function verifyRest(c:Catalog,player:Frame,cases:Witnesses){
   const {edition}=c.index
   const modern=edition==='2024'
+  // Unconscious drops held objects. Worn objects remain equipped.
+  const carrying=structuredClone(player)
+  const gear={armor:10,hp:3,threshold:0,carriedOrWorn:true,flammable:false,burning:false,position:[9,9,9] as const}
+  carrying.objects={torch:{...gear},cloak:{...gear}}
+  carrying.units.a.heldObjects=['torch']
+  const collapse=new Transition(c,carrying,0)
+  collapse.hit('a',carrying.units.a.health.hp,false)
+  assert.equal(collapse.frame.objects!.torch.carriedOrWorn,false)
+  assert.deepEqual(collapse.frame.objects!.torch.position,carrying.units.a.position)
+  assert.equal(collapse.frame.objects!.cloak.carriedOrWorn,true)
+  assert.equal(collapse.get('a').heldObjects,undefined)
+  assert(carrying.objects.torch.carriedOrWorn)
+  collapse.refresh('a')
+  collapse.heal('a',1)
+  assert(!collapse.view('a').status.has('Unconscious')&&collapse.view('a').status.has('Prone'))
+  const [unconscious]=Object.keys(c.index.conditionKeys).filter(key=>c.index.conditionKeys[key]==='Unconscious')
+  assert.equal(collapse.get('a').effects.filter(e=>e.source===unconscious).length,1)
+  cases.set(unconscious,{family:'collapse',positive:['held-drop','worn-retained','prone-after-healing'],
+    negative:['duplicate-holder','missing-item','duplicate-posture'],expected:{held:0,prone:true}})
+  const duplicate=structuredClone(carrying)
+  duplicate.units.b.heldObjects=['torch']
+  assert.throws(()=>new Transition(c,duplicate,0),/HELD_OBJECT/)
+  duplicate.units.b.heldObjects=['missing']
+  assert.throws(()=>new Transition(c,duplicate,0),/HELD_OBJECT/)
   if(modern){
-    const awake=structuredClone(player)
+    const awake=structuredClone(carrying)
     awake.units.a.focus={source:c.index.source,effect:'watch',expiresAt:null}
     const sleeping=sleepInterval(c,awake,0,'a',3600)
     assert.equal(sleeping.units.a.focus,null)
+    assert(!sleeping.objects!.torch.carriedOrWorn&&sleeping.objects!.cloak.carriedOrWorn)
+    const hurt=new Transition(c,sleeping,1)
+    hurt.hit('a',0,false)
+    assert(hurt.view('a').status.has('Unconscious'))
+    hurt.hit('a',1,false)
+    assert(!hurt.view('a').status.has('Unconscious')&&hurt.view('a').status.has('Prone'))
+    assert(project(c,sleeping,'a').status.has('Unconscious'))
+    const watch=sleepInterval(c,awake,0,'a',7200)
+    const mid=new Transition(c,watch,1)
+    mid.advance(awake.time+3600,false)
+    const trigger={start:awake.time,kind:'long',startingHP:awake.units.a.health.hp,
+      segments:[{kind:'sleep',seconds:3600},{kind:'initiative',seconds:0}]} as const
+    const receipt=interruptRest(c,mid.frame,2,'a',trigger)
+    assert(receipt.kind==='resolved')
+    assert(!project(c,receipt.frame,'a').status.has('Unconscious'))
+    assert(project(c,receipt.frame,'a').status.has('Prone'))
+    assert.throws(()=>interruptRest(c,receipt.frame,3,'a',trigger))
+    assert(project(c,mid.frame,'a').status.has('Unconscious'))
     assert(awake.units.a.focus)
     assert.throws(()=>sleepInterval(c,sleeping,0,'a',1),/STALE/)
     assert.throws(()=>sleepInterval(c,sleeping,1,'a',1),/SLEEP_ACTOR/)
@@ -124,7 +166,7 @@ export function verifyRest(c:Catalog,player:Frame,cases:Witnesses){
   const dry=finishRest(c,before,1,'a',long,{foodAndDrink:false})
   assert.equal(dry.frame!.units.a.exhaustion,modern?1:2)
   cases.set(c.index.progression['rest:Long Rest'][0],{family:'longRest',
-    positive:['hp-recovery','die-restoration','exhaustion',...(modern?['sleep-expiry','focus-loss','remain-prone']:[])],
-    negative:['zero-starting-hp',...(modern?['overlapping-sleep','stale-sleep','zero-duration']:['foreign-sleep-rule'])],
+    positive:['hp-recovery','die-restoration','exhaustion',...(modern?['sleep-expiry','focus-loss','remain-prone','damage-wake','initiative-wake','held-drop']:[])],
+    negative:['zero-starting-hp',...(modern?['overlapping-sleep','stale-sleep','zero-duration','duplicate-credit','zero-damage-wake']:['foreign-sleep-rule'])],
     expected:{spentDice:modern?0:1,exhaustionWithoutFood:modern?1:2}})
 }

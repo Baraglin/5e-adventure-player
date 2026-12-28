@@ -1,3 +1,4 @@
+import {collapseRules} from './conditions.ts'
 import {studyWeapons} from './mastery.ts'
 import {character} from './character.ts'
 import {project,unit} from './projection.ts'
@@ -30,12 +31,9 @@ export function sleepInterval(c:Catalog,f:Frame,revision:number,actor:string,sec
   if(c.index.edition!=='2024'||!u.hero||u.health.hp<1||t.view(actor).status.incapacitated)
     throw Error('SLEEP_ACTOR')
   const source=c.index.progression['rest:Long Rest']?.[0]
-  const prone='a85d5a91508d24f570fcefad',unconscious='f63e0a0cf13e70e991a731b3'
-  if(!source||c.index.conditionKeys[prone]!=='Prone'||c.index.conditionKeys[unconscious]!=='Unconscious')
-    throw Error('SLEEP_BINDING')
+  const {unconscious}=collapseRules(c)
+  if(!source) throw Error('SLEEP_BINDING')
   const at=f.time+bounded(seconds,1,Number.MAX_SAFE_INTEGER-f.time)
-  if(!u.effects.some(e=>e.kind==='condition'&&e.id===prone&&e.until.kind==='permanent'))
-    t.add(actor,{kind:'condition',owner:actor,source,id:prone,until:{kind:'permanent'}})
   t.add(actor,{kind:'condition',owner:actor,source,id:unconscious,until:{kind:'time',at}})
   return t.frame
 }
@@ -123,7 +121,7 @@ function settleRest(c:Catalog,f:Frame,revision:number,actor:string,log:Ledger,op
   if(log.kind==='short'&&log.startingHP!==before.health.hp) throw Error('REST_HP')
   const light=log.segments.slice(resumes?previous.segments.length:0).reduce((sum,s)=>s.kind==='light'?sum+s.seconds:sum,0)
   const meditation=bounded(options.meditationSeconds??0,0,light)
-  const frame=recoverPools(c,f,revision,actor,kind,options.recovery,options.sorcery,meditation)
+  const frame=recoverPools(c,f,revision,actor,kind,options.recovery,options.sorcery,meditation,interrupt)
   const u=unit(frame,actor),h=u.hero!
   const api=character(c,c.index.edition)
   const sheet=api.derive(h.training)

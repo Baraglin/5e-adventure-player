@@ -28,9 +28,20 @@ export function admit(c:Catalog,previous:Frame,revision:number,burstActor?:strin
   bounded(keys.length,1,256)
   if(previous.battle.actors.length!==keys.length||new Set(previous.battle.actors.map(x=>x.id)).size!==keys.length)
     throw Error('ROSTER')
+  const held=new Set<string>()
   let pending:Interrupt|undefined
   for(const a of previous.battle.actors){
     const u=unit(previous,a.id)
+    if(u.heldObjects!==undefined){
+      if(!Array.isArray(u.heldObjects)) throw Error('HELD_OBJECT')
+      bounded(u.heldObjects.length,0,256)
+      for(const id of u.heldObjects){
+        if(typeof id!=='string'||!id||id.length>128||held.has(id)||!previous.objects||
+          !Object.hasOwn(previous.objects,id)||previous.objects[id].carriedOrWorn!==true)
+          throw Error('HELD_OBJECT')
+        held.add(id)
+      }
+    }
     bounded(u.effects.length,0,128)
     bounded(u.berries?.length??0,0,128)
     for(const batch of u.berries??[]){

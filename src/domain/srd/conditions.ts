@@ -7,6 +7,19 @@ type Catalog=Parameters<typeof character>[0]
 type Relation={fearVisible:boolean,againstGrappler:boolean,againstCharmer:boolean,canSeeInvisible:boolean}
 type Status=ReturnType<typeof conditions>
 
+// Stable edition-specific source identities for the persistent consequence
+// of falling unconscious, independent of the triggering spell or injury.
+const collapse={
+  '2014':{prone:'f66d692f9f6132a1b84f2589',unconscious:'22dd2c7b634730f5ccafd00e'},
+  '2024':{prone:'a85d5a91508d24f570fcefad',unconscious:'f63e0a0cf13e70e991a731b3'}
+} as const
+export function collapseRules({index,rules}:Catalog){
+  const pair=collapse[index.edition]
+  if(index.source!==rules.source||index.edition!==rules.edition||index.conditionKeys[pair.prone]!=='Prone'||
+    index.conditionKeys[pair.unconscious]!=='Unconscious') throw Error('COLLAPSE_BINDING')
+  return pair
+}
+
 // The caller resolves the sources of fear, charms and grapples relative to the
 // current target. Distinct sources retain separate lifetimes outside this projection.
 export function conditions(catalog:Catalog,ids:readonly string[],unconscious=false){
