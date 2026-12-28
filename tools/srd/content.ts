@@ -1,8 +1,9 @@
-import {linkSource,subscribe} from './dispatch.ts'
+import {compileTableRow} from './compileTableRow.ts'
+import {compileItem} from './compileItem.ts'
+import {linkSource,put,rowLinks} from './dispatch.ts'
 import {compileActions} from './actions.ts'
 import {spellBinding} from './spellBindings.ts'
-import {axes,tableKey} from '../../src/domain/srd/tableBinding.ts'
-import {quantity,pounds,money} from './measures.ts'
+import {pounds,money} from './measures.ts'
 import {coins} from '../../src/domain/srd/coins.ts'
 import {createHash} from 'node:crypto'
 import {existsSync, readFileSync,writeFileSync} from 'node:fs'
@@ -11,7 +12,7 @@ import {compileCasting} from './casting.ts'
 import {compileBurst,compileControl,compileBreath,compileStats,compileTrait,compileStrike} from './creatures.ts'
 import {abilities} from '../../src/domain/srd/character.ts'
 import {damageTypes,editions,sizes,masteries} from '../../src/domain/srd/registry.ts'
-import type {SourceIndex,SourceRow,Edition,Index} from '../../src/domain/srd/registry.ts'
+import type {SourceIndex,SourceRow,Edition} from '../../src/domain/srd/registry.ts'
 
 export type Corpus={
   edition:Edition,revision:string,source:string,lines:string[],records:SourceRow[],
@@ -43,11 +44,6 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
   const rows=new Map<string,SourceRow>()
   const groups=new Map<number,Record<string,SourceRow>>()
   const coverage=new Int32Array(lines.length+1)
-  const put=(map:Index,k:string,v:string)=>{
-    assert(k.trim()&&!Object.hasOwn(Object.prototype,k))
-    const list=map[k]??=[]
-    list.push(v)
-  }
   let size=0
   function partition(values:unknown) {
     const bytes=JSON.stringify({edition,source,values})
@@ -333,21 +329,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
   }
   for(const row of sorted){
     const {id,category,data,name}=row
-    function edge(key:string,target:unknown,kinds:string[]) {
-      assert(typeof target==='string'&&rows.has(target),'unknown '+key)
-      assert(kinds.includes(rows.get(target)!.category),'wrong '+key+' kind')
-      put(index.dependencies,id,target)
-      put(index.reverse,target,id)
-    }
-    function children(key:string,expected:string,count?:number) {
-      const values=data[key]
-      assert(Array.isArray(values)&&new Set(values).size===values.length)
-      if(count!==undefined) assert.equal(values.length,count)
-      for(const value of values) {
-        assert.equal(rows.get(value)?.category,expected)
-        assert.equal(rows.get(value)?.data.parent,id)
-      }
-    }
+    const {edge,children}=rowLinks(row,index,rows)
     if(edition==='2024'&&category==='section'&&['Crafting Nonmagical Items','Tools','Raw Materials','Time'].includes(name)&&
       row.location[0]===103) put(index.progression,'work:'+name,id)
     if(edition==='2024'&&['weapon','armor','gear'].includes(category)&&
@@ -564,115 +546,9 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         assert(Number.isInteger(data.roll)&&Number(data.roll)>=1&&Number(data.roll)<=10)
         assert.equal((rows.get(String(data.parent))!.data.options as string[])[Number(data.roll)-1],id)
         break
-      case 'magicItem': {
-        if(edition==='2024'&&['Potion of Invulnerability','Potion of Longevity','Potion of Vitality'].includes(name)){
-          put(index.progression,'dose:'+name.slice(10).toLowerCase(),id)
-          if(name==='Potion of Vitality') edge('condition',conditionIds.get('Poisoned'),['condition'])
-        }
-        if(name==='Bag of Tricks') put(index.progression,'bag:item',id)
-        const body=lines.slice(...row.span).join(' ')
-        const stat=name==='Gauntlets of Ogre Power'?'Strength':name==='Headband of Intellect'?'Intelligence':
-          name==='Amulet of Health'?'Constitution':undefined
-        if(/^(Manual of (Bodily Health|Gainful Exercise|Quickness of Action)|Tome of (Clear Thought|Leadership and Influence|Understanding))$/.test(name)){
-          const words=body.replaceAll('- ','')
-          const ability=abilities.find(a=>words.includes('your '+a))
-          assert(ability&&words.includes('48 hours')&&words.includes('6 days or fewer')&&
-            words.includes('increases by 2')&&words.endsWith('in a century.'))
-          assert(words.includes(edition==='2014'?'as does your maximum':'maximum of 30'))
-          index.items[id]={kind:'study',ability,raisesLimit:edition==='2014'}
-        }else if(name==='Potion of Climbing'||name==='Potion of Water Breathing'){
-          const hours=/for (\d+) hours?/.exec(body)
-          assert(hours&&[1,24].includes(Number(hours[1])))
-          index.items[id]={kind:'duration',effect:name==='Potion of Climbing'?'climb':'water',seconds:3600*Number(hours[1])}
-        }else if(name==='Potion of Giant Strength'){
-          const scores=[...body.matchAll(/\b(2[13579])\b/g)].map(m=>Number(m[1]))
-          assert(body.includes('1 hour'))
-          assert.deepEqual(scores,[21,23,25,27,29])
-          index.items[id]={kind:'giant',scores}
-        }else if(name==='Ring of Evasion'){
-          assert(body.includes('3 charges')&&body.includes('1d3')&&body.includes('daily at dawn'))
-          index.items[id]={kind:'evasion'}
-        }else if(['Armor of Resistance','Potion of Resistance','Ring of Resistance'].includes(name)){
-          const form=data.itemType
-          assert(form==='Armor'||form==='Ring'||form==='Potion')
-          children('options','resistanceOption',10)
-          const options=data.options as string[]
-          assert.equal(new Set(options.map(k=>rows.get(k)!.name)).size,10)
-          if(form==='Potion') assert(body.includes('1 hour'))
-          const attune=form==='Armor'||form==='Ring'&&edition==='2014'
-          assert.equal(data.attunementMention,attune)
-          index.items[id]={kind:'resistance',form,options,attune}
-        }else if(stat){
-          assert(body.includes(stat)&&body.includes('19 while you wear')&&body.includes('19 or higher'))
-          index.items[id]={kind:'floor',ability:stat,score:19}
-        }else if(name==='Belt of Giant Strength'){
-          const scores=[...body.matchAll(/\b(2[13579])\b/g)].map(m=>Number(m[1]))
-          assert.deepEqual(scores,[21,23,25,27,29])
-          index.items[id]={kind:'belt',scores}
-        }else if(name==='Ring of Water Walking'&&edition==='2014'){
-          assert(body.includes('stand on and move across any liquid surface as if it were solid ground'))
-          index.items[id]={kind:'liquidSurface'}
-        }else if(name==='Eyes of Minute Seeing'){
-          const words=body.replaceAll('- ','')
-          assert(words.includes('range of 1 foot')&&/advantage on Intelligence \(Investigation\) checks/i.test(words))
-          assert.equal(words.includes('Darkvision'),edition==='2024')
-          assert(words.includes(edition==='2014'?'rely on sight while searching an area or studying an object':'made to examine something'))
-          index.items[id]={kind:'minute',range:1,darkvision:edition==='2024'}
-        }else if(name==='Gloves of Thievery'){
-          assert(edition==='2024'&&body.includes('imperceptible while worn')&&body.includes('+5 bonus to Dexterity (Sleight of Hand) checks'))
-          index.items[id]={kind:'thievery',bonus:5}
-        }else if(name==='Eyes of the Eagle'){
-          const words=body.replaceAll('- ','')
-          assert(/advantage on Wisdom \(Perception\) checks that rely on sight/i.test(words)&&words.includes('as small as 2 feet across'))
-          index.items[id]={kind:'eagle',detailFeet:2,attune:edition==='2014'}
-        }else if(name==='Cloak of Elvenkind'){
-          const words=body.replaceAll('- ','')
-          assert(words.includes(edition==='2014'?'made to see you have disadvantage':'made to perceive you have Disadvantage'))
-          assert.equal(words.includes('checks made to hide'),edition==='2014')
-          assert.equal(words.includes('Pulling the hood up or down requires an action'),edition==='2014')
-          index.items[id]={kind:'elvenCloak',hood:edition==='2014'}
-        }else if(name==='Cloak of the Manta Ray'){
-          const words=body.replaceAll('- ','')
-          assert(/breathe underwater/.test(words)&&/swim(ming)? speed of 60 feet/i.test(words))
-          assert.equal(body.includes('Pulling the hood up or down requires an action'),edition==='2014')
-          index.items[id]={kind:'manta',speed:60,attune:edition==='2024'}
-        }else if(name==='Gloves of Swimming and Climbing'){
-          const words=body.replaceAll('- ','')
-          assert(words.includes('+5 bonus to Strength (Athletics) checks made to climb or swim'))
-          assert(words.includes(edition==='2024'?'Climb Speed and a Swim Speed equal to your Speed':'climbing and swimming don’t cost you extra movement'))
-          index.items[id]={kind:'aquaticGloves',grantSpeed:edition==='2024',bonus:5}
-        }else if(name==='Ring of Swimming'){
-          assert(/swim(ming)? speed of 40 feet/i.test(body))
-          index.items[id]={kind:'swimming',speed:40}
-        }else if(name==='Goggles of Night'){
-          assert.equal(body.match(/60 feet/g)?.length,2)
-          index.items[id]={kind:'night',bonus:60}
-        }else if(name==='Boots of Elvenkind'){
-          assert(body.includes('steps make no sound')&&body.includes('Dexterity (Stealth)'))
-          assert.equal(body.includes('moving silently'),edition==='2014')
-          index.items[id]={kind:'silent',movementOnly:edition==='2014'}
-        }else if(name==='Slippers of Spider Climbing'){
-          assert(body.includes('hands free')&&body.includes('ice or oil'))
-          index.items[id]={kind:'slippers'}
-        }else if(name==='Ring of Feather Falling'){
-          assert(body.includes('60 feet per round')&&body.includes('no damage from falling'))
-          index.items[id]={kind:'feather'}
-        }else if(name==='Bracers of Defense'){
-          assert(/\+2 bonus to (AC|Armor Class) if you are wearing no armor and using no [Ss]hield/.test(body))
-          index.items[id]={kind:'bracers',bonus:2}
-        }else if(name==='Cloak of Protection'||name==='Ring of Protection'){
-          assert(/\+1 bonus to (AC|Armor Class) and saving throws/.test(body))
-          index.items[id]={kind:'protection',bonus:1}
-        }else if(name===(edition==='2014'?'Potion of Healing':'Potions of Healing')){
-          const doses=[...body.matchAll(/(\d+)d4 \+ (\d+)/g)].map(m=>({count:Number(m[1]),bonus:Number(m[2])}))
-          assert.equal(doses.length,4)
-          assert(doses.every(d=>d.count>0&&d.count<=10&&d.bonus<=20))
-          index.items[id]={kind:'potion',doses}
-        }
-        if(index.items[id]&&(['liquidSurface','minute','thievery','night','swimming','silent'].includes(index.items[id].kind)||name==='Cloak of the Manta Ray'&&edition==='2014'||name==='Eyes of the Eagle'&&edition==='2024')) assert(!data.attunementMention)
-        else if(index.items[id]&&index.items[id].kind!=='resistance'&&index.items[id].kind!=='study'&&data.itemType!=='Potion') assert(/requires attunement/i.test(body))
+      case 'magicItem':
+        compileItem(row,{index,rows,edge,put,lines,conditionIds,children})
         break
-      }
       case 'armor': {
         edge('parent',data.parent,['table'])
         const col=data.columns as Record<string,string>
@@ -725,188 +601,9 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
         }
         break
       }
-      case 'tableRow': {
-        edge('parent',data.parent,['table'])
-        const title=rows.get(String(data.parent))!.name
-        const cells=data.cells as Record<string,unknown>
-        if(cells.product!==undefined||title==='Lifestyle Expenses'){
-          const cost=String(cells.price??cells.dailyPrice)
-          const unit=cost.endsWith('per mile')?'mile':cost.endsWith('per day')||name.includes('per day')||
-            name.includes('per Day')||title==='Lifestyle Expenses'?'day':'each'
-          const minimum=cost.endsWith(' minimum')||name==='Hireling / Skilled'||name==='Skilled hireling'
-          const price=cost==='—'?{amount:0,currency:'gp' as const}:money(cost.replace(/ (per (mile|day)|minimum)$/,''))
-          compiled(row).tariff={kind:'rate',unit,minimum,...price}
-        }
-        if(title==='Spell Scroll Costs'){
-          const rank=Number(String(cells.spellLevel).replace('Cantrip','0'))
-          const days=/^(\d+) days?$/.exec(String(cells.time))
-          const cost=money(cells.price)
-          assert(edition==='2024'&&days&&cost.currency==='gp'&&Number.isInteger(rank)&&rank>=0&&rank<=9)
-          compiled(row).scroll={days:quantity(days[1]),gp:cost.amount}
-          put(index.progression,'scroll:'+rank,id)
-        }
-        if(title==='Spellcasting Services'){
-          assert(edition==='2024')
-          const towns=['Village, town, or city','Town or city only','City only']
-          const location=towns.indexOf(String(cells.availability))
-          assert(location>=0)
-          const settlement=(['village','town','city'] as const)[location]
-          compiled(row).tariff={kind:'casting',settlement,...money(cells.price)}
-          const [low,high=low]=String(cells.spellLevel).replace('Cantrip','0').split('–').map(Number)
-          assert(low>=0&&high>=low&&high<=9)
-          for(let rank=low;rank<=high;rank++) put(index.progression,'castingFee:'+rank,id)
-        }
-        if(title==='Mounts and Other Animals'){
-          const speed=edition==='2014'?quantity(String(cells.speed).replace(/ ft\.$/,'')):undefined
-          compiled(row).transport={kind:'mount',capacity:pounds(cells.capacity),...money(cells.price),
-            ...(speed===undefined?{}:{speed})}
-        }
-        if(title==='Tack, Harness, and Drawn Vehicles'&&name!=='Barding'){
-          const kind=['Carriage','Cart','Chariot','Sled','Wagon'].includes(name)?'vehicle':
-            name.startsWith('Stabling')?'service':'gear'
-          compiled(row).transport={kind,weight:pounds(cells.weight),...money(cells.price)}
-          if(name.endsWith(' Saddle')) put(index.progression,'saddle:'+name.split(' ')[0],id)
-        }
-        if(title==='Waterborne Vehicles'||title==='Airborne and Waterborne Vehicles'){
-          const m=/^(\d+)(½?) mph$/.exec(String(cells.speed))
-          assert(m)
-          const quarterMph=4*Number(m[1])+(m[2]?2:0)
-          const hull=edition==='2024'?{crew:quantity(cells.crew),passengers:quantity(cells.passengers),
-            halfTons:cells.cargo==='1/2'?1:quantity(cells.cargo)*2,armor:quantity(cells.ac),
-            hp:quantity(cells.hp),threshold:quantity(cells.threshold)}:undefined
-          compiled(row).transport={kind:'ship',quarterMph,...money(cells.price),...(hull?{hull}:{})}
-          if(name==='Rowboat'||name==='Keelboat') put(index.progression,'river',id)
-          if(name==='Rowboat'||name==='Airship') put(index.progression,name.toLowerCase(),id)
-        }
-        if(title==='Trap Save DCs and Attack Bonuses'){
-          assert(edition==='2014'&&['Setback','Dangerous','Deadly'].includes(name))
-          const save=/^(\d+)–(\d+)$/.exec(String(cells.save))
-          const attack=/^\+(\d+) to \+(\d+)$/.exec(String(cells.attack))
-          assert(save&&attack)
-          compiled(row).trap={save:[Number(save[1]),Number(save[2])],attack:[Number(attack[1]),Number(attack[2])]}
-          put(index.progression,'trap:'+name,id)
-        }
-        if(title==='Damage Severity by Level'){
-          const span=/^(\d+)(?:st|th)–(\d+)th$/.exec(String(cells.range))
-          assert(edition==='2014'&&span&&Number(span[1])>=1&&Number(span[2])<=20)
-          const dice=(value:unknown)=>{
-            const match=/^(\d+)d10$/.exec(String(value))
-            assert(match)
-            return Number(match[1])
-          }
-          compiled(row).severity={Setback:dice(cells.setback),Dangerous:dice(cells.dangerous),Deadly:dice(cells.deadly)}
-          for(let level=Number(span[1]);level<=Number(span[2]);level++) put(index.progression,'trap:'+level,id)
-        }
-        if(title==='Trinkets'){
-          assert(edition==='2024'&&typeof cells.trinket==='string'&&cells.trinket.trim())
-          const face=Number(cells.roll)
-          assert(Number.isInteger(face)&&face>=1&&face<=100&&name===String(face%100).padStart(2,'0'))
-          put(index.progression,'trinket:'+face,id)
-        }
-        if(title==='Object Armor Class'){
-          assert(Number.isInteger(cells.ac)&&typeof cells.substance==='string')
-          for(const material of cells.substance.toLowerCase().split(', ')) put(index.progression,'object:ac:'+material,id)
-        }
-        if(title==='Object Hit Points'){
-          const size=name.split(' ')[0]
-          assert(sizes.slice(0,4).some(s=>s===size))
-          function hp(value:unknown){
-            const m=/^(\d+) \((\d+)d(4|6|8|10)\)$/.exec(String(value))
-            assert(m)
-            return {average:Number(m[1]),count:Number(m[2]),sides:Number(m[3]) as 4|6|8|10}
-          }
-          compiled(row).durability={fragile:hp(cells.fragile),resilient:hp(cells.resilient)}
-          put(index.progression,'object:hp:'+size,id)
-        }
-        if(title==='Carrying Capacity'){
-          const multiplier=(value:unknown)=>{
-            const m=/^Str\. × (\d+(?:\.5)?) lb\.$/.exec(String(value))
-            assert(m)
-            return Number(m[1])*16
-          }
-          compiled(row).capacity={carry:multiplier(cells.carry),haul:multiplier(cells.haul)}
-          for(const size of name.split('/')) put(index.progression,'capacity:'+size,id)
-        }
-        if(cells.stage!==undefined){
-          const axis=axes.find(key=>key===title)
-          assert(axis&&typeof cells.stage==='number')
-          subscribe(index,id,{op:'forecast'},['weather.change'])
-          put(index.progression,tableKey(edition,{op:'forecast',axis,stage:cells.stage}),id)
-        }
-        if(cells.draw!==undefined){
-          const blocks=index.names[String(cells.monster).toLowerCase()].filter(k=>rows.get(k)!.category==='statblock')
-          assert.equal(blocks.length,1)
-          edge('monster',blocks[0],['statblock'])
-          put(index.progression,'bag:'+title.split(' ')[0]+':'+cells.draw,id)
-        }
-        if(cells.spells!==undefined){
-          edge('owner',cells.owner,['class'])
-          const cls=rows.get(String(cells.owner))!
-          assert.equal(cells.threshold,Number(name))
-          assert(Number.isInteger(cells.threshold)&&Number(name)>0&&Number(name)<=20)
-          const expanded=edition==='2014'&&cls.name==='Warlock'
-          assert.equal(cells.mode,expanded?'expanded':'prepared')
-          assert.equal(cells.choice,cls.name==='Druid'?title:null)
-          assert(Array.isArray(cells.spells)&&cells.spells.length>0&&cells.spells.length<=4)
-          assert.equal(new Set(cells.spells).size,cells.spells.length)
-          for(const k of cells.spells){
-            edge('spells',k,['spell'])
-            if(expanded) assert.equal(rows.get(k)!.data.level,cells.threshold)
-          }
-          put(index.progression,'grant:'+cls.id+':'+(cells.choice??''),id)
-          if(cells.choice) index.lands[String(data.parent)]=String(cells.choice)
-          if(cells.choice&&cells.threshold===3) put(index.progression,'land:'+cls.id,String(data.parent))
-        }
-        if(title==='Typical Difficulty Classes'){
-          assert.equal(cells.difficulty,name)
-          assert(Number.isInteger(cells.dc)&&Number(cells.dc)>0&&Number(cells.dc)<=30)
-          put(index.progression,'dc:'+name,id)
-        }
-        if(title==='Hit Dice by Size'){
-          assert(/^d(4|6|8|10|12|20)$/.test(String(cells.die)))
-          assert.equal(cells.average,Number(String(cells.die).slice(1))/2+'½')
-          assert.equal(cells.size,name)
-          put(index.progression,'die:'+name,id)
-        }
-        if(title==='XP Budget per Character'){
-          assert(edition==='2024'&&cells.level===Number(name))
-          for(const k of ['low','moderate','high']) assert(Number.isSafeInteger(cells[k])&&Number(cells[k])>0)
-          put(index.progression,'budget:'+name,id)
-        }
-        if(title==='Experience Points by Challenge Rating'){
-          assert.equal(cells.challenge,name)
-          assert(name==='0'?cells.xp==='0 or 10':Number.isSafeInteger(cells.xp)&&Number(cells.xp)>0)
-          put(index.progression,'xp:'+name,id)
-        }
-        if(title==='Proficiency Bonus by Challenge Rating'){
-          assert.equal(cells.challenge,name)
-          assert(Number.isInteger(cells.bonus)&&Number(cells.bonus)>=2&&Number(cells.bonus)<=9)
-          if(edition==='2014') put(index.progression,'pb:'+name,id)
-          else {
-            const [low,high]=name.split('–').map(Number)
-            assert(Number.isInteger(low)&&Number.isInteger(high)&&low>=0&&low<=high&&high<=30)
-            for(let n=low;n<=high;n++) put(index.progression,'pb:'+n,id)
-            if(!low) for(const key of ['1/8','1/4','1/2']) put(index.progression,'pb:'+key,id)
-          }
-        }
-        if(title==='Ability Score Point Costs'){
-          assert(edition==='2024'&&/^(8|9|1[0-5])$/.test(String(cells.score)))
-          assert(Number.isInteger(cells.cost)&&Number(cells.cost)>=0&&Number(cells.cost)<=9)
-          subscribe(index,id,{op:'pointBuy'},['score.allocate'])
-          put(index.progression,tableKey(edition,{op:'pointBuy',score:Number(cells.score)}),id)
-        }
-        if(['Level 1 Hit Points by Class','Fixed Hit Points by Class'].includes(title)){
-          assert(edition==='2024'&&Array.isArray(cells.classes))
-          const first=title.startsWith('Level')
-          for(const key of cells.classes){
-            edge('classes',key,['class'])
-            const die=Number(rows.get(key)!.data.hitDie)
-            assert.equal(cells.base,first?die:die/2+1)
-            put(index.progression,(first?'first:':'fixed:')+key,id)
-          }
-        }
+      case 'tableRow':
+        compileTableRow(row,{index,rows,edge,put,compiled})
         break
-      }
       case 'skill':
         assert(abilities.some(x=>x===data.ability))
         break

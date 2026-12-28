@@ -1,3 +1,4 @@
+import {verifyCompilation} from './compileFamilies.ts'
 import {recover} from './recovery.ts'
 import {verifyGrants} from './grants.ts'
 import {verifyEffects} from './effects.ts'
@@ -81,6 +82,8 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
   const baseline=census(raw,edition)
   const byId=new Map(primitives.map(r=>[r.id,r]))
   const catalog={index,load,rules:compileRules(edition,primitives)}
+  verifyCompilation(catalog,corpus,'magicItem')
+  verifyCompilation(catalog,corpus,'tableRow')
   const rowsTested=verifyCharacter(catalog,raw)
   verifyFighter(catalog,rowsTested)
   const casts=verifyCasting(catalog,rowsTested)

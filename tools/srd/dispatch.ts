@@ -62,3 +62,36 @@ export function linkSource(index:SourceIndex,row:SourceRow){
     bind({op:trait.kind},trait.kind==='reactive'?'turn.end':'turn.start')
   }
 }
+
+// Only the compiler owns the mutable index. Families get validated links
+// and references to the original row and its partition-local destination.
+export type RowContext={
+  index:SourceIndex,rows:ReadonlyMap<string,SourceRow>,
+  edge:(field:string,target:unknown,kinds:string[])=>void,
+  put:(index:Index,key:string,id:string)=>void
+}
+
+export const put=(map:Index,k:string,v:string)=>{
+  assert(k.trim()&&!Object.hasOwn(Object.prototype,k))
+  const list=map[k]??=[]
+  list.push(v)
+}
+
+export function rowLinks({id,data}:SourceRow,index:SourceIndex,rows:ReadonlyMap<string,SourceRow>){
+  function edge(key:string,target:unknown,kinds:string[]) {
+    assert(typeof target==='string'&&rows.has(target),'unknown '+key)
+    assert(kinds.includes(rows.get(target)!.category),'wrong '+key+' kind')
+    put(index.dependencies,id,target)
+    put(index.reverse,target,id)
+  }
+  function children(key:string,expected:string,count?:number) {
+    const values=data[key]
+    assert(Array.isArray(values)&&new Set(values).size===values.length)
+    if(count!==undefined) assert.equal(values.length,count)
+    for(const value of values) {
+      assert.equal(rows.get(value)?.category,expected)
+      assert.equal(rows.get(value)?.data.parent,id)
+    }
+  }
+  return {edge,children}
+}

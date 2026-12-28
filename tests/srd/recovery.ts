@@ -1,3 +1,4 @@
+import {verifyCompilation} from './compileFamilies.ts'
 import {verifyNeeds} from './needs.ts'
 import {verifySorcery} from './sorcery.ts'
 import {verifyStyles,armedPlayer} from './styles.ts'
@@ -29,7 +30,7 @@ import {verifyTraits} from './traitsSuite.ts'
 const suites={actions:verifyActions,areas:verifyAreas,legendary:verifyLegendary,sequences:verifySequences,traits:verifyTraits}
 type Combat=ReturnType<typeof verifyStrikes>['witnesses']
 export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?:Witnesses){
-  assert([...Object.keys(suites),'resources','weapons','fighter','items','crafting','casting','recovery','all','points','amp','weather','temporal','strikes'].includes(family))
+  assert([...Object.keys(suites),'compile-items','compile-tables','resources','weapons','fighter','items','crafting','casting','recovery','all','points','amp','weather','temporal','strikes'].includes(family))
 
   const c=openCatalog(edition)
 
@@ -45,6 +46,7 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
     assert.deepEqual(fixture.base,fixture.before)
     return
   }
+  if(family==='compile-items'||family==='compile-tables') return verifyCompilation(c,JSON.parse(readFileSync(c.root+'semantic.json','utf8')),family==='compile-items'?'magicItem':'tableRow')
   if(family==='resources'){
     const {base,sight,spell}=spellFixture(c)
     const {player}=armedPlayer(c,base)
