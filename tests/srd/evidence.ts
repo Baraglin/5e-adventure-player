@@ -4,6 +4,13 @@ import type {SourceIndex,Index} from '../../src/domain/srd/registry.ts'
 export type Witness={family:string,positive:string[],negative:string[],expected:unknown}
 export type Witnesses=Map<string,Witness>
 
+// A printed pair can close only its own reviewed scope. Consumers of
+// unresolved publisher evidence are rejected by the matrix dependency gate.
+export function printedComplete(review:'pending'|'pair-confirmed',witness:Witness|null){
+  return review==='pair-confirmed'&&!!witness?.positive.length&&!!witness.negative.length&&
+    witness.expected!==undefined
+}
+
 // A second writer must combine its cases explicitly at the owning suite.
 export class WitnessLedger extends Map<string,Witness>{
   override set(id:string,value:Witness){

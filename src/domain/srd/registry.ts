@@ -268,7 +268,18 @@ export function actionSpec<K extends ActionKey>(row:SourceRow,owner:string|undef
   return row[key]
 }
 
-export type Capability=Declaration|SpellBinding|{op:`action.${ActionKey}`}|
+export const marketEvents=Object.freeze({
+  copper:'price.convert',tariff:'service.quote',transport:'transport.quote'
+} as const)
+export type MarketKey=keyof typeof marketEvents
+export const marketKeys=Object.freeze(Object.keys(marketEvents) as MarketKey[])
+export function marketSpec<K extends MarketKey>(row:SourceRow,key:K):SourceRow[K]|undefined{
+  if(key==='transport'&&row.category==='armor'&&row.transport?.kind==='barding') return row[key]
+  if(!Object.hasOwn(marketEvents,key)||row.category!==(key==='copper'?'table':'tableRow')) return
+  return row[key]
+}
+
+export type Capability={op:`market.${MarketKey}`}|Declaration|SpellBinding|{op:`action.${ActionKey}`}|
   {op:'strike'|'series'|'regeneration'|'reactive'|'recharge'|'pointBuy'|'forecast'|'cantrip'|'planCast'}|
   {op:`trait.${Trait['kind']}`|`item.${ItemRule['kind']}`}
 export type SourceIndex = {

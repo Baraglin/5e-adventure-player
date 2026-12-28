@@ -1,4 +1,4 @@
-import {bounded,resolveSource,type Edition} from './registry.ts'
+import {bounded,resolveSource,marketSpec,type Edition} from './registry.ts'
 import type {Catalog} from './effects.ts'
 
 export const coins=['cp','sp','ep','gp','pp'] as const
@@ -16,7 +16,7 @@ function check(counts:Counts){
 export function copper(c:Catalog,purse:Purse){
   const ids=c.index.progression.coins
   if(purse.edition!==c.rules.edition||ids?.length!==1) throw Error('COIN_TABLE')
-  const rates=resolveSource(c.index,purse.edition,ids[0],c.load).copper
+  const rates=marketSpec(resolveSource(c.index,purse.edition,ids[0],c.load),'copper')
   if(!rates) throw Error('RATES')
   check(purse.counts)
   return coins.reduce((sum,key,i)=>bounded(sum+rates[i]*purse.counts[key],0,Number.MAX_SAFE_INTEGER),0)
@@ -49,7 +49,7 @@ type Service={kind:'rate',unit:'day'|'mile'|'each',quantity:number,agreedCopper?
   {kind:'casting',settlement:'village'|'town'|'city',rank:number,componentsCopper:number}
 
 export function fee(c:Catalog,id:string,service:Service){
-  const rate=resolveSource(c.index,c.rules.edition,id,c.load).tariff
+  const rate=marketSpec(resolveSource(c.index,c.rules.edition,id,c.load),'tariff')
   if(!rate) throw Error('TARIFF')
   const base=copper(c,{edition:c.index.edition,counts:{cp:0,sp:0,ep:0,gp:0,pp:0,[rate.currency]:rate.amount}})
   if(rate.kind==='casting'&&service.kind==='casting'){

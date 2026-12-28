@@ -460,8 +460,8 @@
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "be9c753672ef680887a1e10a547fc485cdf8eacdb148f3eae35fa0de8f789ec7",
-          "indexBytes": 1691354,
+          "digest": "925ae89e507f8c859abade4b85e6b08879a48e72941477620d450d4207b597fa",
+          "indexBytes": 1701995,
           "partitionBytes": 3556302
         },
         "bytes": 7899,
@@ -796,8 +796,8 @@
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "63ea95a9b7852068f392f45b44fd6202f729a2c6c0b23982d4f66a7625495575",
-          "indexBytes": 1853043,
+          "digest": "cdd13fc0f61332891ddab4064eec744c30d18528c8a4a5df4c65911b8fd92769",
+          "indexBytes": 1862451,
           "partitionBytes": 3788884
         },
         "bytes": 7922,

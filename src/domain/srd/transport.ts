@@ -1,4 +1,4 @@
-import {bounded,resolveSource} from './registry.ts'
+import {bounded,resolveSource,marketSpec} from './registry.ts'
 import type {Catalog} from './effects.ts'
 import {copper,settle} from './coins.ts'
 import {hurtObject} from './effects.ts'
@@ -12,8 +12,9 @@ export type Transport=Cost&(
 type Purse=Parameters<typeof settle>[1]
 function entry(c:Catalog,id:string){
   const row=resolveSource(c.index,c.rules.edition,id,c.load)
-  if(!row.transport) throw Error('TRANSPORT')
-  return row.transport
+  const spec=marketSpec(row,'transport')
+  if(!spec) throw Error('TRANSPORT')
+  return spec
 }
 function price(c:Catalog,product:Cost){
   return copper(c,{edition:c.index.edition,counts:{cp:0,sp:0,ep:0,gp:0,pp:0,[product.currency]:product.amount}})

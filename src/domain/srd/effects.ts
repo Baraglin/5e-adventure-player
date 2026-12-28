@@ -1,3 +1,5 @@
+import {startExposure,endExposure,fireHit,waterExposure,elementalHit,burnDamage,type WaterExposure} from './exposure.ts'
+export {waterExposure,type WaterExposure} from './exposure.ts'
 import {actionSpec} from './registry.ts'
 import {admit} from './admission.ts'
 import {project,pure,unit,protectedFrom} from './projection.ts'
@@ -30,7 +32,7 @@ import {drink,timedDose,studyBook,potionEffects} from './items.ts'
 export type Catalog=Parameters<typeof planCast>[0]
 type Resources=Parameters<typeof planCast>[2]
 type Battle=Parameters<typeof turn>[1]
-type Point=readonly [number,number,number]
+export type Point=readonly [number,number,number]
 type Deadline={kind:'time',at:number}|{kind:'start'|'end',actor:string,round:number}|{kind:'permanent'}
 const energies=['Acid','Cold','Fire','Lightning','Thunder'] as const
 type Energy=typeof energies[number]
@@ -127,8 +129,8 @@ type FearSave={modifier:number,advantage:boolean,disadvantage:boolean,save?:Evid
 type Anchor='lair'|'heart'|'phylactery'|'Far Realm'
 type Placement={location:string,position:Point}&(
   {anchor:'lair',unoccupied:true,inLair:true}|{anchor:'Far Realm',choice:'Far Realm'|'GM'}|{anchor:'heart'|'phylactery',origin:Point})
-type Exposure={defenses:Parameters<typeof creatureDamage>[5],submerged:boolean,focus?:Evidence}
-type FireAura={clear:Sight['clear'],targets:ReadonlyMap<string,Exposure>,proof?:Evidence}
+export type Exposure={defenses:Parameters<typeof creatureDamage>[5],submerged:boolean,focus?:Evidence}
+export type FireAura={clear:Sight['clear'],targets:ReadonlyMap<string,Exposure>,proof?:Evidence}
 export type Boundary={
   magminFire?:Exposure&{proof:Evidence},elementalFire?:Exposure&{proof:Evidence},startAura?:FireAura,aura?:FireAura,burning?:Exposure&{proof:Evidence},
   placements?:ReadonlyMap<string,Placement>,
@@ -313,12 +315,7 @@ export class Transition {
     const old=f.battle
     const actor=old.actors[old.current].id
     const u=this.get(actor)
-    if(endTurn&&u.magminFire&&u.health.status!=='dead'){
-      if(!boundary.magminFire||this.catalog.index.edition!=='2014') throw Error('MAGMIN_FIRE')
-      elementalHit(this,actor,boundary.magminFire,'magmin')
-    }else if(boundary.magminFire) throw Error('UNREQUESTED_MAGMIN_FIRE')
-    if(endTurn) fireAura(this,actor,boundary.aura)
-    else if(boundary.aura) throw Error('AURA_WINDOW')
+    endExposure(this,actor,endTurn,boundary)
     const request=endTurn?this.phaseRequest():null
     if(request){
       const phase=boundary.phase
@@ -405,18 +402,7 @@ export class Transition {
       if(unit.health.status==='stable'&&unit.wakeAt!==undefined&&unit.wakeAt<=to) this.heal(key,1)
       this.refresh(key)
     }
-    if(endTurn&&this.catalog.index.edition==='2014') fireAura(this,next,boundary.startAura,true)
-    else if(boundary.startAura) throw Error('AURA_WINDOW')
-    if(endTurn&&active.elementalFire&&active.health.status!=='dead'){
-      if(!boundary.elementalFire||this.catalog.index.edition!=='2014') throw Error('ELEMENTAL_FIRE')
-      elementalHit(this,next,boundary.elementalFire,'ongoing')
-    }else if(boundary.elementalFire) throw Error('UNREQUESTED_ELEMENTAL_FIRE')
-    if(endTurn&&active.burning&&active.health.status!=='dead'){
-      const event=boundary.burning
-      if(!event||event.submerged!==false) throw Error('BURNING')
-      const amount=burnDamage(this,event.proof)
-      fireHit(this,next,amount,event,'burning')
-    }else if(boundary.burning) throw Error('UNREQUESTED_BURN')
+    startExposure(this,next,endTurn,boundary)
     temporal.recover(this,{id:next,unit:active,turn:endTurn,boundary,death})
 
   }
@@ -2047,51 +2033,6 @@ export function stillness(c:Catalog,f:Frame,revision:number,actor:string,effect:
   return t.frame
 }
 
-function fireHit(t:Transition,target:string,raw:number,event:Exposure,source:string){
-  const c=t.catalog,u=t.get(target)
-  if(typeof event.submerged!=='boolean') throw Error('SUBMERSION')
-  const defense={...event.defenses,resistant:event.defenses.resistant||event.submerged||
-    protectedFrom(u,'Fire')||t.view(target).status.resistant}
-  const amount=u.statblock?creatureDamage(c,u.statblock,'Fire',raw,{attack:false,magic:false,weapon:false,
-    spell:false,silvered:false,adamantine:false,good:false,blessed:false},defense):
-    execute(c.rules,c.index.edition,{op:'defenses',damage:raw,...defense})
-  if(typeof amount!=='number') throw Error('FIRE_DAMAGE')
-  t.absorb(target,'Fire',raw)
-  t.hit(target,amount,false,event.focus,t.id+'/'+source+'/focus/'+target,{types:['Fire']})
-}
-
-function fireAura(t:Transition,actor:string,event?:FireAura,start=false){
-  const c=t.catalog,u=t.get(actor)
-  const key=u.health.status!=='dead'&&u.statblock&&
-    resolveSource(c.index,c.index.edition,u.statblock,c.load).creature?.traits[start?'heated':'fireAura']
-  const trait=key?resolveSource(c.index,c.index.edition,key,c.load).trait:undefined
-  const spec=trait?.kind==='heated'&&trait.aura?{...trait,kind:'fireAura',radius:5,choose:false,conscious:false,ignite:true} as const:trait
-  if(spec?.kind!=='fireAura'||spec.conscious&&t.view(actor).status.incapacitated){
-    if(event) throw Error('UNREQUESTED_AURA')
-    return
-  }
-  if(!event||event.targets.size>t.frame.battle.actors.length) throw Error('FIRE_AURA')
-  const inside=(p:Point)=>distance(u.position,p)<=spec.radius&&event.clear(u.position,p)===true
-  const targets=t.frame.battle.actors.filter(({id})=>id!==actor&&t.get(id).health.status!=='dead'&&
-    inside(t.get(id).position)&&(!spec.choose||event.targets.has(id)))
-  if(targets.length!==event.targets.size||targets.some(({id})=>!event.targets.has(id))) throw Error('AURA_TARGET')
-  if(spec.ignite) for(const obj of Object.values(t.frame.objects??{}))
-    if(obj.flammable&&(!start||!obj.carriedOrWorn)&&inside(obj.position)) obj.burning=true
-  if(!targets.length){
-    if(event.proof) throw Error('UNREQUESTED_AURA_ROLL')
-    return
-  }
-  const raw=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/aura',critical:false,modifier:0,
-    pool:[{count:spec.count,sides:spec.sides}]},event.proof)
-  if(typeof raw!=='number') throw Error('AURA_ROLL')
-  for(const {id} of targets){
-    const response=event.targets.get(id)!
-    fireHit(t,id,raw,response,'aura')
-    if(!start&&spec.ignite&&!response.submerged) t.get(id).burning=true
-    if(response.submerged) delete t.get(id).burning
-  }
-}
-
 // Melee hits stage one mandatory response before any death processing.
 // Explicit touch events enter through the same resolution path.
 export function contactHeat(c:Catalog,f:Frame,revision:number,event:Exposure&{
@@ -2116,54 +2057,10 @@ export function contactHeat(c:Catalog,f:Frame,revision:number,event:Exposure&{
   return {kind:'resolved',frame:t.frame} as const
 }
 
-export type WaterExposure={defenses:Exposure['defenses'],hits:readonly {die?:Evidence,focus?:Evidence}[]}
-// Resolve a water movement segment only through its next damage boundary.
-// This prevents moving beyond a lethal hit or spending a concentration roll twice.
-export function waterExposure(t:Transition,actor:string,amount:{feet:number}|{gallons:number},event?:WaterExposure){
-  const u=t.get(actor),c=t.catalog
-  const key=u.statblock&&resolveSource(c.index,c.index.edition,u.statblock,c.load).creature?.traits.waterHarm
-  if(!key){
-    if(event) throw Error('NOT_SUSCEPTIBLE')
-    return
-  }
-  const spec=resolveSource(c.index,c.index.edition,key,c.load).trait
-  if(spec?.kind!=='waterHarm'||u.health.status==='dead') throw Error('WATER_HARM')
-  let hits:number
-  if('feet' in amount){
-    const feet=bounded(u.wetFeet??0,0,4)+bounded(amount.feet,1,5)
-    if(feet>5) throw Error('WATER_BOUNDARY')
-    u.wetFeet=feet%5
-    hits=Math.floor(feet/5)
-  }else hits=bounded(amount.gallons,1,256)
-  if(!hits&&!event) return
-  if(!event||event.hits.length!==hits) throw Error('WATER_EVIDENCE')
-  for(let i=0;i<hits;i++){
-    const {die,focus}=event.hits[i]
-    if(spec.roll!==!!die) throw Error('WATER_EVIDENCE')
-    const request=t.id+'/water/'+actor+'/'+i
-    const raw=spec.roll?execute(c.rules,c.index.edition,{op:'damageDice',id:request,
-      critical:false,modifier:0,pool:[{count:1,sides:6}]},die):1
-    if(typeof raw!=='number') throw Error('WATER_ROLL')
-    const damage=creatureDamage(c,u.statblock!,'Cold',raw,{attack:false,magic:false,weapon:false,
-      spell:false,silvered:false,adamantine:false,good:false,blessed:false},
-      {...event.defenses,resistant:event.defenses.resistant||protectedFrom(u,'Cold')||t.view(actor).status.resistant})
-    t.hit(actor,damage,false,focus,request+'/focus',{types:['Cold']})
-    if(t.get(actor).health.status==='dead') break
-  }
-}
-
 export function splashWater(c:Catalog,f:Frame,revision:number,actor:string,gallons:number,event:WaterExposure){
   const t=new Transition(c,f,revision)
   waterExposure(t,actor,{gallons},event)
   return t.frame
-}
-
-function elementalHit(t:Transition,target:string,event:Exposure&{proof:Evidence},source:'entry'|'ongoing'|'magmin'){
-  const c=t.catalog
-  const raw=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/'+source+'/'+target,
-    critical:false,modifier:0,pool:[{count:1,sides:source==='magmin'?6:10}]},event.proof)
-  if(typeof raw!=='number') throw Error('ELEMENTAL_ROLL')
-  fireHit(t,target,raw,event,source)
 }
 
 export function douseElemental(c:Catalog,f:Frame,revision:number,actor:string,target:string,reachable:boolean){
@@ -2174,15 +2071,6 @@ export function douseElemental(c:Catalog,f:Frame,revision:number,actor:string,ta
   delete u.elementalFire
   delete u.magminFire
   return t.frame
-}
-
-function burnDamage(t:Transition,proof:Evidence){
-  const c=t.catalog
-  if(c.index.edition!=='2024'||!c.index.progression['hazard:burning']) throw Error('BURNING')
-  const raw=execute(c.rules,c.index.edition,{op:'damageDice',id:t.id+'/burning',critical:false,modifier:0,
-    pool:[{count:1,sides:4}]},proof)
-  if(typeof raw!=='number') throw Error('BURN_ROLL')
-  return raw
 }
 
 // Objects have no initiative slot. Their world turn supplies the damage event.

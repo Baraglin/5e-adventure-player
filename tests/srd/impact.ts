@@ -1,4 +1,4 @@
-import {WitnessLedger,impactClosure} from './evidence.ts'
+import {WitnessLedger,printedComplete,impactClosure} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {impact} from '../../tools/srd/impact.ts'
 const a={'tests/srd/temporal.ts':'old',node:'24', 'src/domain/srd/registry.ts':'old'}
@@ -22,3 +22,11 @@ assert.deepEqual([...impactClosure(graph,['a','a'])],['a','b','c'])
 assert.deepEqual([...impactClosure(graph,['d'])],['d'])
 assert.throws(()=>impactClosure(graph,['constructor']),/UNKNOWN_DEPENDENCY/)
 assert.throws(()=>impactClosure({...graph,consumers:{a:['missing']}},['a']),/UNKNOWN_DEPENDENCY/)
+
+assert(!printedComplete('pending',check))
+assert(!printedComplete('pair-confirmed',null))
+assert(!printedComplete('pair-confirmed',{...check,negative:[]}))
+assert(!printedComplete('pair-confirmed',{...check,expected:undefined}))
+assert(printedComplete('pair-confirmed',check))
+for(const key of ['2014','2024','tests/srd/evidence.ts','tools/srd/dispatch.ts'])
+  assert.deepEqual(impact({...a,[key]:'prior'},{...a,[key]:'changed'}),['aggregate'])

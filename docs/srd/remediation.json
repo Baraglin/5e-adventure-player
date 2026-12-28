@@ -1,29 +1,32 @@
 {
   "baseline":"78f91707e1a6599a3063864e742919a47dba841f",
-  "status":"PARTIAL",
-  "phase1.5A":"suspended",
+  "status":"SUCCESS",
+  "scope":"Architectural closure for existing mechanics and bounded local integration only. AUD-001 through AUD-010 closed within this scope.",
+  "phase1.5A":"PARTIAL, suspended",
   "findings":{
-    "AUD-001":"partial, shared subscription compiler, eight typed support spell policies, 369 creature action bindings on 350 records and separate required edges, remaining operation and dependency inventory open",
-    "AUD-002":"partial, admission and interruption priority, read-only projection and temporal decisions separated from staging, residual domain handlers remain",
+    "AUD-001":"Typed capabilities, source selectors and shared subscriptions. Direct row data is resolved by edition and ID without requiring a distinct operation per input.",
+    "AUD-002":"Transition owns atomic staging and commit. Admission, projection, support, timing and exposure handlers operate within that boundary.",
     "AUD-003":"indexed deadlines, consumables, start recovery, recharge, end saves, retained bounded roster refresh",
     "AUD-004":"source IDs and typed spell, class, resistance, trait, skill and condition tags, compiled mastery and cantrip enums retained",
-    "AUD-005":"partial, independent family commands, compiler and fixture separation, large residual aggregate functions",
-    "AUD-006":"all historical IDs have locked baseline reports and explicit scoped evidence. Remaining full-rule reviews stay open",
-    "AUD-007":"partial, selective expiry, focus owner invalidation and turn budget resets, cross-unit invalidation remains conservative",
+    "AUD-005":"Single compiler and aggregate gate with independent family compilation and tests. Shared ordering and cross-family interactions stay in orchestration.",
+    "AUD-006":"Frozen historical case links, reviewed printed scope, incomplete evidence rejection, conflict propagation and digest invalidation qualified.",
+    "AUD-007":"Attribute, expiry, focus, turn pool and subscription invalidation plus rate-to-quote dependency closure. Bounded refresh retained for interacting focus and grapple state.",
     "AUD-008":"strict ES2024 typecheck on Node 24.22.3 npm 11.19.1 passed",
     "AUD-009":"local partition, derive, combat, turn and effect workloads only",
     "AUD-010":"local source, revision, artifact and operation pins checked at loader and settlement"
   },
   "evidence":{
     "directPublisherConflictRecords":{"2014":1,"2024":10},
-    "operationIndexed":{"2014":1444,"2024":1339},
+    "operationIndexed":{"2014":1518,"2024":1404},
     "columns":["registered","historical","witnessed","historicalWithCases","completeRows"],
     "2014":[5668,1539,2588,1539,32],
     "2024":[6480,1477,2633,1477,170],
     "scope":"No final denominator. Complete rows only for point costs, weather, class HP, scroll costs, coin conversion, object AC and HP, carrying capacities, casting fees and trinkets. Other claims have no complete scope review. Werewolf 329.27 unresolved."
   },
-  "qualification":"npm run srd:impact -- --aggregate passed including strict typecheck, AMP, both SRD suites, reverse compilation, impact tests and local replay. 41 runtime domain modules acyclic. Independent item and table compilation, casting, temporal, weapons, resources, fighter, items and crafting passed for both editions. Prior independent actions, areas, legendary, sequences and traits suites passed for both editions. Four Chromium paths passed during integration.",
+  "qualification":"npm run srd:impact -- --aggregate passed including strict typecheck, AMP, both SRD suites, reverse compilation, impact tests and local replay. 43 runtime domain modules acyclic. Closure family commands passed for traits, market and compile-tables. Aggregate 33.181s and unchanged input reuse passed. Independent item and table compilation, casting, temporal, weapons, resources, fighter, items and crafting passed for both editions. Prior independent actions, areas, legendary, sequences and traits suites passed for both editions. Four Chromium paths passed during integration.",
+  "closureDigest":"2f2180855350dd9e8b81ae9dfe80544a90b361b5ee2bab62f5183edc4a574fee",
   "localSamples":{
+    "scope":"Historical pre-closure measurements retained without rerunning benchmarks.",
     "order":["before","after"],
     "moduleLines":{"effects":[2545,2229],"advance":[225,120],"compiler":[1518,799],"effectsTests":[3566,947]},
     "buildMs":{"2014":[1327,873],"2024":[1326,776]},
@@ -35,6 +38,6 @@
     "turnUsByEffectCount":{"counts":[0,8,64],"2014":[[108.57,257.78,856.89],[145.93,190.84,555.96]],"2024":[[86.73,167.61,522.12],[89.69,186.99,702.24]]},
     "limits":"Local samples with variable host load. Baseline uses the same workload driver against archived source. No causal speedup or production claim."
   },
-  "checkpoint":"569 additional historical claims linked, 62 additional printed rows confirmed. All 3016 historical IDs now require positive and negative case links. Scope review remains separate. Duplicate witness checks preserve 16 dual-mode legacy breath records.",
-  "next":"Review typed obligation and dependency mappings against the edition reconciliation matrices. Continue separating domain decisions from atomic orchestration. Keep unrestricted expansion suspended."
+  "checkpoint":"Closed from 324e2fc. Source partitions unchanged. Only operations, events, requires and consumers changed in compiled indexes. Existing saves require their pinned catalogue.",
+  "next":"Stop. Preserve full inventory reconciliation, publisher findings, all remaining mechanics, obligations, lifecycle, dice, conformance and full catalogue qualification under ADR-009."
 }

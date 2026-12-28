@@ -1,4 +1,4 @@
-import {actionEvents,actionKeys,actionSpec,supportBinding} from '../../src/domain/srd/registry.ts'
+import {marketEvents,marketKeys,marketSpec,actionEvents,actionKeys,actionSpec,supportBinding} from '../../src/domain/srd/registry.ts'
 import assert from 'node:assert/strict'
 import type {SourceIndex,SourceRow,Capability,Index} from '../../src/domain/srd/registry.ts'
 
@@ -13,7 +13,7 @@ export function subscribe(index:{operations:Index,events:Index},id:string,rule:C
   for(const event of events) append(index.events,event)
 }
 
-export function linkSource(index:SourceIndex,row:SourceRow){
+export function linkSource(index:SourceIndex,row:SourceRow,tableRows:ReadonlyMap<string,SourceRow[]>){
   const {id,trait}=row
   const bind=(rule:Capability,event:string)=>subscribe(index,id,rule,[event])
   const item=index.items[id]
@@ -36,8 +36,25 @@ export function linkSource(index:SourceIndex,row:SourceRow){
       bind({op:`action.${key}`},actionEvents[key])
     }
   }
+  // The exchange table derives from its printed rows. Quotes consume the
+  // compiled rates, so edits to a rate invalidate both kinds of quote.
+  const pricing:string[]=[]
+  for(const key of marketKeys){
+    if(row[key]===undefined) continue
+    assert(marketSpec(row,key))
+    bind({op:`market.${key}`},marketEvents[key])
+    if(key==='copper'){
+      const parts=tableRows.get(id)
+      assert(parts?.length===row.copper!.length)
+      pricing.push(...parts.map(part=>part.id))
+    }else{
+      assert.equal(index.progression.coins?.length,1)
+      pricing.push(index.progression.coins[0])
+    }
+  }
   const strike=row.strike
   const required=new Set([
+    ...pricing,
     ...row.multi?.flat()??[],...row.alternateSeries??[],row.extraBlade,row.followOnHit,
     row.breathSwap?.action,row.strikeSwap?.action,row.openingPresence,row.repeat?.attack,
     row.teleport?.bite,row.legendary?.attack,row.legendary?.skill,row.legendary?.wing?.prone,

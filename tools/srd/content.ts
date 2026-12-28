@@ -793,7 +793,7 @@ export function compileSource(corpus:Corpus,edition:Edition,pin:{sha256:string,n
     const digest=partition(part)
     for(const id of Object.keys(part)) index.primary[id]=digest
   }
-  for(const row of sorted) linkSource(index,compiled(row))
+  for(const row of sorted) linkSource(index,compiled(row),tableRows)
   const encoded=JSON.stringify(index)
   return {index,digest:save(encoded),indexBytes:Buffer.byteLength(encoded),partitionBytes:size}
 }

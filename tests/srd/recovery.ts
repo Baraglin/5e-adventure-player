@@ -1,10 +1,11 @@
+import {verifyMarket} from './market.ts'
 import {verifyCompilation} from './compileFamilies.ts'
 import {verifyNeeds} from './needs.ts'
 import {verifySorcery} from './sorcery.ts'
 import {verifyStyles,armedPlayer} from './styles.ts'
 import {verifyMasteries} from './mastery.ts'
 import {verifyFighter} from './fighter.ts'
-import {WitnessLedger,impactClosure,evidenceIndex} from './evidence.ts'
+import {WitnessLedger,printedComplete,impactClosure,evidenceIndex} from './evidence.ts'
 import {verifyItems} from './items.ts'
 import type {Witnesses} from './evidence.ts'
 import {verifyCastingEffects} from './verifyCastingEffects.ts'
@@ -30,13 +31,15 @@ import {verifyTraits} from './traitsSuite.ts'
 const suites={actions:verifyActions,areas:verifyAreas,legendary:verifyLegendary,sequences:verifySequences,traits:verifyTraits}
 type Combat=ReturnType<typeof verifyStrikes>['witnesses']
 export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?:Witnesses){
-  assert([...Object.keys(suites),'compile-items','compile-tables','resources','weapons','fighter','items','crafting','casting','recovery','all','points','amp','weather','temporal','strikes'].includes(family))
+  assert([...Object.keys(suites),'market','compile-items','compile-tables','resources','weapons','fighter','items','crafting','casting','recovery','all','points','amp','weather','temporal','strikes'].includes(family))
 
   const c=openCatalog(edition)
 
   assert.throws(()=>c.load('../'))
   assert.throws(()=>character(c,edition==='2014'?'2024':'2014'),/EDITION/)
   const {index,load}=c
+  if(family==='market'||family==='all') verifyMarket(c)
+  if(family==='market') return
   if(family==='strikes'||Object.hasOwn(suites,family)){
     const lines=index.pages.flatMap(c.lines)
     if(family==='strikes'){verifyStrikes(c,{lines});return}
@@ -225,7 +228,7 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
       assert.equal((source.data.cells as {trinket:string}).trinket,description)
       review='pair-confirmed'
     }
-    const complete=review==='pair-confirmed'&&!!evidence?.positive.length&&!!evidence.negative.length
+    const complete=printedComplete(review,evidence)
     const findings=complete?[]:evidence?['review-remaining-clauses-and-dependencies']:
       verified?['missing-positive-negative-case-map']:['classify-source-obligations']
     if(index.reviewSpells[id]||category==='spellListRow'&&index.reviewSpells[String(source.data.spell)])
