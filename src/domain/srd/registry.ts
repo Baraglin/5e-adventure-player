@@ -291,6 +291,35 @@ export function resolveSource(index:SourceIndex,edition:Edition,id:string,
   return part.values[id]
 }
 
+// Trusted support declarations refine the existing immutable spell tag.
+// A mode mismatch cannot route a fixed effect through a rolled heal.
+type SupportPolicy={range:'touch'|30|60,visible:boolean,limit:1|3|256|'slot',
+  outcome:'roll'|'resolved',delta:'health'|'health-and-effects'|'effects'|'focus-and-effects'}
+const support={
+  touchHeal:{range:'touch',visible:false,limit:1,outcome:'roll',delta:'health'},
+  visibleHeal:{range:60,visible:true,limit:1,outcome:'roll',delta:'health'},
+  aid:{range:30,visible:false,limit:3,outcome:'resolved',delta:'health-and-effects'},
+  stride:{range:'touch',visible:false,limit:'slot',outcome:'resolved',delta:'effects'},
+  faith:{range:60,visible:false,limit:1,outcome:'resolved',delta:'focus-and-effects'},
+  restore:{range:'touch',visible:false,limit:1,outcome:'resolved',delta:'effects'},
+  massHeal:{range:60,visible:true,limit:256,outcome:'resolved',delta:'health-and-effects'},
+  heal:{range:60,visible:true,limit:1,outcome:'resolved',delta:'health-and-effects'}
+} as const satisfies Partial<Record<SpellBinding['op'],SupportPolicy>>
+
+export function supportBinding(index:SourceIndex,id:string){
+  const op=index.spells[id]?.op
+  const dice=index.healing[id]
+  if(!op||!Object.hasOwn(support,op)){
+    if(dice) throw Error('HEAL_BINDING')
+    return
+  }
+  const key=op as keyof typeof support
+  const policy=support[key]
+  if(policy.outcome==='roll'?dice?.mode!==(policy.range==='touch'?'touch':'visible'):!!dice)
+    throw Error('HEAL_BINDING')
+  return {op:key,...policy}
+}
+
 export type Breath={
   ability:'Dex'|'Con',dc:number,length:number,width:number|null,
   count:number,sides:4|6|8|10|12,damage:Damage

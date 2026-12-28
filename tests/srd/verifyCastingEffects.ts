@@ -1,3 +1,4 @@
+import {supportBinding} from '../../src/domain/srd/registry.ts'
 import {verifyRays} from './rays.ts'
 import {augment,retreatDash} from '../../src/domain/srd/effects.ts'
 import assert from 'node:assert/strict'
@@ -7,6 +8,13 @@ import {spellFixture} from './spellFixture.ts'
 
 export function verifyCastingEffects(c:Catalog,fixture=spellFixture(c)){
   const {boost,vitality,proofLife,faith,shield,index,edition,modern,get,spell,cond,names,offensive,base,sight,cmd,b,a,run,advance,next,permanent}=fixture
+  const cureId=spell('Cure Wounds').id,wordId=spell('Healing Word').id,aidId=spell('Aid').id
+  for(const [id,foreign] of [[cureId,index.healing[wordId]],[wordId,index.healing[cureId]],[aidId,index.healing[wordId]]] as const)
+    assert.throws(()=>supportBinding({...index,healing:{...index.healing,[id]:foreign}},id),/HEAL_BINDING/)
+  assert.throws(()=>supportBinding({...index,healing:{}},cureId),/HEAL_BINDING/)
+  assert.equal(supportBinding(index,spell('Fireball').id),undefined)
+  assert.equal(supportBinding(index,aidId)?.limit,3)
+  assert.equal(supportBinding(index,wordId)?.visible,true)
   verifyRays(c,base,sight,cmd,next)
   const bark={kind:'barkskin' as const,target:'b',willing:true}
   assert.throws(()=>boost('Barkskin',{...bark,willing:false}),/TARGET/)

@@ -20,7 +20,7 @@ import {planCast} from './casting.ts'
 import {changeHealth} from './vitality.ts'
 import type {Health} from './vitality.ts'
 import type {Evidence,Test} from './rules.ts'
-import {heal} from './healing.ts'
+import {applySupport,type Selection} from './support.ts'
 import {cantrip} from './cantrips.ts'
 import {beginSeries,nextStrike,strike} from './strikes.ts'
 import {fighter} from './fighter.ts'
@@ -428,8 +428,7 @@ export class Transition {
 }
 
 type Slot=NonNullable<Parameters<typeof planCast>[1]['slot']>
-type Casting={actor:string,spell:string,classId:string,slot:Slot}
-type Selection={target:string,amount?:number,remove?:string}
+export type Casting={actor:string,spell:string,classId:string,slot:Slot}
 type Incoming={kind:'hit',origin?:DamageOrigin,total:number,critical:boolean}|{kind:'magicMissile'}
 
 export function repertoire(c:Catalog,caster:Unit,spell:string,classId:string){
@@ -521,69 +520,7 @@ export function incoming(c:Catalog,f:Frame,revision:number,target:string,event:I
 export function resolveSpell(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Casting,
   selections:Selection[],proof?:Evidence){
   const t=new Transition(c,f,revision)
-  const {actor,spell,slot}=cmd
-  const {level,modifier,spent}=pay(t,cmd)
-  const operation=c.index.spells[cmd.spell]?.op
-  if(!operation) throw Error('UNSUPPORTED_SPELL')
-  const modern=c.index.edition==='2024'
-  const caster=t.get(actor)
-  const mass=operation==='massHeal'
-  bounded(selections.length,1,mass?256:operation==='aid'?3:operation==='stride'?level:1)
-  if(new Set(selections.map(x=>x.target)).size!==selections.length) throw Error('DUPLICATE_TARGET')
-  const touch=['stride','restore','touchHeal'].includes(operation)
-  const rolled=Object.hasOwn(c.index.healing,spell)
-  if(proof&&!rolled) throw Error('UNREQUESTED')
-  let remaining=700
-  for(const {target,amount,remove} of selections){
-    const u=t.get(target)
-    const feet=distance(caster.position,u.position)
-    if(u.health.status==='dead'||!sight.clear(caster.position,u.position)||
-      (touch?!sight.touch(actor,target):operation==='aid'?feet>30:feet>60||operation!=='faith'&&
-        (!t.view(actor).status.canSee||!sight.visible(actor,u.position,target)))) throw Error('TARGET')
-    if(!mass&&amount!==undefined||operation!=='restore'&&remove!==undefined) throw Error('SELECTION')
-    const source={owner:actor,source:spell}
-    const label=(id:string)=>c.index.conditionKeys[id]
-    if(rolled){
-      const result=heal(c,caster.resources.capacity,spent,{id:t.id,spell,modifier,...slot,
-        verbal:true,somatic:true,castingBlocked:false,target:{health:u.health,type:u.type,visible:!touch,touched:touch,feet}},proof)
-      if(result.kind==='roll') return result
-      if(!t.view(target).noHealing) u.health=result.health
-    }else switch(operation){
-      case 'aid':
-        t.add(target,{...source,kind:'aid',amount:5*(level-1),until:{kind:'time',at:f.time+28800}})
-        break
-      case 'stride':
-        t.add(target,{...source,kind:'speed',amount:10,until:{kind:'time',at:f.time+3600}})
-        break
-      case 'faith':
-        t.focus(actor,{kind:'begin',effect:t.id,expiresAt:f.time+600})
-        t.add(target,{...source,focus:t.id,kind:'armor',amount:2,until:{kind:'time',at:f.time+600}})
-        break
-      case 'restore':{
-        const before=u.effects.length
-        u.effects=u.effects.filter(e=>{
-          if(e.kind==='condition'&&e.id===remove)
-            return !['Blinded','Deafened','Paralyzed','Poisoned'].includes(label(e.id))
-          return modern||e.kind!=='disease'||e.id!==remove
-        })
-        if(u.effects.length===before) throw Error('RESTORATION')
-        break
-      }
-      case 'massHeal':case 'heal':{
-        const points=mass?bounded(amount!,1,remaining):70+10*(level-6)
-        remaining-=points
-        if(!modern&&u.type!=='other') break
-        const hp=u.health.hp
-        t.heal(target,points)
-        if(!mass||hp<u.health.hp) u.effects=u.effects.filter(e=>
-          e.kind==='disease'?modern:e.kind!=='condition'||!['Blinded','Deafened',...(modern?['Poisoned']:[])].includes(label(e.id)))
-        break
-      }
-      default:throw Error('UNSUPPORTED_SPELL')
-    }
-    t.refresh(target)
-  }
-  return {kind:'resolved',frame:t.frame} as const
+  return applySupport(t,sight,cmd,selections,pay(t,cmd),proof)
 }
 
 type Intent=Parameters<typeof cantrip>[3]

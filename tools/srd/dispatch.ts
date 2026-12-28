@@ -1,3 +1,4 @@
+import {supportBinding} from '../../src/domain/srd/registry.ts'
 import assert from 'node:assert/strict'
 import type {SourceIndex,SourceRow,Capability,Index} from '../../src/domain/srd/registry.ts'
 
@@ -19,6 +20,7 @@ export function linkSource(index:SourceIndex,row:SourceRow){
   if(item) bind({op:`item.${item.kind}`},'item.resolve')
   if(trait&&trait.kind!=='regeneration'&&trait.kind!=='reactive')
     bind({op:`trait.${trait.kind}`},'trait.resolve')
+  if(index.healing[id]||index.spells[id]) supportBinding(index,id)
   const spell=index.spells[id]
   if(spell) bind(spell,'spell.resolve')
   if(row.casting) bind({op:'planCast'},'cast.request')
