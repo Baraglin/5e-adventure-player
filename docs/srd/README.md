@@ -2,6 +2,10 @@
 
 [ADR-009](../architecture/DECISIONS.md) is mandatory. **Partial, development only.** [Progress](../../tools/srd/progress.json) records current batches and findings. Only the [bounded local qualification](../../DEVELOPMENT.md#local-reference) is authorized before full SRD qualification. See the [consolidation checkpoint](remediation.json).
 
+## Phase 1.5A continuation
+
+Partial at `5d601e0`. The available execution budget ended before full SRD qualification. The aggregate gate passed and unchanged-input reuse matched `73af2bf1cbd28e6e6d8b646d1c1646733a3dbcfd9895ecb325563d5bb121571d`. Scoped witnesses now cover 2,590 legacy and 2,636 revised entries. Reviewed complete rows remain 32 and 170. Resume with rest interruption handling and held-object state using the resources family. All remaining obligations stay in the progress manifest.
+
 ## Sources and rights
 
 [Publisher pins](../../tools/srd/sources.json) give the URLs, SHA-256 values, physical page counts, extraction hashes and license metadata. Retain the applicable notice with each distribution, indicate changes, preserve license and disclaimer links and avoid extra legal or technical restrictions on the CC material. The [license terms](https://creativecommons.org/licenses/by/4.0/legalcode) govern reuse. Changes here include extracted text, indexing, numeric normalization and translations into code. These permissions do not extend to private adventures.
