@@ -1,7 +1,8 @@
+import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {occupied,initiative,turn,dodge,opportunity} from '../../src/domain/srd/combat.ts'
 
-export function verifyCombat(catalog:Parameters<typeof initiative>[0]){
+export function verifyCombat(catalog:Parameters<typeof initiative>[0],cases:Witnesses){
   const {edition}=catalog.index
   const legacy=edition==='2014'
   const a={members:['a'],controller:'players' as const,modifier:1,advantage:false,
@@ -48,7 +49,8 @@ export function verifyCombat(catalog:Parameters<typeof initiative>[0]){
   assert(opportunity(catalog,state,bob,crossing))
   for(const key of catalog.index.category.creaturePart){
     const row=catalog.load(catalog.index.primary[key]).values[key]
-    if(row.name==='Agile'){
+    if(row.trait?.kind==='agile'){
+      cases.set(key,{family:'opportunity',positive:['hostile-exit'],negative:['nonhostile-exit'],expected:false})
       const move={...crossing,statblock:String(row.data.parent)}
       assert(!opportunity(catalog,state,bob,move))
       assert(opportunity(catalog,state,bob,{...move,hostile:false}))
@@ -87,4 +89,8 @@ export function verifyCombat(catalog:Parameters<typeof initiative>[0]){
   }
   assert(!dodge(turn(catalog,turn(catalog,defended,alice,end),bob,end),'a',true).attackDisadvantage)
   assert(!state.actors[0].dodging)
+  for(const [name,positive,negative] of [
+    ['Disengage','crossing','expired'],['Dodge','visible','incapacitated'],
+    ['Difficult Terrain','double-cost','over-budget']
+  ]) cases.set(catalog.index.progression['combat:'+name][0],{family:'turn',positive:[positive],negative:[negative],expected:name})
 }

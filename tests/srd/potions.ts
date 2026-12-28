@@ -1,3 +1,4 @@
+import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {consume,Transition,project,type Catalog,type Frame} from '../../src/domain/srd/effects.ts'
 import {provision} from '../../src/domain/srd/needs.ts'
@@ -5,7 +6,7 @@ import {finishRest} from '../../src/domain/srd/rest.ts'
 import {meleeAttack} from '../../src/domain/srd/unarmed.ts'
 import {resolveSource} from '../../src/domain/srd/registry.ts'
 
-export function verifyPotions(c:Catalog,player:Frame,sight:Parameters<typeof meleeAttack>[3],verified:Map<string,string>){
+export function verifyPotions(c:Catalog,player:Frame,sight:Parameters<typeof meleeAttack>[3],verified:Map<string,string>,cases:Witnesses){
   const {edition,progression}=c.index
   const get=(k:string)=>resolveSource(c.index,edition,k,c.load)
   const prepare=(kind:'vitality'|'longevity'|'invulnerability')=>{
@@ -39,6 +40,7 @@ export function verifyPotions(c:Catalog,player:Frame,sight:Parameters<typeof mel
   }
   assert.equal(age(10,30,[6]),42)
   assert.throws(()=>age(2,30,[0,3]))
+  cases.set(progression['dose:longevity'][0],{family:'longevity',positive:['age','reversal'],negative:['invalid-roll'],expected:13})
   verified.set(progression['dose:longevity'][0],'consume')
   const vigor=prepare('vitality')
   const actor=vigor.units.a
@@ -66,6 +68,7 @@ export function verifyPotions(c:Catalog,player:Frame,sight:Parameters<typeof mel
   assert(fed.kind==='resolved')
   const clear=consume(c,fed.frame,1,'a','vial')
   assert(clear.kind==='resolved'&&clear.frame.units.a.exhaustion===0)
+  cases.set(progression['dose:vitality'][0],{family:'vitality',positive:['clear-exhaustion','heal'],negative:['expired'],expected:86400})
   verified.set(progression['dose:vitality'][0],'consume')
   const ward=consume(c,prepare('invulnerability'),0,'a','vial')
   assert(ward.kind==='resolved')
@@ -81,5 +84,6 @@ export function verifyPotions(c:Catalog,player:Frame,sight:Parameters<typeof mel
     assert(result.kind==='resolved')
     assert.equal(result.frame.units.a.health.hp,time===59?28:25)
   }
+  cases.set(progression['dose:invulnerability'][0],{family:'invulnerability',positive:['resist'],negative:['expired'],expected:60})
   verified.set(progression['dose:invulnerability'][0],'consume')
 }

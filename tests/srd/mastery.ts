@@ -1,3 +1,4 @@
+import type {Witnesses} from './evidence.ts'
 import {studyWeapons} from '../../src/domain/srd/mastery.ts'
 import {finishRest} from '../../src/domain/srd/rest.ts'
 import assert from 'node:assert/strict'
@@ -5,7 +6,7 @@ import {resolveSource,type Mastery} from '../../src/domain/srd/registry.ts'
 import {meleeAttack} from '../../src/domain/srd/unarmed.ts'
 import {project,Transition,type Catalog,type Frame,type Sight} from '../../src/domain/srd/effects.ts'
 
-export function verifyMasteries(c:Catalog,player:Frame,sight:Sight,next:(f:Frame)=>Frame,verified:Map<string,string>){
+export function verifyMasteries(c:Catalog,player:Frame,sight:Sight,next:(f:Frame)=>Frame,verified:Map<string,string>,cases:Witnesses){
   const {edition}=c.index
   const get=(k:string)=>resolveSource(c.index,edition,k,c.load)
   const weapons=c.index.category.weapon.map(get)
@@ -70,6 +71,7 @@ export function verifyMasteries(c:Catalog,player:Frame,sight:Sight,next:(f:Frame
     else assert.deepEqual(studyWeapons(c,h,different,true)[feature],revised)
     const single=[find('Mace'),...choices.slice(1)]
     assert.deepEqual(studyWeapons(c,h,{feature,weapons:single,proficient:new Set(single)},true)[feature],single)
+    cases.set(feature,{family:'studyWeapons',positive:['initial','single-replacement'],negative:['empty','without-rest'],expected:choices.length})
     verified.set(feature,'studyWeapons')
   }
   const resting=structuredClone(club)
@@ -85,6 +87,8 @@ export function verifyMasteries(c:Catalog,player:Frame,sight:Sight,next:(f:Frame
     const spec=get(find(name)).melee!.mastery!
     assert.equal(spec.name,mastery)
     assert.equal(get(spec.id).name,mastery)
+    assert.throws(()=>run(setup(name),name,mastery==='Sap'?'Slow':'Sap'),/TACTICAL_MASTER/)
+    cases.set(spec.id,{family:'weaponMastery',positive:[mastery],negative:['incompatible-mastery'],expected:name})
     verified.set(spec.id,'weaponAction')
   }
   assert.throws(()=>run(club,'Club','Sap'))
@@ -100,6 +104,7 @@ export function verifyMasteries(c:Catalog,player:Frame,sight:Sight,next:(f:Frame
   assert.throws(()=>run(veteran,'Rapier','Topple'))
   assert.throws(()=>run(veteran,'Handaxe','Slow'))
   verified.set(c.index.progression['mastery:tactical'][0],'weaponAction')
+  cases.set(c.index.progression['mastery:tactical'][0],{family:'tactical',positive:['Push','Sap','Slow'],negative:['Topple','unstudied'],expected:9})
   const slow=run(club,'Club','Slow')
   const twice=run(slow,'Club','Slow')
   assert.equal(project(c,twice,'b').speed,20)

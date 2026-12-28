@@ -175,6 +175,7 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
         assert(source.includes('hears a lie'))
         break
       case 'snow':case 'underwater':{
+        cases.set(row.id,{family:kind,positive:['in-terrain'],negative:['outside-terrain','missing-context'],expected:'higher'})
         const key=kind==='snow'?'hidingInSnow':'underwater'
         const skill=index.progression['travel:Stealth'][0]
         const attempt=(active?:boolean)=>creatureSkill(catalog,id,skill,'bright',{...input,[key]:active,reliesOn:[]})

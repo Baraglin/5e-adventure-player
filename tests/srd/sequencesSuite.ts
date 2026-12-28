@@ -4,7 +4,7 @@ import {burnObject,checkDestination,nextAttack,endHold,locomotion,frightfulPrese
 import type {Frame} from '../../src/domain/srd/effects.ts'
 import {type CombatSuite,attackFixture} from './combatSuite.ts'
 
-export function verifySequences({c,lines,maxima,verified,fixture}:CombatSuite){
+export function verifySequences({c,lines,maxima,verified,cases,fixture}:CombatSuite){
   const {shield,index,edition,modern,get,spell,names,base,sight,cmd,b,a,run,advance,next,permanent}=fixture
   const {defenses,source,move}=attackFixture()
   let interrupted=false
@@ -346,6 +346,7 @@ export function verifySequences({c,lines,maxima,verified,fixture}:CombatSuite){
           const full=recoverPools(c,empty,empty.revision,'a','long')
           assert.equal(creatureAttack(c,full,full.revision,sight,swing).kind,'attack')
           assert.equal(full.units.a.spikesSpent,undefined)
+          cases.set(spec.spikes!.source,{family:'regrow',positive:['long-rest'],negative:['short-rest'],expected:24})
           verified.set(spec.spikes!.source,'recoverPools')
         }
       }

@@ -1,7 +1,7 @@
 import type {Witnesses} from './evidence.ts'
 import {verifyWave} from './wave.ts'
 import {verifyPotions} from './potions.ts'
-import {verifyStyles} from './styles.ts'
+import {verifyStyles,armedPlayer} from './styles.ts'
 import {verifyMasteries} from './mastery.ts'
 import {verifyNet} from './net.ts'
 import {verifyRanged} from './ranged.ts'
@@ -48,11 +48,13 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   verifyCrafting(c,verified,cases)
   verifyWorkshop(c,verified,cases)
   verifyTransport(c,verified,cases)
-  verifyTraps(c,base,verified)
+  verifyTraps(c,base,verified,cases)
   verifyCoins(c,verified,cases)
   verifyServices(c,verified,cases)
   verifyBags(c,base,sight,next,verified,cases)
   verifyRecoveryEffects(c,fixture,verified)
+  cases.set(index.progression['life:death'][0],{family:'death',positive:['natural-20','third-success'],negative:['natural-one','third-failure'],expected:10})
+  cases.set(index.progression['life:stable'][0],{family:'medicine',positive:['stable'],negative:['still-dying'],expected:10})
   const fallen=new Transition(c,base,0)
   fallen.add('a',{...permanent,kind:'condition',id:cond('Prone')})
   const crawl={kind:'segment',feet:5,destination:[0,5,0],difficult:true} as const
@@ -69,13 +71,14 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   fallen.add('a',{...permanent,kind:'condition',id:cond('Restrained')})
   assert.throws(()=>locomotion(c,fallen.frame,1,'a',{kind:'stand'}),/MOVEMENT/)
   verified.set(cond('Prone'),'locomotion')
+  cases.set(cond('Prone'),{family:'locomotion',positive:['crawl','stand'],negative:['restrained-stand'],expected:30})
+  if(modern) cases.set(index.progression['travel:Crawling'][0],{family:'crawl',positive:['difficult','ordinary'],negative:['upright-control'],expected:[15,10,5]})
   const suite={c,lines,maxima,verified,cases,fixture}
   verifyAreas(suite)
   verifyLegendary(suite)
   verifyActions(suite)
   verifyTraits(suite)
   verifySequences(suite)
-  const player=structuredClone(base)
   for(const name of areas){
     const fireball=name==='Fireball',death=name==='Circle of Death'
     const sphere=fireball||death
@@ -180,28 +183,24 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     }
     verified.set(intent.spell,'areaSpell')
   }
-  const scores={Strength:16,Dexterity:10,Constitution:14,Intelligence:10,Wisdom:10,Charisma:10}
-  const choice={classId:index.progression['fighter:class'][0],hp:'fixed' as const}
-  player.units.a.hero={training:{edition,source:index.source,scores,choices:Array(5).fill(choice)},
-    maximum:{Strength:20,Dexterity:20,Constitution:20,Intelligence:20,Wisdom:20,Charisma:20},
-    spent:{wind:0,surge:0,indomitable:0,lastSurgeTurn:null},doses:[],books:{},bottles:{}}
+  const {player,scores}=armedPlayer(c,base)
   const evidence={edition,id:'event/0',faces:[7]}
   const book=structuredClone(player)
   verifyRest(c,player)
   verifyMelee(c,player,sight)
-  verifyPotions(c,player,sight,verified)
-  verifyStyles(c,player,sight,verified)
-  verifyMasteries(c,player,sight,next,verified)
+  verifyPotions(c,player,sight,verified,cases)
+  verifyStyles(c,player,sight,verified,cases)
+  verifyMasteries(c,player,sight,next,verified,cases)
   verifyNet(c,player,sight,next)
   verifyRanged(c,player,sight)
   verifyBerries(c,base,player,cmd('Goodberry'))
-  verifyNeeds(c,player)
+  verifyNeeds(c,player,cases)
   for(const key of ['food','water',...modern?['foodTable','waterTable']:['food and water']]){
     const ids=index.progression['needs:'+key]
     assert.equal(ids.length,1)
     verified.set(ids[0],key.endsWith('Table')?'dailyNeeds':'provision')
   }
-  verifySorcery(c,player,sight,spell('False Life').id)
+  verifySorcery(c,player,sight,spell('False Life').id,cases)
   for(const name of ['creation','Font of Magic','Sorcerous Restoration']){
     const ids=index.progression['sorcery:'+name]
     assert.equal(ids.length,1)
@@ -340,8 +339,20 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     assert.equal(traverse(c,npc,0,'a',{...route,check:{...check,training:null}}).kind,'roll')
     assert.throws(()=>traverse(c,npc,0,'a',{...route,check}),/ATHLETICS/)
     verified.set(index.progression['travel:'+mode][0],'traverse')
+    if(modern||mode==='Swimming'){
+      const modes=modern?[mode]:['Climbing','Swimming']
+      cases.set(index.progression['travel:'+mode][0],{family:'traverse',positive:modes.map(m=>m+'/ordinary'),
+        negative:modes.map(m=>m+'/failed-check'),expected:[20,30,10]})
+    }
     if(modern) assert.throws(()=>traverse(c,player,0,'a',{...route,check:{...check,dc:14}}),/DC/)
   }
+  cases.set(manta.item,{family:'manta',positive:['underwater'],negative:['not-worn','unbound'],expected:60})
+  cases.set(minute.worn[0].item,{family:'nearVision',positive:['near'],negative:['duplicate-eyewear'],expected:1})
+  cases.set(lenses.item,{family:'distanceVision',positive:['detail'],negative:['without-lens'],expected:true})
+  cases.set(cape.item,{family:'camouflage',positive:['hiding'],negative:['unbound'],expected:modern})
+  if(modern) cases.set(gearItem('gloves of thievery').item,{family:'gloves',positive:['bonus'],negative:['duplicate-gloves'],expected:5})
+  else cases.set(gearItem('ring of water walking').item,{family:'liquid',positive:['cross'],negative:['no-ring'],expected:10})
+  cases.set(gearItem('gloves of swimming and climbing').item,{family:'gloves',positive:['check'],negative:['failed-check'],expected:10})
   const ground={liquid:false,defenses:{immune:false,vulnerable:false,resistant:false}}
   const assault={actor:'a',target:'b',kind:'damage' as const,advantage:false,disadvantage:false,
     fearVisible:false,againstCharmer:false,canSeeInvisible:true,cover:0 as const,defenses:ground.defenses}
@@ -417,6 +428,10 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     verified.set(ids[0],handler)
   }
   if(modern) verified.set(index.progression['passive:Acrobatic Movement'][0],'defense')
+  cases.set(index.progression['passive:Survivor'][0],{family:'survivor',positive:['start-below-half'],negative:['above-half','before-18'],expected:407})
+  cases.set(index.progression['passive:Elusive'][0],{family:'elusive',positive:['cancel-advantage'],negative:['incapacitated','before-18'],expected:1})
+  cases.set(index.progression[modern?'passive:Acrobatic Movement':'passive:Unarmored Movement'][0],
+    {family:'surface',positive:['vertical','liquid'],negative:['armored','before-nine'],expected:10})
   for(const kind of ['vertical','liquid'] as const){
     const equipment={suit:null,shield:null,speed:30,training:[],ignoreStrengthPenalty:false}
     const step={kind:'segment' as const,destination:[0,0,10] as const,feet:10,difficult:false,surface:{kind,equipment}}
@@ -456,6 +471,8 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     assert.throws(()=>retry(14,15))
   }
   verified.set(index.progression[modern?'passive:Disciplined Survivor':'passive:Diamond Soul'][0],'disciplineSave')
+  cases.set(index.progression[modern?'passive:Disciplined Survivor':'passive:Diamond Soul'][0],
+    {family:'disciplineSave',positive:['reroll','rest'],negative:['exhausted-pool'],expected:1})
   assert.deepEqual(halveAttack([3,5,4],[1]),[1,3,2])
   assert.deepEqual(halveAttack([3,5,4],[0]),[2,2,2])
   assert.throws(()=>halveAttack([3,5,4],[]),/ROUNDING/)
@@ -491,6 +508,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     assert.equal(spellHit.frame.battle.actors[1].reactionUsed,true)
   }
   verified.set(index.progression['passive:Uncanny Dodge'][0],'uncanny')
+  cases.set(index.progression['passive:Uncanny Dodge'][0],{family:'uncanny',positive:['weapon','spell'],negative:['unseen','wrong-trigger'],expected:{hp:798}})
   for(const n of [6,7,9,10]){
     const f=trained('Monk',n)
     const tx=new Transition(c,f,0)
@@ -517,6 +535,11 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
         assert(project(c,calm,'a').status.has('Charmed'))
       }
     }
+  }
+  if(modern) cases.set(index.progression['passive:Self-Restoration'][0],{family:'restore',positive:['remove-charm'],negative:['prone','early'],expected:10})
+  else{
+    cases.set(index.progression['passive:Stillness of Mind'][0],{family:'stillness',positive:['remove-one'],negative:['early'],expected:7})
+    cases.set(index.progression['passive:Purity of Body'][0],{family:'purity',positive:['immunity'],negative:['early'],expected:10})
   }
   if(modern) verified.set(index.progression['passive:Self-Restoration'][0],'advance')
   else{
@@ -588,6 +611,10 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       assert.equal(target.get('a').effects.length,n===2?1:0)
     }
   }
+  cases.set(index.progression['paladin:lay on hands'][0],{family:'healing',positive:['healing','cleanse'],negative:['non-paladin'],expected:modern?35:30})
+  cases.set(index.progression[modern?'paladin:restoring touch':'paladin:divine health'][0],modern?
+    {family:'restoringTouch',positive:['batch'],negative:['duplicate','early'],expected:33}:
+    {family:'divineHealth',positive:['immune'],negative:['early'],expected:3})
   verified.set(index.progression['paladin:lay on hands'][0],'layHands')
   verified.set(index.progression[modern?'paladin:restoring touch':'paladin:divine health'][0],modern?'layHands':'add')
   for(const name of ['Barbarian','Fighter','Monk','Paladin','Ranger']){
@@ -655,6 +682,12 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   combined.units.a.hero!.training.choices.push(...trained('Ranger',5).units.a.hero!.training.choices)
   const combinedHit=hitBare(combined,true)
   assert.equal(combinedHit.frame!.attacksLeft,1)
+  for(const key of index.progression['attack:extra']){
+    if(key===index.progression['fighter:Extra Attack'][0]) continue
+    const owner=get(String(get(key).data[modern?'parent':'owner'])).name
+    assert(['Barbarian','Monk','Paladin','Ranger'].includes(owner))
+    cases.set(key,{family:'extraAttack',positive:['two-attacks'],negative:['third-attack'],expected:owner})
+  }
   for(const k of index.progression['attack:extra']) verified.set(k,'takeAttack')
   for(const key of ['Two Extra Attacks','Three Extra Attacks'])
     if(modern) verified.set(index.progression['fighter:'+key][0],'takeAttack')
@@ -687,6 +720,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
       kind:'push',destination:[6,8,0],legal:true}).frame!
     assert.equal(project(c,pushed,'b').speed,30)
     assert.deepEqual(pushed.units.b.position,[6,8,0])
+    cases.set(index.progression['attack:unarmed'][0],{family:'unarmed',positive:['grapple','push','prone'],negative:['resisted','occupied-hand'],expected:[6,8,0]})
     verified.set(index.progression['attack:unarmed'][0],'unarmed')
   }else assert.throws(()=>unarmed(c,maneuvers,0,sight,hold),/MANEUVER/)
   if(!modern){
@@ -712,6 +746,10 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     assert.deepEqual(push.frame!.units.b.position,[6,8,0])
     const prone=unarmed(c,maneuvers,0,sight,{...legacy,kind:'prone'})
     assert.ok(project(c,prone.frame!,'b').status.has('Prone'))
+    const tie=unarmed(c,maneuvers,0,sight,{...legacy,kind:'prone',athletics:2})
+    assert.equal(tie.success,false)
+    cases.set(index.progression['contest:Grappling'][0],{family:'grapple',positive:['hold','escape'],negative:['tie','drag-too-far'],expected:0})
+    cases.set(index.progression['contest:Shoving a Creature'][0],{family:'shove',positive:['push','prone'],negative:['tie'],expected:[6,8,0]})
     for(const n of ['Grappling','Shoving a Creature']) verified.set(index.progression['contest:'+n][0],'unarmed')
   }
   for(const cls of ['Rogue','Monk','Barbarian']){
@@ -742,6 +780,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     }
     const key='training:'+cls+':'+(cls==='Barbarian'?'Danger Sense':'Evasion')
     verified.set(index.progression[key][0],'dexterityTraits')
+    cases.set(index.progression[key][0],{family:'dexterityTraits',positive:['successful-save'],negative:['failed-save'],expected:cls==='Barbarian'?[26,21]:[30,26]})
   }
   const begin=(feet:number)=>beginFall(c,base,0,[{actor:'a',feet}],sight)
   const dice=(faces:number[])=>({edition,id:'event/1/damage',faces})
@@ -767,6 +806,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
     }
   }else assert.throws(()=>splash(12),/DIVE/)
   verified.set(index.progression['hazard:falling'][0],'descend')
+  cases.set(index.progression['hazard:falling'][0],{family:'fall',positive:['ten-feet','cap'],negative:['nine-feet'],expected:[1,20,0]})
   const monk=structuredClone(player)
   const training=monk.units.a.hero!.training
   training.choices=Array(3).fill({classId:index.progression['class:Monk'][0],hp:'fixed'})
@@ -778,6 +818,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   assert.equal(softened.frame.units.a.health.hp,25)
   assert.equal(softened.frame.battle.actors[0].reactionUsed,true)
   verified.set(index.progression['monk:slowFall'][0],'descend')
+  cases.set(index.progression['monk:slowFall'][0],{family:'slowFall',positive:['level-four'],negative:['level-three'],expected:25})
   const ring=Object.keys(index.items).find(k=>index.items[k].kind==='feather')!
   const worn={...ground,ring:{instance:'ring',bonds:[{item:ring,instance:'ring',owner:'a'}]}}
   assert.throws(()=>descend(c,begin(40),1,'a',{...ground,ring:{instance:'ring',bonds:[]}}),/RING/)
@@ -815,6 +856,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   }
   assert.equal(descend(c,advance(magic,60),2,'a',ground).kind,'damage')
   verified.set(ring,'descend')
+  cases.set(ring,{family:'feather',positive:['bound-descent'],negative:['missing-bond'],expected:30})
   const wizard=index.progression['class:Wizard'][0]
   book.units.a.hero!.training.choices=Array(9).fill({classId:wizard,hp:'fixed'})
   book.units.a.resources.spent.spell=[3,2,2,1,1,0,0,0,0]
@@ -842,6 +884,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   book.units.a.resources.capacity.spellSlots=[4,3,3,3,3,2,2,1,1]
   book.units.a.resources.spent.spell[5]=1
   assert.throws(()=>recover(book,[6]),/RANGE/)
+  cases.set(index.progression['feature:Wizard:Arcane Recovery'][0],{family:'recover',positive:['fifth-slot'],negative:['sixth-slot','untrained'],expected:5})
   verified.set(index.progression['feature:Wizard:Arcane Recovery'][0],'recoverPools')
   const shift={destination:[15,0,0] as const,cost:()=>15}
   assert.throws(()=>secondWind(c,player,0,'a',evidence,{...shift,cost:()=>16}))

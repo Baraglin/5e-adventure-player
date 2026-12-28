@@ -1,8 +1,9 @@
+import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {conditions,attack,checkEffects} from '../../src/domain/srd/conditions.ts'
 import {concentrate} from '../../src/domain/srd/concentration.ts'
 
-export function verifyConditions(catalog:Parameters<typeof conditions>[0]){
+export function verifyConditions(catalog:Parameters<typeof conditions>[0],cases:Witnesses){
   const {index,load}=catalog
   const {edition}=index
   const modern=edition==='2024'
@@ -24,6 +25,11 @@ export function verifyConditions(catalog:Parameters<typeof conditions>[0]){
     assert(typeof roll==='object'&&'select' in roll)
     return roll.select
   }
+  assert.equal(select(clear,clear),'single')
+  for(const name of ['Restrained','Poisoned','Blinded']){
+    cases.set(ids.get(name)!,{family:'attack',positive:['disadvantage'],negative:['clear-control'],expected:'lower'})
+  }
+  cases.set(ids.get('Deafened')!,{family:'checks',positive:['hearing-failure'],negative:['sight-only'],expected:true})
   for(const name of ['Restrained','Poisoned','Blinded','Prone','Frightened'])
     assert.equal(select(status(name),clear),'lower')
   for(const name of ['Restrained','Blinded','Prone','Paralyzed','Stunned','Petrified','Unconscious'])

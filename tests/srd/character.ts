@@ -155,6 +155,8 @@ export function verifyCharacter(catalog:Parameters<typeof character>[0],raw:stri
   assert.equal(api.dexterityTraits(barbarian2,{...alert,incapacitated:true},true).advantage,false)
   // Armor table order. Test both sides of the medium Dexterity cap and Strength thresholds.
   const trained=['Light','Medium','Heavy','Shield'] as const
+  evidence.set(index.progression['training:Rogue:Reliable Talent'][0],{family:'reliable',positive:['floor'],negative:['untrained','early'],expected:10})
+  evidence.set(index.progression['training:Bard:Jack of All Trades'][0],{family:'jack',positive:['half-bonus'],negative:['proficient','early'],expected:7})
   const armor=index.category.armor
   const equipment={suit:null,shield:null,training:trained,speed:30,ignoreStrengthPenalty:false}
   const barbarian=index.progression['feature:Barbarian:Unarmored Defense'][0]
@@ -188,6 +190,12 @@ export function verifyCharacter(catalog:Parameters<typeof character>[0],raw:stri
   assert.equal(api.derive(dragon).maximum,35)
   assert.throws(()=>api.defense(dragon,scales,{...equipment,suit:armor[0]}),/AC_BASE/)
   assert.throws(()=>api.defense(base,barbarian,equipment),/AC_BASE/)
+  evidence.set(barbarian,{family:'unarmored',positive:['shield'],negative:['non-barbarian'],expected:17})
+  evidence.set(monk,{family:'unarmored',positive:['unarmored'],negative:['shield'],expected:14})
+  evidence.set(scales,{family:'scales',positive:['ac','maximum'],negative:['armor'],expected:edition==='2014'?15:17})
+  evidence.set(index.progression['passive:Slippery Mind'][0],{family:'saves',positive:['wisdom'],negative:['early'],expected:15})
+  evidence.set(index.progression['passive:Fast Movement'][0],{family:'speed',positive:['level-five'],negative:['heavy-armor'],expected:40})
+  if(edition==='2024') evidence.set(index.progression['passive:Unarmored Movement'][0],{family:'speed',positive:['level-scaling'],negative:['shield'],expected:20})
   assert.equal(armor.length,13)
   for(const [i,key] of armor.entries()){
     if(i===12){
@@ -207,6 +215,13 @@ export function verifyCharacter(catalog:Parameters<typeof character>[0],raw:stri
       assert.deepEqual(worn.defense,api.defense(base,null,{...equipment,suit:key}))
       assert.throws(()=>api.changeArmor(base,worn.equipment,null,key,'doff',{seconds:remove-1,assisted}),/ARMOR_TIME/)
       assert.deepEqual(api.changeArmor(base,worn.equipment,null,key,'doff',{seconds:remove,assisted}).equipment,equipment)
+    }
+  }
+  if(edition==='2014'){
+    for(const [i,label] of [[0,'Light Armor'],[3,'Medium Armor'],[8,'Heavy Armor'],[12,'Shield']] as const){
+      const ids=index.dependencies[armor[i]].filter(k=>get(k).name===label)
+      assert.equal(ids.length,1)
+      evidence.set(ids[0],{family:'changeArmor',positive:['don','doff'],negative:[i===12?'wrong-action':'short-time'],expected:label})
     }
   }
   for(const [i,key] of armor.slice(0,12).entries()){
@@ -243,6 +258,7 @@ export function verifyCharacter(catalog:Parameters<typeof character>[0],raw:stri
   const test={op:'d20',purpose:'ability',id:'luck',target:14,modifier:0,
     advantage:true,disadvantage:false,exhaustion:0} as const
   const original={edition,id:'luck',faces:[1,13]}
+  evidence.set(trait,{family:'luck',positive:['reroll'],negative:['bad-index','wrong-binding'],expected:edition})
   const reroll=halflingReroll(catalog,trait,test,original,0)
   assert.deepEqual(reroll,{edition,id:'luck/luck/0',purpose:'ability',sides:20,quantity:1,select:'single'})
   for(const purpose of ['ability','save','attack'] as const){

@@ -89,8 +89,8 @@ export function verifyContents(edition:Edition,digest:string,rules:string,primit
       assert(!rowsTested.has(id))
       rowsTested.set(id,result)
     }
-  verifyCombat(catalog)
-  verifyConditions(catalog)
+  verifyCombat(catalog,rowsTested)
+  verifyConditions(catalog,rowsTested)
   const creatureChecks=verifyCreatures(catalog)
   const traitChecks=verifyTraits(catalog,corpus,rowsTested)
   const {counts:strikeChecks,maxima,witnesses}=verifyStrikes(catalog,corpus)

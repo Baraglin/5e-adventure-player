@@ -1,3 +1,7 @@
+import {verifyNeeds} from './needs.ts'
+import {verifySorcery} from './sorcery.ts'
+import {verifyStyles,armedPlayer} from './styles.ts'
+import {verifyMasteries} from './mastery.ts'
 import {verifyFighter} from './fighter.ts'
 import {WitnessLedger} from './evidence.ts'
 import {verifyItems} from './items.ts'
@@ -25,7 +29,7 @@ import {verifyTraits} from './traitsSuite.ts'
 const suites={actions:verifyActions,areas:verifyAreas,legendary:verifyLegendary,sequences:verifySequences,traits:verifyTraits}
 type Combat=ReturnType<typeof verifyStrikes>['witnesses']
 export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?:Witnesses){
-  assert([...Object.keys(suites),'fighter','items','crafting','casting','recovery','all','points','amp','weather','temporal','strikes'].includes(family))
+  assert([...Object.keys(suites),'resources','weapons','fighter','items','crafting','casting','recovery','all','points','amp','weather','temporal','strikes'].includes(family))
 
   const c=openCatalog(edition)
 
@@ -41,6 +45,24 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
     assert.deepEqual(fixture.base,fixture.before)
     return
   }
+  if(family==='resources'){
+    const {base,sight,spell}=spellFixture(c)
+    const {player}=armedPlayer(c,base)
+    const cases=new WitnessLedger()
+    verifyNeeds(c,player,cases)
+    verifySorcery(c,player,sight,spell('False Life').id,cases)
+    assert.equal(cases.size,edition==='2014'?6:7)
+    return
+  }
+  if(family==='weapons'){
+    const {base,sight,next}=spellFixture(c)
+    const {player}=armedPlayer(c,base)
+    const cases=new WitnessLedger()
+    verifyStyles(c,player,sight,new Map(),cases)
+    verifyMasteries(c,player,sight,next,new Map(),cases)
+    assert.equal(cases.size,edition==='2014'?9:22)
+    return
+  }
   if(family==='fighter'){
     const cases=new WitnessLedger()
     verifyFighter(c,cases)
@@ -48,7 +70,7 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
     return
   }
   if(family==='items'){
-    assert.equal(verifyItems(c).size,52)
+    assert.equal(verifyItems(c).size,55)
     return
   }
   if(family==='crafting'){
@@ -205,6 +227,13 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
   const summary={historical,registered:matrix.length,indexed:matrix.length,
     witnessed:tested.length,claimsWithCases:tested.filter(x=>x.historical.verified).length,
     verifiedRows:matrix.filter(x=>x.complete).length}
+  assert.equal(summary.claimsWithCases,historical,'Historical case mapping lost')
+  for(const entry of tested){
+    const proof=entry.evidence!
+    const ids=[...proof.positive,...proof.negative]
+    assert.equal(new Set(ids).size,ids.length,entry.id)
+    assert.notEqual(proof.expected,undefined,entry.id)
+  }
   const completed=matrix.filter(x=>x.complete)
   const shared={weather:16,coinRate:5,'object-hp':4,'object-ac':7}
   const families=edition==='2014'?shared:{...shared,capacity:5,castingFee:7,pointBuy:8,trinket:100,scrollCost:10,classHP:8}

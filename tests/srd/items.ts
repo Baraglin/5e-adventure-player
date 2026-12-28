@@ -116,6 +116,7 @@ export function verifyItems(catalog:Parameters<typeof attune>[0]){
   const gems=['Pearl','Tourmaline','Garnet','Sapphire','Citrine','Jet','Amethyst','Jade','Topaz','Spinel']
   for(const form of ['ring','armor','potion']){
     const item=id(form+' of resistance')
+    evidence.set(item,{family:'resist',positive:['matching-damage','all-ten-options'],negative:['other-damage','nonstacking'],expected:4})
     const required=form==='armor'||form==='ring'&&edition==='2014'
     const bonds=required?attune(catalog,[],equip(item)):[]
     if(!required) assert.throws(()=>attune(catalog,[],equip(item)),/BOND/)

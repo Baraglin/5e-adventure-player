@@ -1,3 +1,4 @@
+import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {goodberry,eatBerry,dailyNeeds,provision} from '../../src/domain/srd/needs.ts'
 import {finishRest} from '../../src/domain/srd/rest.ts'
@@ -41,7 +42,8 @@ export function verifyBerries(c:Catalog,base:Frame,player:Frame,cmd:Parameters<t
   assert.deepEqual(base,before)
 }
 
-export function verifyNeeds(c:Catalog,player:Frame){
+export function verifyNeeds(c:Catalog,player:Frame,cases:Witnesses){
+  const row=(name:string)=>c.index.progression['needs:'+name][0]
   const {edition}=c.index
   const modern=edition==='2024'
   for(const [i,size] of sizes.entries()){
@@ -49,6 +51,12 @@ export function verifyNeeds(c:Catalog,player:Frame){
     assert.deepEqual(dailyNeeds(c,size,false),{food,water:food*8})
     assert.equal(dailyNeeds(c,size,true).water,modern?food*8:256)
   }
+  if(modern){
+    assert.throws(()=>dailyNeeds(c,undefined,false),/SIZE/)
+    for(const key of ['foodTable','waterTable']) cases.set(row(key),{family:'dailyNeeds',positive:['six-sizes'],negative:['missing-size'],expected:key})
+  }
+  for(const key of modern?['food','water']:['food','water','food and water'])
+    cases.set(row(key),{family:'provision',positive:['full-rations','rest'],negative:['deprivation','duplicate-day'],expected:key})
   const start=structuredClone(player)
   start.units.a.size='Medium'
   const supply=(f:Frame,foodOunces:number,waterFluidOunces:number,face?:number)=>{

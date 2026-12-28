@@ -613,6 +613,9 @@ export function verifyTraits({c,lines,verified,cases,fixture}:CombatSuite){
             assert(!extinguish(c,burned,2,'wood',{kind,target:'object'}).objects!.wood.burning)
             assert(!extinguish(c,burned,2,'b',{kind,target:'creature'}).units.b.burning)
           }
+          assert.equal(burned.objects!.wood.burning,true)
+          if(!cases.has(index.progression['hazard:burning'][0]))
+            cases.set(index.progression['hazard:burning'][0],{family:'extinguish',positive:['doused','submerged','suffocated'],negative:['untreated'],expected:false})
           verified.set(index.progression['hazard:burning'][0],'extinguish')
         }
         if(name.startsWith('Azer')){

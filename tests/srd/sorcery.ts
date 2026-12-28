@@ -1,9 +1,14 @@
+import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {character} from '../../src/domain/srd/character.ts'
 import {flexibleCasting,recoverPools,Transition,augment} from '../../src/domain/srd/effects.ts'
 import type {Frame,Catalog,Sight} from '../../src/domain/srd/effects.ts'
 
-export function verifySorcery(c:Catalog,player:Frame,sight:Sight,spell:string){
+export function verifySorcery(c:Catalog,player:Frame,sight:Sight,spell:string,cases:Witnesses){
+  const row=(name:string)=>c.index.progression['sorcery:'+name][0]
+  cases.set(row('creation'),{family:'slotCreation',positive:['cast-created-slot'],negative:['rank-six'],expected:5})
+  cases.set(row('Font of Magic'),{family:'conversion',positive:['pact','spell-slot'],negative:['spent-slot'],expected:20})
+  cases.set(row('Sorcerous Restoration'),{family:'restoration',positive:['short-rest'],negative:['invalid-gain'],expected:c.index.edition==='2014'?20:5})
   const {edition,progression}=c.index
   const modern=edition==='2024'
   const classId=progression['class:Sorcerer'][0]

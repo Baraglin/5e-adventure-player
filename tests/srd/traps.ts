@@ -1,8 +1,9 @@
+import type {Witnesses} from './evidence.ts'
 import assert from 'node:assert/strict'
 import {trapArea,trapAttack} from '../../src/domain/srd/area.ts'
 import type {Frame,Catalog} from '../../src/domain/srd/effects.ts'
 
-export function verifyTraps(c:Catalog,f:Frame,verified:Map<string,string>){
+export function verifyTraps(c:Catalog,f:Frame,verified:Map<string,string>,cases:Witnesses){
   const {edition,progression}=c.index
   const shot=(bonus:number)=>trapAttack(c,1,'Setback',bonus,'bolt',13,false,false)
   if(edition==='2024'){
@@ -37,6 +38,12 @@ export function verifyTraps(c:Catalog,f:Frame,verified:Map<string,string>){
       assert.throws(()=>area(high+1,1))
       verified.set(progression['trap:'+level][0],'trapArea')
     }
+    cases.set(progression['trap:'+danger][0],{family:'trapAttack',positive:['low','high'],negative:['below','above'],expected:{low,high,min,max}})
     verified.set(progression['trap:'+danger][0],'trapAttack')
+  }
+  for(const [low,high] of [[1,4],[5,10],[11,16],[17,20]]){
+    const row=progression['trap:'+low][0]
+    for(let level=low;level<=high;level++) assert.deepEqual(progression['trap:'+level],[row])
+    cases.set(row,{family:'trapArea',positive:['failed-save','half-damage'],negative:['invalid-dc'],expected:{low,high}})
   }
 }
