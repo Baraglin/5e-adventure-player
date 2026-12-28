@@ -26,6 +26,16 @@ export function verifyObjects(c:Catalog,verified:Map<string,string>,cases:Witnes
     if(edition==='2024') mark('capacity:'+size,'loadLimit')
   }
   mark('capacity:rule','loadLimit')
+  cases.set(progression['capacity:rule'][0],{family:'loadLimit',positive:['carry','lift','drag','push'],
+    negative:['beyond-maximum','invalid-strength'],expected:{strength:[1,11,30]}})
+  if(edition==='2024'){
+    assert.deepEqual(progression['capacity:Small'],progression['capacity:Medium'])
+    for(const [size,weight] of [['Tiny',7.5],['Small/Medium',15],['Large',30],['Huge',60],['Gargantuan',120]] as const){
+      const labels=size.split('/')
+      cases.set(progression['capacity:'+labels[0]][0],{family:'capacity',positive:labels.map(n=>n+'/maximum'),
+        negative:labels.map(n=>n+'/excess'),expected:{printed:size+' Str. × '+weight+' lb. Str. × '+(weight*2)+' lb.'}})
+    }
+  }
   assert.throws(()=>loadLimit(c,'Tiny',31,'carry',10,30))
   assert.throws(()=>loadLimit(c,'Tiny',1,'carry',-1,30))
   const base={position:[0,0,0] as const,threshold:3,carriedOrWorn:false,flammable:false,
@@ -45,8 +55,10 @@ export function verifyObjects(c:Catalog,verified:Map<string,string>,cases:Witnes
       assert.equal(obj.hp,0)
       mark('object:ac:'+material,'objectProfile')
     }
+    const label=group[0].toUpperCase()+group.slice(1).replaceAll(' ',', ')
+    const ac=11+i*2
     cases.set(row,{family:'object-ac',positive:materials.flatMap(m=>[m+'/armor',m+'/threshold-hit']),
-      negative:materials.map(m=>m+'/subthreshold-hit'),expected:11+i*2})
+      negative:materials.map(m=>m+'/subthreshold-hit'),expected:{printed:edition==='2014'?label+' '+ac:ac+' '+label}})
   }
   if(edition==='2024') assert.throws(()=>objectProfile(c,{...base,material:'bone'}))
   for(const [i,size] of sizes.slice(0,4).entries()){
@@ -63,8 +75,12 @@ export function verifyObjects(c:Catalog,verified:Map<string,string>,cases:Witnes
       assert.throws(()=>objectProfile(c,spec,{id,proof:{id,edition,faces:[]}}))
     }
     mark('object:hp:'+size,'objectProfile')
+    const example=['bottle, lock','chest, lute','barrel, chandelier',edition==='2014'?
+      'cart, 10-\u00ad‐ft.-\u00ad‐by-\u00ad‐10-\u00ad‐ft. window':'cart, dining table'][i]
+    const sides=[4,6,8,10][i]
+    const printed=size+' ('+example+') '+[2,3,4,5][i]+' (1d'+sides+') '+[5,10,18,27][i]+' ('+(i+2)+'d'+sides+')'
     cases.set(progression['object:hp:'+size][0],{family:'object-hp',positive:['fragile','resilient'],
-      negative:['empty-faces'],expected:size})
+      negative:['empty-faces'],expected:{printed}})
   }
   assert.throws(()=>objectProfile(c,{...base,size:'Huge'}))
 }

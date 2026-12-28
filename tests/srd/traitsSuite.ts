@@ -293,6 +293,7 @@ export function verifyTraits({c,lines,verified,cases,fixture}:CombatSuite){
         assert.equal(project(c,again,'a').speed,10)
         assert.equal(project(c,advance(again,0,true),'a').speed,30)
         verified.set(id,'hit')
+        cases.set(id,{family:'freeze',positive:['cold', 'expiration'],negative:['fire'],expected:{speed:10}})
       }
       if(row.trait.kind==='hellish'||row.trait.kind==='undeadReturn'){
         const start=structuredClone(base)
@@ -318,6 +319,7 @@ export function verifyTraits({c,lines,verified,cases,fixture}:CombatSuite){
           const stopped=preventReturn(c,before,3,'b',{source:row.trait.water,target:'remains'})
           assert.equal(advance(stopped,f.time+864000).units.b.health.status,'dead')
           verified.set(id,'timedReturn')
+          cases.set(id,{family:'timedReturn',positive:['deadline'],negative:['early', 'prevented'],expected:864000})
         }else{
           const at=f.time+86400
           const pending=mummyReturn(c,f,1,'b')
@@ -338,6 +340,7 @@ export function verifyTraits({c,lines,verified,cases,fixture}:CombatSuite){
           assert.equal(restored.body.health.hp,start.units.b.health.maximum)
           assert.equal(restored.body.at,at)
           verified.set(id,'mummyReturn')
+          cases.set(id,{family:'mummyReturn',positive:['tomb-placement'],negative:['destroyed-anchor', 'missing-placement'],expected:at})
         }
       }
       if(row.trait.kind==='rebuild'){
@@ -375,6 +378,7 @@ export function verifyTraits({c,lines,verified,cases,fixture}:CombatSuite){
         assert.equal(restored.body.at,at)
         assert.equal(restored.body.statblock,owner.id)
         verified.set(id,'rebuildBody')
+        cases.set(id,{family:'rebuildBody',positive:['restored-body'],negative:['invalid-roll', 'missing-placement'],expected:at})
       }
       if(row.trait.kind==='naga'){
         const start=structuredClone(base)
@@ -403,6 +407,7 @@ export function verifyTraits({c,lines,verified,cases,fixture}:CombatSuite){
           assert.equal(advance(stopped,at).units.b.health.status,'dead')
         }
         verified.set(id,'timedReturn')
+        cases.set(id,{family:'timedReturn',positive:['return-at-deadline'],negative:['early', 'wrong-target', 'prevented'],expected:'alive'})
       }
       if(row.trait.kind==='restoration'){
         assert(modern)
@@ -470,6 +475,7 @@ export function verifyTraits({c,lines,verified,cases,fixture}:CombatSuite){
         assert.throws(()=>traverse(c,part,1,'a',{...route,destination:[6,0,0]}),/WATER_BOUNDARY/)
         assert.equal(creature.units.a.health.hp,30)
         verified.set(id,'waterExposure')
+        cases.set(id,{family:'waterExposure',positive:['splash', 'lethal'],negative:['missing-evidence', 'boundary'],expected:modern?21:28})
       }
       if(row.trait.kind==='waterForm'){
         creature.units.a.size='Large'
@@ -536,6 +542,7 @@ export function verifyTraits({c,lines,verified,cases,fixture}:CombatSuite){
         }
         assert(!tr.frame.flameEntries)
         verified.set(id,'locomotion')
+        cases.set(id,{family:'fireForm',positive:['entry', 'turn-end'],negative:['duplicate-entry'],expected:{ongoing:!modern}})
       }
       if(row.trait.kind==='heated'){
         const name=get(String(row.data.parent)).name
@@ -569,6 +576,7 @@ export function verifyTraits({c,lines,verified,cases,fixture}:CombatSuite){
         creature.units.b.position=[6,0,0]
         assert.throws(()=>contactHeat(c,creature,0,{...exp,touch}),/NO_CONTACT/)
         verified.set(id,'contactHeat')
+        cases.set(id,{family:'contactHeat',positive:['touch', 'submerged'],negative:['no-contact', 'pending'],expected:loss})
       }
       if(row.trait.kind==='fireAura'){
         const name=get(String(row.data.parent)).name
@@ -615,6 +623,7 @@ export function verifyTraits({c,lines,verified,cases,fixture}:CombatSuite){
           assert.equal(tr.get('b').health.hp,30)
         }
         verified.set(id,'fireAura')
+        cases.set(id,{family:'fireAura',positive:['end-turn', 'submerged'],negative:['blocked'],expected:{raw,ignite}})
       }
       if(row.trait.kind==='throes'){
         const start=structuredClone(base)
@@ -657,6 +666,7 @@ export function verifyTraits({c,lines,verified,cases,fixture}:CombatSuite){
         assert(blocked.kind==='resolved'&&!blocked.frame.objects!.wood.burning)
         assert.equal(blocked.frame.units.b.restoration?.kind,modern?'homeDeath':undefined)
         verified.set(id,'deathThroes')
+        cases.set(id,{family:'deathThroes',positive:['burst'],negative:['repeat', 'blocked'],expected:{destroyWeapons:!modern}})
       }
       if(row.trait.kind==='burst'){
         const monster=get(String(row.data.parent)).name

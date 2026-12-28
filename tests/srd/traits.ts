@@ -265,11 +265,14 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
         cases.set(key,{family:kind,positive:['magical-darkness'],negative:['cat-without-trait'],expected:true})
         break
       case 'webSense':
+        cases.set(key,{family:kind,positive:['same-web'],negative:['other-web'],expected:true})
         assert(webContact(catalog,id,true).located)
         assert(!webContact(catalog,id,false).located)
         break
       case 'ice':
         assert(iceWalk(catalog,id))
+        assert(!iceWalk(catalog,control))
+        cases.set(key,{family:kind,positive:['ice-walk'],negative:['ordinary-cat'],expected:true})
         break
       case 'amorphous':
         assert(amorphousPassage(catalog,id,1))
@@ -311,6 +314,8 @@ export function verifyTraits(catalog:Parameters<typeof breathing>[0],corpus:Corp
         break
       case 'leap':{
         const feet=[...source.matchAll(/(\d+) feet/g)].map(x=>Number(x[1]))
+        assert.throws(()=>standingLeap(catalog,control,'long'),/LEAP/)
+        cases.set(key,{family:kind,positive:['long','high'],negative:['ordinary-cat'],expected:feet})
         assert.deepEqual([standingLeap(catalog,id,'long'),standingLeap(catalog,id,'high')],feet)
         break
       }

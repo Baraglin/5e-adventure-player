@@ -149,9 +149,10 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
       assert(pages[location[0]-1].includes(' '+pair+' '))
       review='pair-confirmed'
     }
-    if(evidence?.family==='coinRate'||evidence?.family==='castingFee'){
+    if(evidence&&['coinRate','castingFee','capacity','object-hp','object-ac'].includes(evidence.family)){
       const {printed}=evidence.expected as {printed:string}
-      const page=evidence.family==='coinRate'?(edition==='2014'?62:89):102
+      const page=evidence.family==='coinRate'?(edition==='2014'?62:89):
+        evidence.family==='castingFee'?102:edition==='2014'?203:178
       assert(category==='tableRow'&&location[0]===page)
       assert.equal(lines.slice(...source.span).join(' ').trim(),printed)
       assert(pages[page-1].includes(' '+printed+' '))
@@ -205,10 +206,11 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
     witnessed:tested.length,claimsWithCases:tested.filter(x=>x.historical.verified).length,
     verifiedRows:matrix.filter(x=>x.complete).length}
   const completed=matrix.filter(x=>x.complete)
-  const families=edition==='2014'?{weather:16,coinRate:5}:{weather:16,coinRate:5,castingFee:7,pointBuy:8,trinket:100,scrollCost:10,classHP:8}
+  const shared={weather:16,coinRate:5,'object-hp':4,'object-ac':7}
+  const families=edition==='2014'?shared:{...shared,capacity:5,castingFee:7,pointBuy:8,trinket:100,scrollCost:10,classHP:8}
   for(const [family,count] of Object.entries(families))
     assert.equal(completed.filter(x=>x.evidence?.family===family).length,count,family)
-  assert.equal(summary.verifiedRows,edition==='2014'?21:154)
+  assert.equal(summary.verifiedRows,edition==='2014'?32:170)
   const report=JSON.stringify({summary,identity:c.identity,source:index.source,legacy:lock.digest,matrix})
   writeFileSync(c.root+'reconciliation.json',report)
   console.log({edition,...summary,report:hash(report)})
