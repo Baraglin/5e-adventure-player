@@ -53,7 +53,7 @@ export function restWindow(c:Catalog,log:Ledger,lastLong?:number){
     if(modern&&start-lastLong<16*hour) throw Error('REST_START')
   }
   let end=start,sleep=0,light=0,exertion=0,interruptions=0,rested=0
-  const credits:number[]=[],boundaries:number[]=[]
+  const credits:number[]=[],boundaries:number[]=[],stops=new Map<number,number>()
   for(const [index,s] of log.segments.entries()){
     const duration=bounded(s.seconds,0,Number.MAX_SAFE_INTEGER-end)
     end+=duration
@@ -64,19 +64,23 @@ export function restWindow(c:Catalog,log:Ledger,lastLong?:number){
     }
     else{
       if(!['initiative','cantrip','spell','damage','exertion'].includes(s.kind)) throw Error('SEGMENT')
-      if(!long) return {end,eligible:false,credits,boundaries}
+      if(!long) return {end,eligible:false,credits,boundaries,stops}
       if(!modern){
         exertion+=duration
-        if(exertion>=hour) return {end,eligible:false,credits,boundaries}
+        if(exertion>=hour) return {end,eligible:false,credits,boundaries,stops}
         continue
       }
       if(s.kind==='exertion'){
         exertion+=duration
         if(exertion<hour) continue
-        exertion=0
       }
+      // Exertion becomes an interruption at the threshold. Instantaneous
+      // interrupting events begin before their duration is applied.
+      const at=s.kind==='exertion'?end-(exertion-hour):end-duration
+      exertion=0
+      stops.set(index,at)
       if(rested>=hour){
-        credits.push(end-duration)
+        credits.push(at)
         boundaries.push(index)
       }
       interruptions++
@@ -85,7 +89,7 @@ export function restWindow(c:Catalog,log:Ledger,lastLong?:number){
   }
   const eligible=long?light<=2*hour&&sleep+light>=(8+interruptions)*hour&&sleep>=6*hour&&
     (modern||lastLong===undefined||end-lastLong>=24*hour):sleep+light>=hour
-  return {end,eligible,credits,boundaries}
+  return {end,eligible,credits,boundaries,stops}
 }
 
 // Resolve the chosen dice sequentially. A partial roll sequence stays
@@ -96,27 +100,42 @@ export function finishRest(c:Catalog,f:Frame,revision:number,actor:string,log:Le
 
 // The world submits the triggering event at its boundary, before its effects.
 // A resumed long rest must extend the exact previously credited segment log.
-export function interruptRest(c:Catalog,f:Frame,revision:number,actor:string,log:Ledger,options:Options={}){
-  return settleRest(c,f,revision,actor,log,options,true)
+export function interruptRest(c:Catalog,f:Frame,revision:number,actor:string,log:Ledger,options:Options={},
+  mode:'claim'|'record'='claim'){
+  return settleRest(c,f,revision,actor,log,options,true,mode)
 }
 
-function settleRest(c:Catalog,f:Frame,revision:number,actor:string,log:Ledger,options:Options,interrupt:boolean){
+function settleRest(c:Catalog,f:Frame,revision:number,actor:string,log:Ledger,options:Options,interrupt:boolean,mode:'claim'|'record'='claim'){
   const before=unit(f,actor)
   if(!before.hero||before.health.status==='dead'||f.revision!==revision) throw Error('REST_ACTOR')
   const window=restWindow(c,log,before.hero.lastLongRest)
   const previous=before.hero.interruptedRest
   const paid=before.hero.restCredit??0
-  const pending=window.credits.length-Number(interrupt)
+  const last=log.segments.length-1
+  const credited=interrupt&&window.boundaries.at(-1)===last
+  const pending=window.credits.length-Number(credited)
   const resumes=!!previous&&log.kind==='long'&&log.start===previous.start
-  if(interrupt&&(c.index.edition!=='2024'||log.kind!=='long'||window.boundaries.at(-1)!==log.segments.length-1||
-    window.credits.at(-1)!==f.time)) throw Error('REST_INTERRUPT')
+  if(interrupt&&(c.index.edition!=='2024'||log.kind!=='long'||window.stops.get(last)!==f.time||
+    (mode!=='record'&&mode!=='claim')||!credited&&mode!=='record')) throw Error('REST_INTERRUPT')
   if(!interrupt&&(window.end!==f.time||!window.eligible)) throw Error('REST_WINDOW')
   if(resumes){
-    if(previous.startingHP!==log.startingHP||!pending||window.credits[pending-1]!==paid||
-      previous.segments.length!==window.boundaries[pending-1]+1||
+    const prior=previous.segments.length-1
+    if(previous.startingHP!==log.startingHP||last<=prior||window.stops.get(prior)!==paid||
+      window.boundaries.filter(i=>i<=prior).length!==pending||
       previous.segments.some((s,i)=>s.kind!==log.segments[i].kind||s.seconds!==log.segments[i].seconds))
       throw Error('REST_PREFIX')
   }else if(log.start<paid||pending!==0) throw Error('REST_WINDOW')
+  const prefix=():Ledger=>({kind:'long',start:log.start,startingHP:log.startingHP,
+    segments:log.segments.map(({kind,seconds})=>({kind,seconds}))})
+  if(interrupt&&!credited){
+    if(Object.keys(options).length) throw Error('REST_CHOICE')
+    const t=new Transition(c,f,revision)
+    if(t.interruptSleep(actor)) t.refresh(actor)
+    const hero=t.get(actor).hero!
+    hero.interruptedRest=prefix()
+    hero.restCredit=f.time
+    return {kind:'resolved',frame:t.frame} as const
+  }
   const kind=interrupt?'short':log.kind
   if(log.kind==='short'&&log.startingHP!==before.health.hp) throw Error('REST_HP')
   const light=log.segments.slice(resumes?previous.segments.length:0).reduce((sum,s)=>s.kind==='light'?sum+s.seconds:sum,0)
@@ -175,8 +194,7 @@ function settleRest(c:Catalog,f:Frame,revision:number,actor:string,log:Ledger,op
     h.lastLongRest=f.time
   }
   h.spentDice=spent
-  if(interrupt) h.interruptedRest={kind:'long',start:log.start,startingHP:log.startingHP,
-    segments:log.segments.map(({kind,seconds})=>({kind,seconds}))}
+  if(interrupt) h.interruptedRest=prefix()
   else delete h.interruptedRest
   h.restCredit=f.time
   return {kind:'resolved',frame} as const

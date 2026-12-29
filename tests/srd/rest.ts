@@ -44,6 +44,23 @@ export function verifyRest(c:Catalog,player:Frame,cases:Witnesses){
     assert(!hurt.view('a').status.has('Unconscious')&&hurt.view('a').status.has('Prone'))
     assert(project(c,sleeping,'a').status.has('Unconscious'))
     const watch=sleepInterval(c,awake,0,'a',7200)
+    const early=new Transition(c,watch,1)
+    early.advance(awake.time+3599,false)
+    const earlyLog={start:awake.time,kind:'long',startingHP:awake.units.a.health.hp,
+      segments:[{kind:'sleep',seconds:3599},{kind:'initiative',seconds:0}]} as const
+    const broken=interruptRest(c,early.frame,2,'a',earlyLog,{},'record')
+    assert(broken.kind==='resolved')
+    assert(!project(c,broken.frame,'a').status.has('Unconscious'))
+    assert.deepEqual(broken.frame.units.a.health,awake.units.a.health)
+    assert.deepEqual(broken.frame.units.a.hero!.spent,awake.units.a.hero!.spent)
+    assert.throws(()=>interruptRest(c,broken.frame,3,'a',earlyLog,{},'record'),/REST_PREFIX/)
+    assert.throws(()=>interruptRest(c,early.frame,2,'a',earlyLog,{spend:[]},'record'),/REST_CHOICE/)
+    const extended={...earlyLog,segments:[...earlyLog.segments,{kind:'sleep',seconds:3600},{kind:'damage',seconds:0}]} as const
+    const later=new Transition(c,broken.frame,3)
+    later.advance(awake.time+7199,false)
+    assert.throws(()=>interruptRest(c,later.frame,4,'a',{...extended,segments:[
+      earlyLog.segments[0],{kind:'spell',seconds:0},...extended.segments.slice(2)]}),/REST_PREFIX/)
+    assert.equal(interruptRest(c,later.frame,4,'a',extended).kind,'resolved')
     const mid=new Transition(c,watch,1)
     mid.advance(awake.time+3600,false)
     const trigger={start:awake.time,kind:'long',startingHP:awake.units.a.health.hp,
@@ -143,6 +160,10 @@ export function verifyRest(c:Catalog,player:Frame,cases:Witnesses){
     assert.equal(done.frame.units.a.health.hp,800)
   }
   if(modern){
+    const exertion=restWindow(c,{...long,segments:[sleep,{kind:'exertion',seconds:3600}]})
+    assert.deepEqual(exertion.credits,[28800])
+    const split=restWindow(c,{...long,segments:[sleep,{kind:'exertion',seconds:1200},{kind:'exertion',seconds:2600}]})
+    assert.deepEqual(split.credits,[28800])
     assert.throws(()=>restWindow(c,long,0),/REST_START/)
     assert.equal(restWindow(c,interrupted).eligible,false)
     assert.deepEqual(restWindow(c,interrupted).credits,[25200])
