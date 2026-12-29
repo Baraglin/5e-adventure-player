@@ -1,6 +1,7 @@
+import {rollEncounterInitiative} from '../../src/domain/srd/combat.ts'
 import assert from 'node:assert/strict'
 import {Transition,type Frame,type Catalog,recoverPools} from '../../src/domain/srd/effects.ts'
-import {fontExchange,inspire,inspiredTest,refreshInspiration} from '../../src/domain/srd/bard.ts'
+import {fontExchange,inspire,inspiredTest} from '../../src/domain/srd/bard.ts'
 import type {Witnesses} from './evidence.ts'
 
 export function verifyBard(c:Catalog,player:Frame,cases:Witnesses){
@@ -39,7 +40,14 @@ export function verifyBard(c:Catalog,player:Frame,cases:Witnesses){
     assert.equal(recoverPools(c,t.frame,1,'a','short').units.a.hero!.inspirationSpent,n<5?1:undefined)
     assert.equal(recoverPools(c,t.frame,1,'a','long').units.a.hero!.inspirationSpent,undefined)
     t.get('a').hero!.inspirationSpent=3
-    refreshInspiration(t,'a','initiative')
+    const groups=['a','b'].map(id=>({members:[id],controller:'players' as const,modifier:0,
+      advantage:false,disadvantage:false,surprised:false,exhaustion:0}))
+    const dice=(faces:number[])=>faces.map((n,j)=>({edition,id:t.id+'/initiative/'+j,faces:[n]}))
+    assert.equal(rollEncounterInitiative(t,groups).kind,'rolls')
+    assert.equal(rollEncounterInitiative(t,groups,dice([5,5])).kind,'decision')
+    assert.equal(t.get('a').hero!.inspirationSpent,3)
+    assert.equal(rollEncounterInitiative(t,groups,dice([5,7])).kind,'ready')
+    assert.equal(t.frame.battle.actors[0].id,'b')
     assert.equal(t.get('a').hero!.inspirationSpent,n>=(modern?18:20)?modern?1:2:3)
     const exchange=()=>fontExchange(t,'a',{pool:'spell',rank:1})
     if(modern&&n>=5){
@@ -49,6 +57,21 @@ export function verifyBard(c:Catalog,player:Frame,cases:Witnesses){
       assert.equal(t.get('a').resources.spent.spell[0],1)
     }else assert.throws(exchange,/FONT/)
   }
+  function death(face:number){
+    const t=frame(1)
+    inspire(t,'a','b',heard)
+    t.hit('b',30,false)
+    const resolve=new Transition(c,t.frame,1)
+    resolve.advance(6,true,undefined,[],{die:{edition,id:'event/1/death',faces:[face]},
+      inspiration:{window,proof:{edition,id:'event/1/inspire/b/event/1/death',faces:[6]}}})
+    assert(!resolve.get('b').effects.some(e=>e.kind==='inspiration'))
+    assert(t.get('b').effects.some(e=>e.kind==='inspiration'))
+    return resolve.get('b').health
+  }
+  assert.equal(death(4).successes,1)
+  assert.equal(death(1).failures,2)
+  if(modern) assert.throws(()=>death(10),/WINDOW/)
+  else assert.equal(death(20).hp,1)
   const minimum=frame(1)
   minimum.get('a').hero!.training.scores.Charisma=8
   inspire(minimum,'a','b',heard)
@@ -67,7 +90,7 @@ export function verifyBard(c:Catalog,player:Frame,cases:Witnesses){
   timed.advance(end,false)
   assert(!timed.get('b').effects.some(e=>e.kind==='inspiration'))
   const {bardicInspiration,fontOfInspiration,superiorInspiration}=c.index.operations
-  cases.set(bardicInspiration[0],{family:'bardicInspiration',positive:['level-dice','d20-add','duration'],
+  cases.set(bardicInspiration[0],{family:'bardicInspiration',positive:['level-dice','d20-add','duration','death-save'],
     negative:['window','duplicate','range','self','wrong-evidence','spent'],expected:sides})
   cases.set(fontOfInspiration[0],{family:'font',positive:['short-reset'],negative:['level-four'],expected:{level:5}})
   cases.set(superiorInspiration[0],{family:'superior',positive:['empty-pool'],negative:['below-level'],expected:modern?2:1})

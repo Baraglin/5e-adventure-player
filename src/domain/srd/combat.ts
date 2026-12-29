@@ -1,3 +1,5 @@
+import {refreshInspiration} from './bard.ts'
+import type {Transition} from './effects.ts'
 import {elementalOverlap,agile,incorporeal,swarmMember,flyby} from './creatures.ts'
 import {bounded,resolveSource} from './registry.ts'
 import type {character} from './character.ts'
@@ -66,6 +68,19 @@ export function initiative(catalog:Catalog,id:string,groups:readonly Group[],pro
   const state:Battle={actors,source:catalog.index.source,current:0,round:1,action:true,bonus:true,
     disengaged:false,spent:0,dashes:[]}
   return {kind:'ready',state} as const
+}
+
+// The encounter owner supplies the exact participating roster. Pending
+// rolls and tie decisions must not refresh resources or replace initiative.
+export function rollEncounterInitiative(t:Transition,groups:readonly Group[],proof?:Evidence[],ties:Tie[]=[]){
+  const result=initiative(t.catalog,t.id+'/initiative',groups,proof,ties)
+  if(result.kind!=='ready') return result
+  const actors=result.state.actors
+  if(actors.length!==t.frame.battle.actors.length||actors.some(a=>!Object.hasOwn(t.frame.units,a.id)))
+    throw Error('ROSTER')
+  t.frame.battle=result.state
+  for(const {id} of actors) refreshInspiration(t,id,'initiative')
+  return result
 }
 
 type Space={moverBlock?:string,occupantBlock?:string,size:number,occupantSize:number,relation:'ally'|'neutral'|'hostile',incapacitated:boolean}

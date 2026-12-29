@@ -1,3 +1,4 @@
+import {inspirationBonus,type InspirationChoice} from './bard.ts'
 import {concentrate} from './concentration.ts'
 import {distance} from './distance.ts'
 import {validateHealth,type Health} from './vitality.ts'
@@ -8,6 +9,8 @@ import {bounded} from './registry.ts'
 import {reactive,bloodiedEdge,creatureSave,regeneration} from './creatures.ts'
 import {character} from './character.ts'
 import {doseActive} from './items.ts'
+
+export type DeathEvidence={die:Evidence,wake?:Evidence,inspiration?:InspirationChoice}
 
 export function recordDeath(u:Unit,time:number){
   u.diedAt=time
@@ -22,7 +25,7 @@ type Window={
   endSave:{unit:Unit,to:number,turn:boolean,saves:(Evidence|null)[]}
   recharge:{unit:Unit,turn:boolean,recharge?:Evidence}
   expire:{unit:Unit,to:number}
-  recover:{id:string,unit:Unit,turn:boolean,boundary:Pick<Boundary,'vampire'>,death?:{die:Evidence,wake?:Evidence}}
+  recover:{id:string,unit:Unit,turn:boolean,boundary:Pick<Boundary,'vampire'>,death?:DeathEvidence}
 }
 // The transition selects a window and its subject. Never traverse the roster here.
 type Handlers={ [K in keyof Window]:(t:Transition,event:Window[K])=>void }
@@ -84,9 +87,17 @@ export const temporal:Handlers={
     if(endTurn&&active.health.status==='dying'){
       if(!death?.die) throw Error('DEATH_SAVE')
       const h=active.health
-      const result=execute(t.catalog.rules,t.catalog.index.edition,{op:'deathSave',id:t.id+'/death',defyDeath:survivor&&t.catalog.index.edition==='2024',
+      const test={op:'deathSave' as const,id:t.id+'/death',defyDeath:survivor&&t.catalog.index.edition==='2024',
         successes:h.successes,failures:h.failures,modifier:active.deathModifier??0,exhaustion:active.exhaustion,
-        advantage:active.saveAdvantage||!!active.statblock&&bloodiedEdge(t.catalog,active.statblock,h,'save'),disadvantage:active.saveDisadvantage},death.die)
+        advantage:active.saveAdvantage||!!active.statblock&&bloodiedEdge(t.catalog,active.statblock,h,'save'),disadvantage:active.saveDisadvantage}
+      let result=execute(t.catalog.rules,t.catalog.index.edition,test,death.die)
+      if(death.inspiration){
+        if(typeof result!=='object'||!('status' in result)||!death.inspiration.proof) throw Error('DEATH_SAVE')
+        const failed=result.status==='dead'||result.status==='dying'&&result.failures!>h.failures
+        const extra=inspirationBonus(t,next,test.id,failed,death.inspiration.window,death.inspiration.proof)
+        if(extra.kind!=='applied') throw Error('INSPIRATION_DIE')
+        result=execute(t.catalog.rules,t.catalog.index.edition,{...test,modifier:test.modifier+extra.bonus},death.die)
+      }
       if(typeof result!=='object'||!('status' in result)) throw Error('DEATH_SAVE')
       if(death.wake&&result.status!=='stable') throw Error('UNREQUESTED')
       switch(result.status){

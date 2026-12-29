@@ -35,26 +35,38 @@ export function inspire(t:Transition,actor:string,target:string,senses:{hears:bo
   hero.inspirationSpent=spent+1
 }
 
+export type InspirationChoice={window:'beforeDisclosure'|'failure',proof:Evidence}
+
+// Validate the choice window and the second roll against the pending test.
+export function inspirationBonus(t:Transition,actor:string,testId:string,failed:boolean,
+  window:InspirationChoice['window'],proof?:Evidence){
+  const {index}=t.catalog
+  const u=t.get(actor),die=u.effects.find(e=>e.kind==='inspiration')
+  if(!die||die.source!==index.operations.bardicInspiration[0]||die.until.kind!=='time'||
+    die.until.at<=t.frame.time||![6,8,10,12].includes(die.sides)) throw Error('INSPIRATION_DIE')
+  if(index.edition==='2024'?window!=='failure'||!failed:window!=='beforeDisclosure')
+    throw Error('INSPIRATION_WINDOW')
+  const id=t.id+'/inspire/'+actor+'/'+testId
+  if(!proof) return {kind:'roll',request:{edition:index.edition,id,purpose:'inspiration',sides:die.sides,quantity:1}} as const
+  if(proof.id!==id||proof.edition!==index.edition||!Array.isArray(proof.faces)||proof.faces.length!==1)
+    throw Error('ROLL_BINDING')
+  const bonus=bounded(proof.faces[0],1,die.sides)
+  u.effects=u.effects.filter(e=>e!==die)
+  return {kind:'applied',bonus} as const
+}
+
 // Called inside the same authoritative test resolution, before committing
 // its consequences. Never expose the legacy outcome before the decision.
 export function inspiredTest(t:Transition,actor:string,test:Test,roll:Evidence,
   window:'beforeDisclosure'|'failure',proof?:Evidence){
   const {index,rules}=t.catalog
-  const u=t.get(actor),die=u.effects.find(e=>e.kind==='inspiration')
-  if(!die||die.source!==index.operations.bardicInspiration[0]||die.until.kind!=='time'||
-    die.until.at<=t.frame.time||![6,8,10,12].includes(die.sides)) throw Error('INSPIRATION_DIE')
   const original=execute(rules,index.edition,test,roll)
-  if(typeof original!=='object'||!('success' in original)||
-    (index.edition==='2024'?window!=='failure'||original.success:window!=='beforeDisclosure'))
-    throw Error('INSPIRATION_WINDOW')
-  const id=t.id+'/inspire/'+actor+'/'+test.id
-  if(!proof) return {kind:'roll',request:{edition:index.edition,id,purpose:'inspiration',sides:die.sides,quantity:1}} as const
-  if(proof.id!==id||proof.edition!==index.edition||!Array.isArray(proof.faces)||proof.faces.length!==1)
-    throw Error('ROLL_BINDING')
-  const bonus=bounded(proof.faces[0],1,die.sides)
+  if(typeof original!=='object'||!('success' in original)) throw Error('TEST')
+  const applied=inspirationBonus(t,actor,test.id,!original.success,window,proof)
+  if(applied.kind==='roll') return applied
+  const {bonus}=applied
   const result=execute(rules,index.edition,{...test,modifier:test.modifier+bonus},roll)
   if(typeof result!=='object'||!('success' in result)) throw Error('TEST')
-  u.effects=u.effects.filter(e=>e!==die)
   return {kind:'resolved',bonus,result} as const
 }
 

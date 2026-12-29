@@ -334,7 +334,7 @@ export class Transition {
     if(!u.statblock||!incorporeal(this.catalog,u.statblock)) throw Error('PHASE_DAMAGE')
     return {edition:this.catalog.index.edition,id:this.id+'/phase',quantity:1,sides:10,average:5} as const
   }
-  advance(to:number,endTurn:boolean,recharge?:Evidence,saves:(Evidence|null)[]=[],death?:{die:Evidence,wake?:Evidence},boundary:Boundary={}){
+  advance(to:number,endTurn:boolean,recharge?:Evidence,saves:(Evidence|null)[]=[],death?:import('./temporal.ts').DeathEvidence,boundary:Boundary={}){
     const f=this.frame
     f.time=bounded(to,f.time,Number.MAX_SAFE_INTEGER)
     for(const bag of Object.values(f.bags??{})){
