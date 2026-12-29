@@ -4,7 +4,7 @@
 
 ## Phase 1.5A continuation
 
-Partial at `5d601e0`. The available execution budget ended before full SRD qualification. The aggregate gate passed and unchanged-input reuse matched `73af2bf1cbd28e6e6d8b646d1c1646733a3dbcfd9895ecb325563d5bb121571d`. Scoped witnesses now cover 2,590 legacy and 2,636 revised entries. Reviewed complete rows remain 32 and 170. Resume with rest interruption handling and held-object state using the resources family. All remaining obligations stay in the progress manifest.
+Partial at `bcc05be`. The current execution budget ended before full qualification. The aggregate gate passed and unchanged-input reuse matched `ba7d9f410874e5d62a5e69c0a39108330484df2aa68bb1ebaccadd6e8af40548`. Scoped witnesses cover 2,596 legacy and 2,643 revised entries. Reviewed complete rows remain 32 and 170. All 3,016 historical case mappings remain intact. Resume with the remaining inspiration decision windows in attacks, saves and ability checks using the resources family. Preserve the existing catalogue pins for old saves. Remaining obligations stay in the progress manifest.
 
 ## Sources and rights
 
