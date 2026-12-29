@@ -1022,6 +1022,7 @@ type Bottle={item:string,quantity:number}&(
   {kind:'healing',potency:Parameters<typeof drink>[1]['potency']}|
   {kind:'timed',giant?:Parameters<typeof timedDose>[1]['giant']})
 type Hero={
+  riteSpent?:true,
   physicalAge?:number,longevityDoses?:number,
   masteries?:Record<string,string[]>,
   disciplineSpent?:number,handsSpent?:number,sorcerySpent?:number,restoredSorcery?:boolean,
@@ -1167,7 +1168,7 @@ export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest
   restoreSorcery(t,actor,rest,sorcery)
   bounded(meditationSeconds,0,Number.MAX_SAFE_INTEGER)
   if(u.hero&&(c.index.edition==='2024'||meditationSeconds>=1800)) delete u.hero.disciplineSpent
-  if(rest==='long'&&u.hero) delete u.hero.handsSpent
+  if(rest==='long'&&u.hero){delete u.hero.handsSpent;delete u.hero.riteSpent}
   if(rest==='long') delete u.spikesSpent
   delete u.relentlessSpent
   delete u.discharged

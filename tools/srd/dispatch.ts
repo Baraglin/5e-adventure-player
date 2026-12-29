@@ -52,9 +52,26 @@ export function linkSource(index:SourceIndex,row:SourceRow,tableRows:ReadonlyMap
       pricing.push(index.progression.coins[0])
     }
   }
+  // 5.2.1 p72. Bind the upgrade to the base feature rather than treating
+  // level 20 as a separate slot-granting action.
+  const pact:string[]=[]
+  if(index.edition==='2024'&&row.category==='levelFeature'&&
+    (row.name==='Magical Cunning'||row.name==='Eldritch Master')){
+    const master=row.name==='Eldritch Master'
+    assert.equal(row.data.level,master?20:2)
+    assert.equal(row.data.parent,'a814b1113496c65e096cb611')
+    bind({op:master?'eldritchMaster':'magicalCunning'},'pact.rite')
+    pact.push(String(row.data.parent))
+    if(master) pact.push('f9dd559880b4d622dd65839e')
+  }
+  if(index.edition==='2014'&&row.category==='classSection'&&row.name==='Eldritch Master'){
+    assert.equal(row.data.owner,'94b062c7437b6d3c1e50bd7b')
+    bind({op:'eldritchMaster'},'pact.rite')
+    pact.push(String(row.data.owner))
+  }
   const strike=row.strike
   const required=new Set([
-    ...pricing,
+    ...pricing,...pact,
     ...row.multi?.flat()??[],...row.alternateSeries??[],row.extraBlade,row.followOnHit,
     row.breathSwap?.action,row.strikeSwap?.action,row.openingPresence,row.repeat?.attack,
     row.teleport?.bite,row.legendary?.attack,row.legendary?.skill,row.legendary?.wing?.prone,

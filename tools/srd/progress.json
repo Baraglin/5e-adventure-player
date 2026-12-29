@@ -212,7 +212,9 @@
     "2024-timed-sleep-and-rest-evidence",
     "unconscious-held-drops-and-persistent-prone",
     "2024-damage-and-credited-interruption-wake",
-    "2024-uncredited-interruptions-and-exertion-boundary"
+    "2024-uncredited-interruptions-and-exertion-boundary",
+    "2024-magical-cunning-and-eldritch-master",
+    "2014-eldritch-master"
   ],
   "sourceInventory": "page-complete, five signature families reconciled, semantic denominator open",
   "registration": "open",
@@ -466,8 +468,8 @@
       "artifact": {
         "digest": "9571f152cdafb9a086c1ce96afaaca471db53cbfb087b84cfc126cf5278243f0",
         "content": {
-          "digest": "925ae89e507f8c859abade4b85e6b08879a48e72941477620d450d4207b597fa",
-          "indexBytes": 1701995,
+          "digest": "63fd201e639b2838b4d4c6e779cafa6a9b10c7900aab398834d9b8708d346b36",
+          "indexBytes": 1702194,
           "partitionBytes": 3556302
         },
         "bytes": 7899,
@@ -802,8 +804,8 @@
       "artifact": {
         "digest": "c617268798be39f9d05a07a1ff07348437964b0cb36777f6fa08f608afd212ae",
         "content": {
-          "digest": "a07a9e0eeb8b38f104a520b3f36e34cebc1f5ad1997144251f0b4d2f4c963a91",
-          "indexBytes": 1862624,
+          "digest": "bfda0e5cc88ea6214c0f1ac6ef6c12eb32654ce7836df93a26f90153e9831bd5",
+          "indexBytes": 1863062,
           "partitionBytes": 3788941
         },
         "bytes": 7922,

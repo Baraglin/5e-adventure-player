@@ -285,7 +285,7 @@ export function spend(capacity:readonly number[],spent:readonly number[],rank:nu
 
 export type SlotUse={spell:number[],pact:number,created?:number[]}
 type Capacity={spellSlots:number[],pact:{count:number,level:number}}
-type SlotEvent={kind:'shortRest'|'longRest'}|{kind:'cast',pool:'spell'|'pact'|'created',rank:number,spellLevel:number}
+type SlotEvent={kind:'recoverPact',count:number}|{kind:'shortRest'|'longRest'}|{kind:'cast',pool:'spell'|'pact'|'created',rank:number,spellLevel:number}
 
 export function changeSlots(capacity:Capacity,state:SlotUse,event:SlotEvent):SlotUse {
   const {spellSlots,pact}=capacity
@@ -296,6 +296,7 @@ export function changeSlots(capacity:Capacity,state:SlotUse,event:SlotEvent):Slo
   if(state.created&&state.created.length!==5) throw Error('CREATED_SLOTS')
   const extra=state.created?{created:Array.from(state.created,v=>bounded(v,0,2147483647))}:{}
   switch(event.kind){
+    case 'recoverPact':return {...extra,spell:used,pact:state.pact-bounded(event.count,1,state.pact)}
     case 'longRest':return {spell:Array(9).fill(0),pact:0}
     case 'shortRest':return {...extra,spell:used,pact:0}
     case 'cast':
