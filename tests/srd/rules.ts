@@ -193,7 +193,8 @@ const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candid
     '2024-uncredited-interruptions-and-exertion-boundary',
     '2024-magical-cunning-and-eldritch-master',
     '2014-eldritch-master',
-    'natural-recovery-and-modern-circle-casting'],
+    'natural-recovery-and-modern-circle-casting',
+    'bardic-inspiration-d20-and-pool-events'],
   sourceInventory:'page-complete, five signature families reconciled, semantic denominator open',registration:'open',mechanics:'open',
   indexes:'source partitions and primitive bindings',conformance:'partial, historicalClaims are frozen at 78f9170. See reconciliation.json for current evidence',editions:editionsReport,
   findings:['2024 publisher conflicts: Flaming Sphere school, Mind Spike and Phantasmal Force lists, Young White Dragon unsigned save. Archmage printed XP differs from CR table',
@@ -201,7 +202,7 @@ const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candid
     'normalize and index remaining entries with edition-specific rules and adjudication evidence',
     '2014 Werewolf Multiattack permits humanoid form but requires Bite restricted to Wolf or Hybrid. No humanoid override assumed',
     'complete character, dice, combat, spells, equipment and all other mechanics',
-    'complete exceptional stacking, remaining interrupts beyond Shield and Parry, action riders, object recovery and class features',
+    'integrate inspiration with remaining test and initiative callers, complete exceptional stacking, remaining interrupts beyond Shield and Parry, action riders, object recovery and class features',
     'rest: world event scheduling and gear inventory integration, restoration of reduced abilities and maximum HP, exceptional rest features',
     'complete AMP integration, interaction tests and full-catalogue performance qualification']}
 const file='tools/srd/progress.json'

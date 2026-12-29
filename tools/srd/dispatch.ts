@@ -76,6 +76,19 @@ export function linkSource(index:SourceIndex,row:SourceRow,tableRows:ReadonlyMap
     subscribe(index,id,{op:'naturalRecovery'},modern?['rest.short','circle.cast']:['rest.short'])
     featureDependencies.push(owner)
   }
+  if((row.category==='levelFeature'||row.category==='classSection')&&
+    ['Bardic Inspiration','Font of Inspiration','Superior Inspiration'].includes(row.name)){
+    const modern=index.edition==='2024'
+    const owner=modern?'8e1d604255094ae54c121684':'efbb240dcdb173d435479135'
+    assert.equal(modern?row.data.parent:row.data.owner,owner)
+    featureDependencies.push(owner)
+    if(row.name==='Bardic Inspiration') subscribe(index,id,{op:'bardicInspiration'},['bard.grant','bard.roll'])
+    else{
+      featureDependencies.push(modern?'debeb1a77619fd544cdd2247':'9a2c7a5108a39f3a213eea8a')
+      if(row.name==='Font of Inspiration') bind({op:'fontOfInspiration'},'rest.short')
+      else bind({op:'superiorInspiration'},'initiative.roll')
+    }
+  }
   const strike=row.strike
   const required=new Set([
     ...pricing,...featureDependencies,

@@ -1,3 +1,4 @@
+import {verifyBard} from './bard.ts'
 import {verifyNatural} from './natural.ts'
 import {verifyCunning} from './warlock.ts'
 import type {Witnesses} from './evidence.ts'
@@ -191,6 +192,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   verifyRest(c,player,cases)
   verifyCunning(c,player,cases)
   verifyNatural(c,player,cases)
+  verifyBard(c,player,cases)
   verifyMelee(c,player,sight)
   verifyPotions(c,player,sight,verified,cases)
   verifyStyles(c,player,sight,verified,cases)

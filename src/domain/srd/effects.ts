@@ -1,3 +1,4 @@
+import {refreshInspiration} from './bard.ts'
 import {startExposure,endExposure,fireHit,waterExposure,elementalHit,burnDamage,type WaterExposure} from './exposure.ts'
 export {waterExposure,type WaterExposure} from './exposure.ts'
 import {actionSpec} from './registry.ts'
@@ -44,6 +45,7 @@ export type Effect={source:string,owner:string,until:Deadline,focus?:string,pois
   | {kind:'vex',target:string}
   | {kind:'barkskin'|'spider'}
   | {kind:'blur'}
+  | {kind:'inspiration',sides:6|8|10|12}
   | {kind:'energy',damage:Energy}
   | {kind:'aid',amount:number}
   | {kind:'darkvision',feet:number}
@@ -1023,7 +1025,7 @@ type Bottle={item:string,quantity:number}&(
   {kind:'healing',potency:Parameters<typeof drink>[1]['potency']}|
   {kind:'timed',giant?:Parameters<typeof timedDose>[1]['giant']})
 type Hero={
-  riteSpent?:true,naturalSpent?:true,circleSpent?:true,
+  inspirationSpent?:number,riteSpent?:true,naturalSpent?:true,circleSpent?:true,
   physicalAge?:number,longevityDoses?:number,
   masteries?:Record<string,string[]>,
   disciplineSpent?:number,handsSpent?:number,sorcerySpent?:number,restoredSorcery?:boolean,
@@ -1166,6 +1168,7 @@ export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest
   if(rest!=='short'&&rest!=='long') throw Error('REST')
   const u=t.get(actor)
   if(interrupted&&t.interruptSleep(actor)) t.refresh(actor)
+  refreshInspiration(t,actor,rest)
   restoreSorcery(t,actor,rest,sorcery)
   bounded(meditationSeconds,0,Number.MAX_SAFE_INTEGER)
   if(u.hero&&(c.index.edition==='2024'||meditationSeconds>=1800)) delete u.hero.disciplineSpent
@@ -1862,6 +1865,7 @@ type Augment=
   | {kind:'spider',targets:{target:string,willing:boolean}[]}
   | {kind:'energy',target:string,willing:boolean,damage:Energy}
   | {kind:'blur'}
+  | {kind:'inspiration',sides:6|8|10|12}
   | {kind:'vision',target:string,willing:boolean}
   | {kind:'sight'}
   | {kind:'vitality',accept:boolean,proof?:Evidence}

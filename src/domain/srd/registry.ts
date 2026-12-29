@@ -282,7 +282,7 @@ export function marketSpec<K extends MarketKey>(row:SourceRow,key:K):SourceRow[K
 }
 
 export type Capability={op:`market.${MarketKey}`}|Declaration|SpellBinding|{op:`action.${ActionKey}`}|
-  {op:'strike'|'series'|'regeneration'|'reactive'|'recharge'|'magicalCunning'|'eldritchMaster'|'naturalRecovery'|'pointBuy'|'forecast'|'cantrip'|'planCast'}|
+  {op:'strike'|'series'|'regeneration'|'reactive'|'recharge'|'magicalCunning'|'eldritchMaster'|'naturalRecovery'|'bardicInspiration'|'fontOfInspiration'|'superiorInspiration'|'pointBuy'|'forecast'|'cantrip'|'planCast'}|
   {op:`trait.${Trait['kind']}`|`item.${ItemRule['kind']}`}
 export type SourceIndex = {
   requires:Index,consumers:Index,
