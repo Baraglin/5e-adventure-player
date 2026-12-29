@@ -54,24 +54,31 @@ export function linkSource(index:SourceIndex,row:SourceRow,tableRows:ReadonlyMap
   }
   // 5.2.1 p72. Bind the upgrade to the base feature rather than treating
   // level 20 as a separate slot-granting action.
-  const pact:string[]=[]
+  const featureDependencies:string[]=[]
   if(index.edition==='2024'&&row.category==='levelFeature'&&
     (row.name==='Magical Cunning'||row.name==='Eldritch Master')){
     const master=row.name==='Eldritch Master'
     assert.equal(row.data.level,master?20:2)
     assert.equal(row.data.parent,'a814b1113496c65e096cb611')
     bind({op:master?'eldritchMaster':'magicalCunning'},'pact.rite')
-    pact.push(String(row.data.parent))
-    if(master) pact.push('f9dd559880b4d622dd65839e')
+    featureDependencies.push(String(row.data.parent))
+    if(master) featureDependencies.push('f9dd559880b4d622dd65839e')
   }
   if(index.edition==='2014'&&row.category==='classSection'&&row.name==='Eldritch Master'){
     assert.equal(row.data.owner,'94b062c7437b6d3c1e50bd7b')
     bind({op:'eldritchMaster'},'pact.rite')
-    pact.push(String(row.data.owner))
+    featureDependencies.push(String(row.data.owner))
+  }
+  if(row.name==='Natural Recovery'&&(row.category==='levelFeature'||row.category==='classSection')){
+    const modern=index.edition==='2024'
+    const owner=modern?'d2bdd607b64a358b80a08d92':'54218a155c8d2802608322c6'
+    assert.equal(modern?row.data.parent:row.data.owner,modern?'18032c3520f2f4a63ebd1b1b':owner)
+    subscribe(index,id,{op:'naturalRecovery'},modern?['rest.short','circle.cast']:['rest.short'])
+    featureDependencies.push(owner)
   }
   const strike=row.strike
   const required=new Set([
-    ...pricing,...pact,
+    ...pricing,...featureDependencies,
     ...row.multi?.flat()??[],...row.alternateSeries??[],row.extraBlade,row.followOnHit,
     row.breathSwap?.action,row.strikeSwap?.action,row.openingPresence,row.repeat?.attack,
     row.teleport?.bite,row.legendary?.attack,row.legendary?.skill,row.legendary?.wing?.prone,

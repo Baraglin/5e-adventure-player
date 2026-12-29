@@ -1,3 +1,4 @@
+import {verifyNatural} from './natural.ts'
 import {verifyCunning} from './warlock.ts'
 import {verifyRest} from './rest.ts'
 import {verifyMarket} from './market.ts'
@@ -58,6 +59,7 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
     const cases=new WitnessLedger()
     verifyRest(c,player,new WitnessLedger())
     verifyCunning(c,player,new WitnessLedger())
+    verifyNatural(c,player,new WitnessLedger())
     verifyNeeds(c,player,cases)
     verifySorcery(c,player,sight,spell('False Life').id,cases)
     assert.equal(cases.size,edition==='2014'?6:7)

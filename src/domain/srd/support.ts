@@ -35,7 +35,8 @@ export function applySupport(t:Transition,sight:Sight,cmd:Casting,selections:Sel
     const source={owner:actor,source:spell}
     const label=(id:string)=>c.index.conditionKeys[id]
     if(rolled){
-      const result=heal(c,caster.resources.capacity,spent,{id:t.id,spell,modifier,...slot,
+      if(slot.pool==='natural') throw Error('CIRCLE_CAST')
+      const result=heal(c,caster.resources.capacity,spent,{id:t.id,spell,modifier,rank:slot.rank,pool:slot.pool,
         verbal:true,somatic:true,castingBlocked:false,target:{health:u.health,type:u.type,visible:!touch,touched:touch,feet}},proof)
       if(result.kind==='roll') return result
       if(!t.view(target).noHealing) u.health=result.health

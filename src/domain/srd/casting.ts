@@ -1,4 +1,4 @@
-import {subclassSpells} from './character.ts'
+import {subclassSpells,naturalRecovery} from './character.ts'
 import type {Progression} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import type {Casting} from './registry.ts'
@@ -15,10 +15,10 @@ type Trigger=
 type Cast={
   spell:string,classId:string,access:'ready'|'book',ritual:boolean,
   growth?:'overgrowth'|'enrichment',trigger?:Trigger,
-  slot:null|{pool:'spell'|'pact'|'created',rank:number}
+  slot:null|{pool:'spell'|'pact'|'created'|'natural',rank:number}
 }
 type Context={
-  owner?:{training:Progression,land?:string},
+  owner?:{training:Progression,land?:string,circleSpent?:true},
   canSpeak:boolean,canGesture:boolean,materialHand:boolean,blocked:boolean,
   material:'none'|'specific'|'pouch'|'authorizedFocus',
   spent:SlotUse,capacity:Parameters<typeof changeSlots>[0],
@@ -81,10 +81,17 @@ export function planCast(catalog:Catalog,cast:Cast,context:Context){
   const actionCantrip=cost==='action'&&entry.level===0
   if(!modern&&(turn.bonusSpell&&!actionCantrip||cost==='bonus'&&turn.otherThanActionCantrip))
     throw Error('BONUS_SPELL')
-  const slotted=entry.level>0&&!cast.ritual
-  if(slotted!==Boolean(cast.slot)||modern&&slotted&&turn.slotCast) throw Error('SLOT')
-  const spent=cast.slot?changeSlots(context.capacity,context.spent,
-    {kind:'cast',pool:cast.slot.pool,rank:cast.slot.rank,spellLevel:entry.level}):context.spent
+  const slot=cast.slot
+  if(slot?.pool==='natural'){
+    const owner=context.owner
+    if(!modern||!owner||owner.circleSpent||entry.level<1||slot.rank!==entry.level||cast.ritual||
+      naturalRecovery(catalog,owner.training).cls!==cls.id||
+      !subclassSpells(catalog,owner.training,cls.id,owner.land).prepared.has(spell.id)) throw Error('CIRCLE_CAST')
+  }
+  const slotted=entry.level>0&&!cast.ritual&&slot?.pool!=='natural'
+  if(slotted!==Boolean(slot&&slot.pool!=='natural')||modern&&slotted&&turn.slotCast) throw Error('SLOT')
+  const spent=slot&&slot.pool!=='natural'?changeSlots(context.capacity,context.spent,
+    {kind:'cast',pool:slot.pool,rank:slot.rank,spellLevel:entry.level}):context.spent
   return {cost,extraSeconds:seconds,repeatAction:seconds>0,maintainDuringCast:seconds>0,
     maintainAfterCast:entry.concentration,consumeMaterial:entry.consumes,level:cast.slot?.rank??entry.level,spent,
     turn:{slotCast:turn.slotCast||slotted,bonusSpell:turn.bonusSpell||cost==='bonus',

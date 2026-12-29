@@ -403,3 +403,27 @@ export function prepareClass(c:Catalog,state:Progression,classId:string,
   }
   return [...seen,...limits.prepared].map(spell=>({spell,classId,modifier:limits.modifier}))
 }
+
+export function naturalRecovery(c:Catalog,training:Progression){
+  const features=c.index.operations.naturalRecovery
+  if(features?.length!==1) throw Error('NATURAL_BINDING')
+  const [feature]=features
+  const cls=c.index.requires[feature]?.find(id=>Object.hasOwn(c.index.classes,id))
+  const sheet=character(c,c.index.edition).derive(training)
+  if(!cls||!sheet.levels[cls]||!sheet.features.includes(feature)) throw Error('NATURAL_FEATURE')
+  return {feature,cls,level:sheet.levels[cls]}
+}
+
+// Both recovery features select spent ordinary slots up to rank five.
+export function recoverRanks(spent:SlotUse,ranks:readonly number[],level:number){
+  let remaining=Math.ceil(bounded(level,1,20)/2)
+  bounded(ranks.length,1,remaining)
+  const spell=spent.spell.slice()
+  for(const n of ranks){
+    const rank=bounded(n,1,Math.min(5,remaining))
+    if(!spell[rank-1]) throw Error('UNSPENT')
+    spell[rank-1]--
+    remaining-=rank
+  }
+  return {...spent,spell}
+}

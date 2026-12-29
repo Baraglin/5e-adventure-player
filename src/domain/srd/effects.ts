@@ -14,7 +14,7 @@ import {execute} from './rules.ts'
 import type {Damage} from './registry.ts'
 import {damageTypes,sizes} from './registry.ts'
 import {creatureProfile,fireForm,bloodiedEdge,relentless,regeneration,incorporeal,sunPenalty,parryBonus,bloodFrenzy,iceWalk,amorphousPassage,jumpCost,standingLeap,webContact,conditionImmune,creatureDamage,creatureSave,creatureSkill} from './creatures.ts'
-import {character,changeSlots,spellTraining,prepareClass} from './character.ts'
+import {recoverRanks,character,changeSlots,spellTraining,prepareClass} from './character.ts'
 import {bounded,resolveSource} from './registry.ts'
 import {turn} from './combat.ts'
 import type {concentrate} from './concentration.ts'
@@ -465,7 +465,7 @@ export function pay(t:Transition,cmd:Casting,event?:Incoming['kind']|{kind:'fall
   if(!slot) throw Error('REPERTOIRE')
   const row=resolveSource(t.catalog.index,t.catalog.index.edition,spell,t.catalog.load)
   const r=caster.resources
-  const owner=caster.hero?{training:caster.hero.training,land:caster.hero.land}:undefined
+  const owner=caster.hero?{training:caster.hero.training,land:caster.hero.land,circleSpent:caster.hero.circleSpent}:undefined
   const status=t.view(actor).status
   const plan=planCast(t.catalog,{spell,classId,slot,ritual:false,access:'ready',
     trigger:typeof event==='object'?event:event?{kind:'incoming',event}:undefined},
@@ -485,6 +485,7 @@ export function pay(t:Transition,cmd:Casting,event?:Incoming['kind']|{kind:'fall
   t.action(actor,plan.cost,true)
   if(row.casting?.verbal) delete caster.hidden
   const spent=r.spent
+  if(slot.pool==='natural') caster.hero!.circleSpent=true
   r.spent=plan.spent
   r.turn=plan.turn
   return {level:plan.level,modifier:ready.modifier,spent}
@@ -568,7 +569,7 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
     attackerVisibleToTarget:!!obj||!unnoticed(caster,target)&&sight.visible(target,caster.position,actor),
     defenderDodging:f.battle.actors.find(x=>x.id===target)?.dodging??false}
   const r=caster.resources
-  const owner=caster.hero?{training:caster.hero.training,land:caster.hero.land}:undefined
+  const owner=caster.hero?{training:caster.hero.training,land:caster.hero.land,circleSpent:caster.hero.circleSpent}:undefined
   t.action(actor,'action',true)
   if(spec.mode==='attack') t.countAttacks(actor)
   const danger=spec.mode==='Dexterity'&&victim?.hero&&character(c,c.index.edition)
@@ -1022,7 +1023,7 @@ type Bottle={item:string,quantity:number}&(
   {kind:'healing',potency:Parameters<typeof drink>[1]['potency']}|
   {kind:'timed',giant?:Parameters<typeof timedDose>[1]['giant']})
 type Hero={
-  riteSpent?:true,
+  riteSpent?:true,naturalSpent?:true,circleSpent?:true,
   physicalAge?:number,longevityDoses?:number,
   masteries?:Record<string,string[]>,
   disciplineSpent?:number,handsSpent?:number,sorcerySpent?:number,restoredSorcery?:boolean,
@@ -1168,7 +1169,7 @@ export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest
   restoreSorcery(t,actor,rest,sorcery)
   bounded(meditationSeconds,0,Number.MAX_SAFE_INTEGER)
   if(u.hero&&(c.index.edition==='2024'||meditationSeconds>=1800)) delete u.hero.disciplineSpent
-  if(rest==='long'&&u.hero){delete u.hero.handsSpent;delete u.hero.riteSpent}
+  if(rest==='long'&&u.hero){delete u.hero.handsSpent;delete u.hero.riteSpent;delete u.hero.naturalSpent;delete u.hero.circleSpent}
   if(rest==='long') delete u.spikesSpent
   delete u.relentlessSpent
   delete u.discharged
@@ -1183,14 +1184,7 @@ export function recoverPools(c:Catalog,f:Frame,revision:number,actor:string,rest
     const day=bounded(recovery.day,0,Number.MAX_SAFE_INTEGER)
     if(rest!=='short'||!wizard||!sheet.features.includes(feature)||recovery.studied!==true||
       h.arcaneDay!==undefined&&(c.index.edition==='2024'||h.arcaneDay>=day)) throw Error('ARCANE_RECOVERY')
-    let remaining=Math.ceil(wizard/2)
-    bounded(recovery.ranks.length,1,remaining)
-    for(const n of recovery.ranks){
-      const rank=bounded(n,1,Math.min(5,remaining))
-      if(!r.spent.spell[rank-1]) throw Error('UNSPENT')
-      r.spent.spell[rank-1]--
-      remaining-=rank
-    }
+    r.spent=recoverRanks(r.spent,recovery.ranks,wizard)
     h.arcaneDay=day
   }
   if(u.hero?.training.choices.some(x=>x.classId===c.index.progression['fighter:class'][0]))

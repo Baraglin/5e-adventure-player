@@ -1,6 +1,6 @@
 import {collapseRules} from './conditions.ts'
 import {studyWeapons} from './mastery.ts'
-import {character} from './character.ts'
+import {character,naturalRecovery,recoverRanks} from './character.ts'
 import {project,unit} from './projection.ts'
 import {Transition,lockedExhaustion,syncMaximum,recoverPools} from './effects.ts'
 import type {Frame,Catalog} from './effects.ts'
@@ -19,6 +19,7 @@ type Spending={die:number,proof?:Evidence}
 type Options={
   mastery?:Parameters<typeof studyWeapons>[2][],
   meditationSeconds?:number,sorcery?:number,spend?:Spending[],restore?:number[],foodAndDrink?:boolean,
+  natural?:{ranks:number[],communed?:true}
   recovery?:Parameters<typeof recoverPools>[5]
 }
 const hour=3600
@@ -144,6 +145,12 @@ function settleRest(c:Catalog,f:Frame,revision:number,actor:string,log:Ledger,op
   const u=unit(frame,actor),h=u.hero!
   const api=character(c,c.index.edition)
   const sheet=api.derive(h.training)
+  if(options.natural){
+    if(kind!=='short'||h.naturalSpent||c.index.edition==='2014'&&options.natural.communed!==true) throw Error('NATURAL_RECOVERY')
+    const {level}=naturalRecovery(c,h.training)
+    u.resources.spent=recoverRanks(u.resources.spent,options.natural.ranks,level)
+    h.naturalSpent=true
+  }
   if(options.mastery){
     if(kind!=='long'||options.mastery.length>5||new Set(options.mastery.map(m=>m.feature)).size!==options.mastery.length)
       throw Error('REST_MASTERY')

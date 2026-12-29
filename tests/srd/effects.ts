@@ -1,3 +1,4 @@
+import {verifyNatural} from './natural.ts'
 import {verifyCunning} from './warlock.ts'
 import type {Witnesses} from './evidence.ts'
 import {verifyWave} from './wave.ts'
@@ -189,6 +190,7 @@ export function verifyEffects(c:Catalog,maxima:Map<string,number>,lines:string[]
   const book=structuredClone(player)
   verifyRest(c,player,cases)
   verifyCunning(c,player,cases)
+  verifyNatural(c,player,cases)
   verifyMelee(c,player,sight)
   verifyPotions(c,player,sight,verified,cases)
   verifyStyles(c,player,sight,verified,cases)
