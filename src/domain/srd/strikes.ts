@@ -16,6 +16,7 @@ type Target={
   health:Health,statblock?:string,defenses:Partial<Record<Damage,Flags>>
 }
 type Intent={
+  inspirationBonus?:number,
   // The caller authorizes the free second hand before selecting this grip.
   enlarged?:boolean,formSize?:string
   twoHanded?:boolean
@@ -71,7 +72,7 @@ export function strike(catalog:Catalog,intent:Intent,proof?:Proof){
   }
   if(target.health.status==='dead'||proof&&!proof.attack) throw Error('STRIKE_CONTEXT')
   const held=!!spec.advantageOnHold&&!!intent.heldByAttacker&&target.status.has('Grappled')
-  const rollInput={id:id+'/attack',target:target.armor,modifier:spec.modifier,
+  const rollInput={id:id+'/attack',target:target.armor,modifier:spec.modifier+bounded(intent.inspirationBonus??0,0,12),
     advantage:bloodiedEdge(catalog,attacker,intent.attackerHealth,ranged?'ranged':'melee')||
       intent.advantage||!!spec.openingRound&&intent.round===1||
       held||

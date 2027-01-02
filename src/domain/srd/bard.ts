@@ -87,3 +87,16 @@ export function fontExchange(t:Transition,actor:string,slot:{pool:'spell'|'creat
   r.spent=changeSlots(r.capacity,r.spent,{kind:'cast',pool:slot.pool,rank:slot.rank,spellLevel:1})
   hero.inspirationSpent=spent-1
 }
+
+// Resolve the unmodified roll exactly once, then retain the bonus across
+// any defensive response. Pending commands discard their staged transition.
+export function withInspiration<T>(t:Transition,actor:string,id:string,choice:InspirationChoice|undefined,
+  resolve:(bonus:number)=>T){
+  const first=resolve(0)
+  if(choice===undefined) return {result:first,bonus:0}
+  if(!choice?.proof||!first||typeof first!=='object'||!('success' in first)||typeof first.success!=='boolean')
+    throw Error('INSPIRATION_ROLL')
+  const extra=inspirationBonus(t,actor,id,!first.success,choice.window,choice.proof)
+  if(extra.kind!=='applied') throw Error('INSPIRATION_ROLL')
+  return {result:resolve(extra.bonus),bonus:extra.bonus}
+}

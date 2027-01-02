@@ -1,3 +1,4 @@
+import {withInspiration,type InspirationChoice} from './bard.ts'
 import {bounded,damageTypes,resolveSource,sizes,type Damage} from './registry.ts'
 import {execute,type Evidence} from './rules.ts'
 import {conditionImmune,creatureSave} from './creatures.ts'
@@ -6,7 +7,7 @@ import {character} from './character.ts'
 import {Transition,blurred,distance,elusive,grappler,unnoticed,nextAttack,takeAttack,
   type Catalog,type Frame,type Sight,type CheckInput} from './effects.ts'
 
-type Throw={missLanding:Frame['units'][string]['position'],actor:string,target:string,cover:0|2|5,advantage:boolean,disadvantage:boolean,againstCharmer:boolean,proof?:Evidence}&(
+type Throw={inspiration?:InspirationChoice,missLanding:Frame['units'][string]['position'],actor:string,target:string,cover:0|2|5,advantage:boolean,disadvantage:boolean,againstCharmer:boolean,proof?:Evidence}&(
   {edition:'2014',proficient:boolean,threatened:boolean,formless:boolean,fearVisible:boolean}|
   {edition:'2024',start:boolean,modifier:number})
 export function throwNet(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Throw){
@@ -33,27 +34,27 @@ export function throwNet(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Throw
     t.frame.attacksLeft=0
     const concealed=unnoticed(u,target)
     const extra=nextAttack(u,v,target)
-    const result=attack(c,a.status,b.status,{critical:sheet.critical,elusive:elusive(c,v),distance:Math.ceil(feet),
+    const {result}=withInspiration(t,actor,id,cmd.inspiration,bonus=>attack(c,a.status,b.status,{critical:sheet.critical,elusive:elusive(c,v),distance:Math.ceil(feet),
       attackerVisibleToTarget:!concealed&&sight.visible(target,u.position,actor),attackerCanSeeTarget:visible,defenderDodging:dodge,
       againstGrappler:grappler(u,target,false),againstCharmer:cmd.againstCharmer,fearVisible:cmd.fearVisible,
-      canSeeInvisible:a.seeInvisible},{id,target:b.armor+cmd.cover,modifier:dex+(cmd.proficient?sheet.bonus:0),
+      canSeeInvisible:a.seeInvisible},{id,target:b.armor+cmd.cover,modifier:bonus+dex+(cmd.proficient?sheet.bonus:0),
       advantage:extra.advantage||cmd.advantage,disadvantage:extra.disadvantage||cmd.disadvantage||
-        cmd.threatened||feet>5||blurred(c,sight,actor,target,v),exhaustion:u.exhaustion},proof)
+        cmd.threatened||feet>5||blurred(c,sight,actor,target,v),exhaustion:u.exhaustion},proof))
     if(typeof result!=='object') throw Error('ATTACK')
     if(!('success' in result)||typeof result.success!=='boolean') return {kind:'roll',request:result} as const
     caught=result.success&&!cmd.formless&&!large
   }else{
     if(!visible||!a.status.canSee) throw Error('SIGHT')
     if(large||b.status.automatic){
-      if(proof) throw Error('UNREQUESTED')
+      if(proof||cmd.inspiration) throw Error('UNREQUESTED')
       if(large&&b.status.automatic) throw Error('SAVE_CONFLICT')
       caught=!large
     }else{
       const traits=v.hero?character(c,edition).dexterityTraits(v.hero.training,b.status,sight.visible(target,u.position,actor)):undefined
       const test={id,target:8+dex+sheet.bonus-cmd.cover,exhaustion:v.exhaustion,
         advantage:cmd.advantage||dodge||!!traits?.advantage,disadvantage:cmd.disadvantage||b.status.dexDisadvantage}
-      const result=v.statblock?creatureSave(c,v.statblock,'Dex',{...test,health:v.health,magical:false},proof):
-        execute(c.rules,edition,{...test,op:'d20',purpose:'save',modifier:bounded(cmd.modifier,-100,100)},proof)
+      const {result}=withInspiration(t,target,id,cmd.inspiration,bonus=>v.statblock?creatureSave(c,v.statblock,'Dex',{...test,health:v.health,magical:false},proof,bonus):
+        execute(c.rules,edition,{...test,op:'d20',purpose:'save',modifier:bounded(cmd.modifier,-100,100)+bonus},proof))
       if(typeof result!=='object') throw Error('SAVE')
       if(!('success' in result)||typeof result.success!=='boolean') return {kind:'roll',request:result} as const
       caught=!result.success
@@ -89,9 +90,9 @@ export function freeNet(c:Catalog,f:Frame,revision:number,target:string,key:stri
     t.action(actor,'action')
     const status=checkEffects(t.view(actor).status,{needsSight:false,needsHearing:false,
       socialWithCharmedTarget:false,fearVisible:event.fearVisible})
-    const result=execute(c.rules,c.index.edition,{id:t.id+'/escape',op:'d20',purpose:'ability',target:10,
-      modifier:check.modifier,advantage:check.advantage,disadvantage:check.disadvantage||status.disadvantage,
-      exhaustion:t.get(actor).exhaustion},check.evidence)
+    const {result}=withInspiration(t,actor,t.id+'/escape',check.inspiration,bonus=>execute(c.rules,c.index.edition,{id:t.id+'/escape',op:'d20',purpose:'ability',target:10,
+      modifier:check.modifier+bonus,advantage:check.advantage,disadvantage:check.disadvantage||status.disadvantage,
+      exhaustion:t.get(actor).exhaustion},check.evidence))
     if(typeof result!=='object') throw Error('CHECK')
     if(!('success' in result)||typeof result.success!=='boolean') return {kind:'roll',request:result} as const
     freed=result.success

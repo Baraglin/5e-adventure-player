@@ -1,3 +1,4 @@
+import {inspired} from './inspiration.ts'
 import {holyBurst,controlCone,repel,exhale} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
 import {burnObject,checkDestination,nextAttack,endHold,locomotion,frightfulPresence,recoverPools,teleport,consume,creatureAttack,Transition,project} from '../../src/domain/srd/effects.ts'
@@ -154,6 +155,14 @@ export function verifySequences({c,lines,maxima,verified,cases,fixture}:CombatSu
         assert.equal(miss.kind,'miss')
         assert.deepEqual(miss.frame.series?.remaining,rest)
         assert(!miss.frame.series?.strikeSwap)
+        const grant=inspired(c,state,'a','0/attack')
+        const armor=get(action).strike!.modifier+15
+        grant.f.units.b.armor=armor
+        const boosted=creatureAttack(c,grant.f,0,world,{...cmd,inspiration:grant.choice},
+          {attack:{...attack,faces:[14]},damage})
+        assert.equal(boosted.kind,'hit')
+        assert.deepEqual(boosted.frame.series?.remaining,rest)
+        assert(!boosted.frame.units.a.effects.some(e=>e.kind==='inspiration'))
         assert(state.battle.action&&!state.series)
       }
     }
@@ -659,6 +668,12 @@ export function verifySequences({c,lines,maxima,verified,cases,fixture}:CombatSu
           assert.equal(attempt.frame.battle.action,false)
           assert.equal(project(c,attempt.frame,'b').speed,n===9?0:30)
         }
+        const grant=inspired(c,turn,'b','escape')
+        const rescue=endHold(c,grant.f,2,'b','b','event/0',{skill:'Athletics',modifier:dc-10,
+          inspiration:grant.choice,advantage:false,disadvantage:false,
+          evidence:{edition,id:'event/2/escape',faces:spec.grapple.escapeDisadvantage?[20,9]:[9]}})
+        assert(rescue.frame&&project(c,rescue.frame,'b').speed===30)
+        assert(!rescue.frame.units.b.effects.some(e=>e.kind==='inspiration'))
         const full=structuredClone(state)
         for(let slot=0;slot<spec.grapple.parts;slot++){
           const key='held'+slot

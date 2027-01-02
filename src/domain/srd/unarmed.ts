@@ -1,3 +1,4 @@
+import {withInspiration,type InspirationChoice} from './bard.ts'
 import {weaponAction,rider,type Technique} from './mastery.ts'
 import type {DodgeChoice,CheckInput} from './effects.ts'
 import {unnoticed,nextAttack,uncanny,elusive,parry,blurred,contest,Transition,distance,grappler,releaseBeyondReach,takeAttack} from './effects.ts'
@@ -8,7 +9,7 @@ import {bounded,resolveSource,sizes,type Shot} from './registry.ts'
 import {execute} from './rules.ts'
 import type {Evidence} from './rules.ts'
 
-type Intent={actor:string,target:string,start:boolean,advantage:boolean,disadvantage:boolean,
+type Intent={inspiration?:InspirationChoice,actor:string,target:string,start:boolean,advantage:boolean,disadvantage:boolean,
   proof?:Evidence,againstCharmer:boolean}&(
   (({kind:'damage'}|Technique&{kind:'weapon',weapon:string,hands:1|2,ability:'Strength'|'Dexterity',
     proficient:boolean,mounted:boolean,otherWeapon?:boolean,
@@ -110,19 +111,20 @@ function personalAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
     if(![0,2,5].includes(cmd.cover)) throw Error('COVER')
     const seen=!unnoticed(attacker,target)&&sight.visible(target,from,actor)
     const extra=nextAttack(attacker,victim,target)
-    const resolve=(bonus:number)=>attack(c,a.status,b.status,{critical:sheet.critical,elusive:elusive(c,victim),distance:Math.ceil(feet),attackerVisibleToTarget:seen,
+    const resolve=(bonus:number,inspired:number)=>attack(c,a.status,b.status,{critical:sheet.critical,elusive:elusive(c,victim),distance:Math.ceil(feet),attackerVisibleToTarget:seen,
       attackerCanSeeTarget:!unnoticed(victim,actor)&&sight.visible(actor,to,target),defenderDodging:f.battle.actors.find(x=>x.id===target)!.dodging,
       againstGrappler:grappler(attacker,target,false),againstCharmer:cmd.againstCharmer,
       fearVisible:cmd.fearVisible,canSeeInvisible:a.seeInvisible||cmd.canSeeInvisible},
-      {id,target:b.armor+cmd.cover+bonus,modifier,advantage:cmd.advantage||extra.advantage,disadvantage:awkward||cmd.disadvantage||extra.disadvantage||blurred(c,sight,actor,target,victim),
+      {id,target:b.armor+cmd.cover+bonus,modifier:modifier+inspired,advantage:cmd.advantage||extra.advantage,disadvantage:awkward||cmd.disadvantage||extra.disadvantage||blurred(c,sight,actor,target,victim),
         exhaustion:attacker.exhaustion},proof)
-    let result=resolve(0)
+    const roll=withInspiration(t,actor,id,cmd.inspiration,extra=>resolve(0,extra))
+    let result=roll.result
     if(cmd.reaction){
       if(typeof result!=='object'||!('success' in result)||!result.success) throw Error('TRIGGER')
       if('uncanny' in cmd.reaction){
         if(cmd.reaction.roundUp?.length) throw Error('ROUNDING')
         uncanny(t,target,seen,cmd.reaction)
-      }else result=resolve(parry(t,target,cmd.reaction,!!shot,seen))
+      }else result=resolve(parry(t,target,cmd.reaction,!!shot,seen),roll.bonus)
     }
     if(typeof result!=='object') throw Error('ATTACK')
     if(!('success' in result)) return {kind:'roll',request:result} as const
@@ -188,7 +190,7 @@ function personalAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
   if('opposed' in cmd){
     if(edition!=='2014'||!['Athletics','Acrobatics'].includes(cmd.skill)) throw Error('MANEUVER')
     source=c.index.progression[cmd.kind==='grapple'?'contest:Grappling':'contest:Shoving a Creature'][0]
-    const outcome=contest(t,actor,target,{modifier:cmd.athletics,advantage:cmd.advantage,
+    const outcome=contest(t,actor,target,{modifier:cmd.athletics,inspiration:cmd.inspiration,advantage:cmd.advantage,
       disadvantage:cmd.disadvantage,evidence:cmd.proof},cmd.opposed)
     if(outcome.kind==='roll') return {...outcome,frame:undefined}
     if(!outcome.success) return {kind:'resolved',frame:t.frame,success:false} as const
@@ -196,12 +198,12 @@ function personalAttack(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Intent
   else if(!b.status.automatic){
     const test={id,target:dc,advantage:cmd.advantage,disadvantage:cmd.disadvantage||
       cmd.save==='Dex'&&b.status.dexDisadvantage,exhaustion:victim.exhaustion}
-    const result=victim.statblock?creatureSave(c,victim.statblock,cmd.save,{...test,health:victim.health,magical:false},proof):
-      execute(c.rules,edition,{...test,op:'d20',purpose:'save',modifier:bounded(cmd.modifier,-100,100)},proof)
+    const {result}=withInspiration(t,target,id,cmd.inspiration,bonus=>victim.statblock?creatureSave(c,victim.statblock,cmd.save,{...test,health:victim.health,magical:false},proof,bonus):
+      execute(c.rules,edition,{...test,op:'d20',purpose:'save',modifier:bounded(cmd.modifier,-100,100)+bonus},proof))
     if(typeof result!=='object') throw Error('SAVE')
     if(!('success' in result)) return {kind:'roll',request:result} as const
     if(result.success) return {kind:'resolved',frame:t.frame,success:false} as const
-  }else if(proof) throw Error('UNREQUESTED')
+  }else if(proof||cmd.inspiration) throw Error('UNREQUESTED')
   if(cmd.kind==='push'){
     if(!cmd.legal||Math.abs(distance(to,cmd.destination)-5)>1e-8||
       Math.abs(distance(from,cmd.destination)-feet-5)>1e-8) throw Error('PUSH')

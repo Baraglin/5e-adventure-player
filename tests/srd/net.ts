@@ -1,3 +1,4 @@
+import {inspired} from './inspiration.ts'
 import assert from 'node:assert/strict'
 import {project,type Catalog,type Frame,type Sight} from '../../src/domain/srd/effects.ts'
 import {throwNet,freeNet} from '../../src/domain/srd/net.ts'
@@ -21,7 +22,21 @@ export function verifyNet(c:Catalog,player:Frame,sight:Sight,next:(f:Frame)=>Fra
   assert(miss.kind==='resolved'&&!miss.caught)
   assert.deepEqual(miss.frame.landings,[{weapon:net,actor:'a',at:[4,4,0],hp:5}])
   assert.equal(hit.frame.landings,undefined)
+  const legacy=edition==='2014',recipient=legacy?'a':'b'
+  const grant=inspired(c,f,recipient,'net')
+  const aided={...cmd,proof:{edition,id,faces:[legacy?8:10]},inspiration:grant.choice}
+  const changed=throwNet(c,grant.f,0,sight,aided)
+  assert(changed.kind==='resolved'&&changed.caught===legacy)
+  assert(!changed.frame.units[recipient].effects.some(e=>e.kind==='inspiration'))
+  assert.throws(()=>throwNet(c,grant.f,0,sight,{...aided,proof:undefined}),/INSPIRATION_ROLL/)
+  assert.throws(()=>throwNet(c,f,0,sight,aided),/INSPIRATION_DIE/)
+  assert.equal(grant.f.units.a.throwables![net],1)
   const ready=next(hit.frame)
+  const rescue=inspired(c,ready,'a','escape')
+  const freed=freeNet(c,rescue.f,ready.revision,'b',id,{kind:'escape',actor:'a',reach:5,
+    skill:legacy?'Strength':'Athletics',fearVisible:false,check:{modifier:0,advantage:false,disadvantage:false,
+      evidence:{edition,id:'event/'+ready.revision+'/escape',faces:[9]},inspiration:rescue.choice}})
+  assert(freed.kind==='resolved'&&freed.freed&&!freed.frame.units.a.effects.some(e=>e.kind==='inspiration'))
   const escape=(face:number)=>freeNet(c,ready,ready.revision,'b',id,{kind:'escape',actor:'a',
     reach:5,skill:edition==='2014'?'Strength':'Athletics',fearVisible:false,
     check:{modifier:0,advantage:false,disadvantage:false,evidence:{edition,id:'event/'+ready.revision+'/escape',faces:[face]}}})

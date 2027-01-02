@@ -1,3 +1,4 @@
+import {inspired} from './inspiration.ts'
 import assert from 'node:assert/strict'
 import {meleeAttack} from '../../src/domain/srd/unarmed.ts'
 import {resolveSource} from '../../src/domain/srd/registry.ts'
@@ -46,6 +47,15 @@ export function verifyMelee(c:Catalog,player:Frame,sight:Sight){
       assert(miss.kind==='resolved'&&!miss.success)
       assert.equal(miss.frame.attacksLeft,1)
       assert(!miss.frame.battle.action)
+      const granted=inspired(c,state,'a','weapon')
+      const aided={...cmd,proof:die(5),inspiration:granted.choice}
+      const roll=meleeAttack(c,granted.f,0,sight,aided)
+      assert.equal(roll.kind,'damage')
+      assert(granted.f.units.a.effects.some(e=>e.kind==='inspiration'))
+      const completed=meleeAttack(c,granted.f,0,sight,{...aided,damageProof:dice(...Array(count).fill(1))})
+      assert(completed.kind==='resolved'&&completed.success)
+      assert(!completed.frame.units.a.effects.some(e=>e.kind==='inspiration'))
+      assert.equal(completed.frame.units.b.health.hp,30-3-count)
       const untrained=run({proof:die(6),proficient:false})
       assert(untrained.kind==='resolved'&&!untrained.success)
       if(dex){

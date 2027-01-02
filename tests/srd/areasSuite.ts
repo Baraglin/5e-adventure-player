@@ -1,3 +1,4 @@
+import {inspired} from './inspiration.ts'
 import type {Witness} from './evidence.ts'
 import {controlCone,wakeFromBreath,repel,exhale} from '../../src/domain/srd/area.ts'
 import assert from 'node:assert/strict'
@@ -21,6 +22,11 @@ export function verifyAreas({c,lines,verified,cases,fixture}:CombatSuite){
       new Map([['b',{...test,aware,save:n?{edition,id:'event/'+f.revision+'/fear/0',faces:[n]}:undefined}]]))
     assert.throws(()=>use(start,9,false),/PRESENCE_TARGET/)
     assert.equal(use(start).kind,'saves')
+    const gift=inspired(c,start,'b','fear/0')
+    const resisted=frightfulPresence(c,gift.f,0,'a',id,new Map([['b',{...test,aware:true,
+      inspiration:gift.choice,save:{edition,id:'event/0/fear/0',faces:[9]}}]]))
+    assert(resisted.kind==='resolved'&&!project(c,resisted.frame,'b').status.has('Frightened'))
+    assert(resisted.frame.units.b.effects.some(e=>e.kind==='fearImmunity'))
     const hit=use(start,9),safe=use(start,10)
     assert.equal(hit.kind,'resolved')
     assert.equal(safe.kind,'resolved')
@@ -242,6 +248,14 @@ export function verifyAreas({c,lines,verified,cases,fixture}:CombatSuite){
     const use=(face?:number,roll=false,submerged=false)=>exhale(c,start,0,'a',id,[1,0,0],sight.clear,
       new Map([['b',{...response,submerged,save:face?{edition,id:'event/0/save/0',faces:[face]}:undefined}]]),
       roll?{edition,id:'event/0/damage',faces:Array(count).fill(sides)}:undefined)
+    const granted=inspired(c,start,'b','save/0')
+    const aided=exhale(c,granted.f,0,'a',id,[1,0,0],sight.clear,
+      new Map([['b',{...response,submerged:false,inspiration:granted.choice,
+        save:{edition,id:'event/0/save/0',faces:[9]}}]]),
+      {edition,id:'event/0/damage',faces:Array(count).fill(sides)})
+    assert(aided.kind==='resolved')
+    assert.equal(aided.frame.units.b.health.hp,800-Math.floor(count*sides/2))
+    assert(!aided.frame.units.b.effects.some(e=>e.kind==='inspiration'))
     assert.equal(use().kind,'saves')
     assert.equal(use(9).kind,'damage')
     for(const n of [9,10]){

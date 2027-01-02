@@ -1,3 +1,4 @@
+import {withInspiration,type InspirationChoice} from './bard.ts'
 import {actionSpec} from './registry.ts'
 import {beginSeries} from './strikes.ts'
 import {freeCast} from './rays.ts'
@@ -13,6 +14,7 @@ import {evade,conditionImmune,creatureDamage,creatureSave} from './creatures.ts'
 
 type Point=Frame['units'][string]['position']
 type Response={
+  inspiration?:InspirationChoice,
   // The world supplies submersion separately from independent resistances.
   submerged?:boolean,inorganic?:boolean,
   discipline?:{replacement?:Evidence},visible?:boolean,modifier:number,cover:0|2|5,advantage:boolean,disadvantage:boolean,
@@ -298,16 +300,17 @@ function areaSaves(t:Transition,spec:{ability:'Str'|'Dex'|'Con'|'Wis',magic?:boo
     const dex=spec.ability==='Dex'
     const traits=dex&&u.hero?character(c,c.index.edition).dexterityTraits(u.hero.training,status,response.visible):undefined
     const auto=(dex||spec.ability==='Str')&&status.automatic
-    if(auto&&response.save) throw Error('UNREQUESTED')
+    if(auto&&(response.save||response.inspiration)) throw Error('UNREQUESTED')
     const cover=dex?response.cover:0
     const test={id:t.id+'/save/'+i,target:spec.dc-cover,exhaustion:u.exhaustion,
       advantage:response.advantage||!!traits?.advantage||dex&&targets[i].dodging,
       disadvantage:response.disadvantage||dex&&status.dexDisadvantage}
-    if(response.discipline&&(auto||u.statblock||!response.save)) throw Error('DISCIPLINE')
+    if(response.discipline&&(response.inspiration||auto||u.statblock||!response.save)) throw Error('DISCIPLINE')
     const result=response.discipline?disciplineSave(t,id,{...test,op:'d20',purpose:'save',
-      modifier:bounded(response.modifier,-100,100)},response.save!,response.discipline.replacement):auto?{success:false}:u.statblock?creatureSave(c,u.statblock,spec.ability,
-      {...test,health:u.health,magical:spell||!!spec.magic,spell,against:spec.against},response.save):execute(c.rules,c.index.edition,
-      {...test,op:'d20',purpose:'save',modifier:bounded(response.modifier,-100,100)},response.save)
+      modifier:bounded(response.modifier,-100,100)},response.save!,response.discipline.replacement):auto?{success:false}:
+      withInspiration(t,id,test.id,response.inspiration,bonus=>u.statblock?creatureSave(c,u.statblock,spec.ability,
+      {...test,health:u.health,magical:spell||!!spec.magic,spell,against:spec.against},response.save,bonus):execute(c.rules,c.index.edition,
+      {...test,op:'d20',purpose:'save',modifier:bounded(response.modifier,-100,100)+bonus},response.save)).result
     if(typeof result!=='object') throw Error('SAVE')
     if(!('success' in result)) pending.push({id,roll:result})
     else results.push({id,response,evasion:dex&&u.statblock?evade(c,u.statblock,status.incapacitated):traits?.evasion,saved:result.success})
@@ -423,7 +426,7 @@ export function deathGlare(c:Catalog,f:Frame,revision:number,actor:string,action
   }
   const done={kind:'resolved',frame:t.frame} as const
   if(spec.mutual&&(status.has('Blinded')||!sight.visible(target,hag.position,actor))){
-    if(response.save||response.focus||response.discipline||damage) throw Error('UNREQUESTED')
+    if(response.save||response.focus||response.discipline||response.inspiration||damage) throw Error('UNREQUESTED')
     return done
   }
   const outcome=areaSaves(t,{ability:'Wis',dc:spec.dc,magic:spec.mutual},false,[slot],new Map([[target,response]]))
@@ -505,7 +508,7 @@ function impact(t:Transition,spec:(Omit<Breath,'length'|'width'>|{ability:null,c
   }
   const outcome=spec.ability===null?{kind:'saved' as const,results:targets.map(({id})=>{
     const response=responses.get(id)
-    if(!response||response.save||response.discipline) throw Error('RESPONSES')
+    if(!response||response.save||response.discipline||response.inspiration) throw Error('RESPONSES')
     return {id,response,saved:false,evasion:false}
   })}:areaSaves(t,{...spec,against:spec.wingBonus!==undefined?'Prone':spec.damage==='Poison'?'Poison':undefined},spell,targets,responses)
   if(outcome.kind==='saves') return outcome

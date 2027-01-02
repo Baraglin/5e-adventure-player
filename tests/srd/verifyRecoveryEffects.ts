@@ -1,3 +1,4 @@
+import {inspired} from './inspiration.ts'
 import assert from 'node:assert/strict'
 import {stabilize,revivify,powerWord,Transition,project} from '../../src/domain/srd/effects.ts'
 import type {Catalog} from '../../src/domain/srd/effects.ts'
@@ -35,6 +36,11 @@ export function verifyRecoveryEffects(c:Catalog,fixture=spellFixture(c),verified
     assert.equal(done.frame.units.b.health.status,n===7?'stable':'dying')
     assert.equal(done.frame.battle.action,false)
   }
+  const granted=inspired(c,dying,'a','medicine')
+  const aided=stabilize(c,granted.f,0,sight,'a','b',{...medicine,inspiration:granted.choice,
+    check:{edition,id:'event/0/medicine',faces:[6]}},wake)
+  assert(aided.kind==='resolved'&&aided.frame.units.b.health.status==='stable')
+  assert(!aided.frame.units.a.effects.some(e=>e.kind==='inspiration'))
   const spare={...cmd('Spare the Dying'),kind:'spare' as const}
   for(const [level,feet] of [[1,15],[4,15],[5,30],[11,60],[17,120]]){
     const far=structuredClone(dying)

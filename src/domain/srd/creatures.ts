@@ -55,7 +55,7 @@ export function bloodiedEdge(c:Catalog,id:string,health:Health|undefined,roll:'m
 }
 
 export function creatureSave(catalog:Catalog,id:string,ability:'Str'|'Dex'|'Con'|'Int'|'Wis'|'Cha',
-  test:Omit<Test,'op'|'purpose'|'modifier'>&{health?:Health,magical:boolean,spell?:boolean,illusion?:boolean,against?:'Frightened'|'Charmed'|'Prone'|'Poison'|'Paralyzed'},evidence?:Evidence){
+  test:Omit<Test,'op'|'purpose'|'modifier'>&{health?:Health,magical:boolean,spell?:boolean,illusion?:boolean,against?:'Frightened'|'Charmed'|'Prone'|'Poison'|'Paralyzed'},evidence?:Evidence,bonus=0){
   const modifier=stats(catalog,id).saves[ability]
   if(typeof modifier!=='number') throw Error('SAVE_REVIEW')
   const edge=trait(catalog,id,'saveEdge')
@@ -69,7 +69,7 @@ export function creatureSave(catalog:Catalog,id:string,ability:'Str'|'Dex'|'Con'
     rule==='footing'&&test.against==='Prone'&&(ability==='Str'||ability==='Dex')||
     rule==='devotion'&&test.against==='Charmed'||
     (rule==='devotion'||rule==='brave')&&test.against==='Frightened'
-  return execute(catalog.rules,catalog.index.edition,{...test,op:'d20',purpose:'save',modifier,advantage},evidence)
+  return execute(catalog.rules,catalog.index.edition,{...test,op:'d20',purpose:'save',modifier:modifier+bounded(bonus,0,12),advantage},evidence)
 }
 
 // Source-defined sense ranges only. Actual perception still requires geometry,

@@ -195,7 +195,9 @@ const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candid
     '2014-eldritch-master',
     'natural-recovery-and-modern-circle-casting',
     'bardic-inspiration-d20-and-pool-events',
-    'death-save-inspiration-and-initiative-recovery'],
+    'death-save-inspiration-and-initiative-recovery',
+    'inspired-weapon-creature-net-area-fear-and-ability-rolls',
+    'inspired-rays-cantrips-and-mockery'],
   sourceInventory:'page-complete, five signature families reconciled, semantic denominator open',registration:'open',mechanics:'open',
   indexes:'source partitions and primitive bindings',conformance:'partial, historicalClaims are frozen at 78f9170. See reconciliation.json for current evidence',editions:editionsReport,
   findings:['2024 publisher conflicts: Flaming Sphere school, Mind Spike and Phantasmal Force lists, Young White Dragon unsigned save. Archmage printed XP differs from CR table',
@@ -203,7 +205,7 @@ const manifest={status:'PARTIAL',completed:['source-pins','layout-audit','candid
     'normalize and index remaining entries with edition-specific rules and adjudication evidence',
     '2014 Werewolf Multiattack permits humanoid form but requires Bite restricted to Wolf or Hybrid. No humanoid override assumed',
     'complete character, dice, combat, spells, equipment and all other mechanics',
-    'integrate inspiration with remaining attack, save and ability callers, complete exceptional stacking, remaining interrupts beyond Shield and Parry, action riders, object recovery and class features',
+    'integrate inspiration with secondary saves, reroll ordering and remaining checks, complete exceptional stacking, remaining interrupts beyond Shield and Parry, action riders, object recovery and class features',
     'rest: world event scheduling and gear inventory integration, restoration of reduced abilities and maximum HP, exceptional rest features',
     'complete AMP integration, interaction tests and full-catalogue performance qualification']}
 const file='tools/srd/progress.json'

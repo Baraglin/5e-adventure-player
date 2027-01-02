@@ -1,3 +1,4 @@
+import {withInspiration,inspirationBonus,type InspirationChoice} from './bard.ts'
 import {refreshInspiration} from './bard.ts'
 import {startExposure,endExposure,fireHit,waterExposure,elementalHit,burnDamage,type WaterExposure} from './exposure.ts'
 export {waterExposure,type WaterExposure} from './exposure.ts'
@@ -128,7 +129,7 @@ export function syncMaximum(c:Catalog,u:Unit){
 }
 
 type DamageOrigin={types:Damage[],holyWater?:boolean}
-type FearSave={modifier:number,advantage:boolean,disadvantage:boolean,save?:Evidence}
+type FearSave={inspiration?:InspirationChoice,modifier:number,advantage:boolean,disadvantage:boolean,save?:Evidence}
 type Anchor='lair'|'heart'|'phylactery'|'Far Realm'
 type Placement={location:string,position:Point}&(
   {anchor:'lair',unoccupied:true,inLair:true}|{anchor:'Far Realm',choice:'Far Realm'|'GM'}|{anchor:'heart'|'phylactery',origin:Point})
@@ -398,7 +399,7 @@ export class Transition {
         const roll=fearSave(this,actor,spec.dc,this.id+'/fear-end/'+index,
           {...input,disadvantage:input.disadvantage||spec.sightPenalty&&input.visible})
         if(!('success' in roll)) throw Error('END_SAVE')
-        if(roll.success) u.effects[index]=fearImmunity(effect,to)
+        if(roll.success) u.effects[u.effects.indexOf(effect)]=fearImmunity(effect,to)
       }
     }
     temporal.endSave(this,{unit:u,to,turn:endTurn,saves})
@@ -550,7 +551,7 @@ type Contest=Pick<Intent,'level'|'attackModifier'|'dc'|'reach'|'advantage'|'disa
 
 export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
   cmd:Omit<Casting,'slot'>&{target:string},input:Contest,
-  proof:{test?:Evidence,damage?:Evidence,focus?:Evidence}={},reaction?:DefenseReaction){
+  proof:{inspiration?:InspirationChoice,test?:Evidence,damage?:Evidence,focus?:Evidence}={},reaction?:DefenseReaction){
   const t=new Transition(c,f,revision)
   const {actor,target,spell,classId}=cmd
   const caster=t.get(actor)
@@ -577,19 +578,28 @@ export function castCantrip(c:Catalog,f:Frame,revision:number,sight:Sight,
   const danger=spec.mode==='Dexterity'&&victim?.hero&&character(c,c.index.edition)
     .dexterityTraits(victim.hero.training,b.status,context.attackerVisibleToTarget).advantage
   const extra=spec.mode==='attack'?nextAttack(caster,victim,target):undefined
-  let halved=false
+  let halved=false,bonus=0
   const resolve=(armor:number,evidence:typeof proof)=>cantrip(c,{spell,classId,slot:null,ritual:false,access:'ready'},
     {...r,owner,available:{...r.available,action:true},canSpeak:r.canSpeak&&!a.status.cannotSpeak},
-    {...input,halved,advantage:!!extra?.advantage||input.advantage||!!(victim&&caster.statblock&&spec.mode==='attack'&&
+    {...input,halved,attackModifier:input.attackModifier+bonus,advantage:!!extra?.advantage||input.advantage||!!(victim&&caster.statblock&&spec.mode==='attack'&&
         bloodFrenzy(c,caster.statblock,ranged,health.hp,health.maximum)),
       defenses:{...input.defenses,immune:input.defenses.immune||!!(victim&&spec.damage==='Poison'&&pure(c,victim)),resistant:input.defenses.resistant||protectedFrom(victim,spec.damage)},
-      save:{...input.save,advantage:input.save.advantage||!!danger},context,id:t.id,actor:a.status,target:b.status,exhaustion:caster.exhaustion,
+      save:{...input.save,base:input.save.base+bonus,advantage:input.save.advantage||!!danger},context,id:t.id,actor:a.status,target:b.status,exhaustion:caster.exhaustion,
       armor:armor+cover(input.coverAC),object:!!obj,flammable:!!obj?.flammable,carriedOrWorn:!!obj?.carriedOrWorn,
       undead:victim?.type==='undead',health,
       blocked:!sight.clear(caster.position,position)||spec.range==='touch'&&!sight.touch(actor,target),
       disadvantage:!!extra?.disadvantage||input.disadvantage||!!(caster.statblock&&spec.mode==='attack'&&
         sunPenalty(c,caster.statblock,sight.sunlit?.(caster.position),'attack',sight.bright?.(caster.position)))||spec.mode==='attack'&&blurred(c,sight,actor,target,victim)||ranged&&input.threatened||
         caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target)},evidence)
+  if(proof.inspiration){
+    if(!proof.test||!proof.inspiration.proof) throw Error('INSPIRATION_ROLL')
+    const first=resolve(b.armor,{test:proof.test})
+    const attacking=spec.mode==='attack'
+    const extra=inspirationBonus(t,attacking?actor:target,t.id+'/test',
+      attacking?first.kind==='avoided':first.kind==='damage',proof.inspiration.window,proof.inspiration.proof)
+    if(extra.kind!=='applied') throw Error('INSPIRATION_ROLL')
+    bonus=extra.bonus
+  }
   if(reaction){
     if(spec.mode!=='attack'||!proof.test||resolve(b.armor,{test:proof.test}).kind!=='damage') throw Error('TRIGGER')
     if('uncanny' in reaction){
@@ -682,7 +692,7 @@ export function cover(value:number){
   return value
 }
 type StrikeIntent=Parameters<typeof nextStrike>[3]
-type StrikeCommand={substitute?:{replace:string}}&Pick<StrikeIntent,'submerged'|'energy'|'twoHanded'|'ranged'|'action'|'allies'|'advantage'|'disadvantage'|'source'>&
+type StrikeCommand={inspiration?:InspirationChoice,substitute?:{replace:string}}&Pick<StrikeIntent,'submerged'|'energy'|'twoHanded'|'ranged'|'action'|'allies'|'advantage'|'disadvantage'|'source'>&
   Pick<Contest,'againstGrappler'|'againstCharmer'|'fearVisible'|'canSeeInvisible'|'coverAC'>&{
     // The world supplies an unobstructed endpoint, including any terrain restriction.
     pull?:{active:Omit<CheckInput,'modifier'>,passive:CheckInput},
@@ -843,7 +853,7 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
       !!victim&&sizes.indexOf(victim.size!)<=sizes.indexOf(spec.prone.max))
   }
   if(cmd.followBite&&(!spec?.followBite||!charging)) throw Error('FOLLOW_BITE')
-  const intent:StrikeIntent={...cmd,formSize:caster.size,
+  const intent:StrikeIntent={...cmd,inspirationBonus:0,formSize:caster.size,
     enlarged:spec?.formDamage?.when==='enlarged'?sight.enlarged?.(actor):undefined,substitute:cmd.substitute?{replace:cmd.substitute.replace,flying:sight.flying?.(actor)}:undefined,charging,attackerHealth:caster.health,round:state.battle.round,
     heldByAttacker:!!victim?.effects.some(e=>e.kind==='condition'&&e.hold&&e.owner===actor&&e.id===spec?.advantageOnHold),
     advantage:cmd.advantage||extra.advantage,halve:undefined,sunlight:sight.sunlit?.(caster.position),bright:sight.bright?.(caster.position),form:caster.form,context,actor:a.status,exhaustion:caster.exhaustion,
@@ -854,6 +864,17 @@ function attackTarget(t:Transition,sight:Sight,cmd:StrikeCommand,proof:Parameter
       statblock:victim?.statblock,defenses,health,status:view?.status??conditions(c,[])}}
   const resolve=(evidence:typeof proof)=>series?nextStrike(c,state.battle,series,intent,evidence):
     {result:strike(c,{...intent,attacker:caster.statblock!,id:t.id},evidence),series:undefined}
+  if(cmd.inspiration){
+    if(!proof?.attack||!cmd.inspiration.proof) throw Error('INSPIRATION_ROLL')
+    // Evaluate before reactions. Never consume a second die when a parry
+    // or Shield forces the attack to be compared with the revised AC.
+    const first=resolve({attack:proof.attack}).result
+    if(first.kind==='attack') throw Error('INSPIRATION_ROLL')
+    const bonus=inspirationBonus(t,actor,proof.attack.id,first.kind==='miss',
+      cmd.inspiration.window,cmd.inspiration.proof)
+    if(bonus.kind!=='applied') throw Error('INSPIRATION_ROLL')
+    intent.inspirationBonus=bonus.bonus
+  }
   if(reaction){
     if(!proof) throw Error('TRIGGER')
     const check=resolve({attack:proof.attack}).result
@@ -1578,9 +1599,11 @@ export function endHold(c:Catalog,f:Frame,revision:number,actor:string,target:st
       if(!outcome.success) return {kind:'held',frame:t.frame} as const
     }else{
       if(escape.opposed) throw Error('CONTEST')
-      const result=execute(c.rules,c.index.edition,{op:'d20',purpose:'ability',id:t.id+'/escape',
-        target:entry.hold.dc,modifier:escape.modifier,advantage:escape.advantage,
-        disadvantage:!!entry.hold.escapeDisadvantage||escape.disadvantage||t.view(actor).status.poisoned,exhaustion:u.exhaustion},escape.evidence)
+      const {dc,escapeDisadvantage}=entry.hold
+      const {result}=withInspiration(t,actor,t.id+'/escape',escape.inspiration,bonus=>
+        execute(c.rules,c.index.edition,{op:'d20',purpose:'ability',id:t.id+'/escape',
+        target:dc,modifier:escape.modifier+bonus,advantage:escape.advantage,
+        disadvantage:!!escapeDisadvantage||escape.disadvantage||t.view(actor).status.poisoned,exhaustion:u.exhaustion},escape.evidence))
       if(typeof result!=='object') throw Error('CHECK')
       if(!('success' in result)) return {kind:'roll',request:result} as const
       if(!result.success) return {kind:'held',frame:t.frame} as const
@@ -1632,14 +1655,15 @@ export function takeAttack(t:Transition,actor:string,start:boolean){
   return {sheet,training:h.training}
 }
 
-export type CheckInput={modifier:number,advantage:boolean,disadvantage:boolean,evidence?:Evidence}
+export type CheckInput={inspiration?:InspirationChoice,modifier:number,advantage:boolean,disadvantage:boolean,evidence?:Evidence}
 export function contest(t:Transition,initiator:string,opponent:string,active:CheckInput,passive:CheckInput){
   const c=t.catalog
   if(c.index.edition!=='2014'||!active||!passive) throw Error('CONTEST')
   function check(actor:string,input:CheckInput,target:number,suffix:string){
-    const roll=execute(c.rules,c.index.edition,{op:'d20',purpose:'ability',id:t.id+'/'+suffix,target,
-      modifier:input.modifier,advantage:input.advantage,disadvantage:input.disadvantage||t.view(actor).status.poisoned,
-      exhaustion:t.get(actor).exhaustion},input.evidence)
+    const {result:roll}=withInspiration(t,actor,t.id+'/'+suffix,input.inspiration,bonus=>
+      execute(c.rules,c.index.edition,{op:'d20',purpose:'ability',id:t.id+'/'+suffix,target,
+      modifier:input.modifier+bonus,advantage:input.advantage,disadvantage:input.disadvantage||t.view(actor).status.poisoned,
+      exhaustion:t.get(actor).exhaustion},input.evidence))
     if(typeof roll!=='object') throw Error('CONTEST')
     return roll
   }
@@ -1669,7 +1693,7 @@ export function setRepertoire(c:Catalog,f:Frame,revision:number,actor:string,cla
 }
 
 type AidAttempt=
-  | {kind:'medicine',modifier:number,advantage:boolean,disadvantage:boolean,check?:Evidence}
+  | {kind:'medicine',inspiration?:InspirationChoice,modifier:number,advantage:boolean,disadvantage:boolean,check?:Evidence}
   | {kind:'spare',spell:string,classId:string,level:number}
 
 export function stabilize(c:Catalog,f:Frame,revision:number,sight:Sight,actor:string,target:string,
@@ -1682,9 +1706,10 @@ export function stabilize(c:Catalog,f:Frame,revision:number,sight:Sight,actor:st
   let success:boolean
   if(attempt.kind==='medicine'){
     if(!sight.touch(actor,target)) throw Error('TOUCH')
-    const result=execute(c.rules,c.index.edition,{op:'d20',purpose:'ability',id:t.id+'/medicine',target:10,
-      modifier:attempt.modifier,advantage:attempt.advantage,disadvantage:attempt.disadvantage||
-        t.view(actor).status.poisoned,exhaustion:caster.exhaustion},attempt.check)
+    const {result}=withInspiration(t,actor,t.id+'/medicine',attempt.inspiration,bonus=>
+      execute(c.rules,c.index.edition,{op:'d20',purpose:'ability',id:t.id+'/medicine',target:10,
+      modifier:attempt.modifier+bonus,advantage:attempt.advantage,disadvantage:attempt.disadvantage||
+        t.view(actor).status.poisoned,exhaustion:caster.exhaustion},attempt.check))
     if(typeof result!=='object') throw Error('CHECK')
     if(!('success' in result)) return {kind:'check',roll:result} as const
     success=!!result.success
@@ -2001,8 +2026,8 @@ export function disciplineSave(t:Transition,actor:string,test:Test,prior:Evidenc
 function fearSave(t:Transition,target:string,dc:number,id:string,input:FearSave){
   const u=t.get(target)
   const test={id,target:dc,advantage:input.advantage,disadvantage:input.disadvantage,exhaustion:u.exhaustion}
-  const result=u.statblock?creatureSave(t.catalog,u.statblock,'Wis',{...test,health:u.health,magical:false,against:'Frightened'},input.save):
-    execute(t.catalog.rules,'2014',{...test,op:'d20',purpose:'save',modifier:bounded(input.modifier,-100,100)},input.save)
+  const {result}=withInspiration(t,target,id,input.inspiration,bonus=>u.statblock?creatureSave(t.catalog,u.statblock,'Wis',{...test,health:u.health,magical:false,against:'Frightened'},input.save,bonus):
+    execute(t.catalog.rules,'2014',{...test,op:'d20',purpose:'save',modifier:bounded(input.modifier,-100,100)+bonus},input.save))
   if(typeof result!=='object') throw Error('PRESENCE_SAVE')
   return result
 }
@@ -2031,15 +2056,15 @@ export function frightfulPresence(c:Catalog,f:Frame,revision:number,owner:string
     const u=t.get(target)
     if(target===owner||input.aware!==true||distance(actor.position,u.position)>spec.radius||
       u.health.status==='dead') throw Error('PRESENCE_TARGET')
-    const existing=u.effects.findIndex(e=>e.owner===owner&&e.source===source&&
+    const existing=u.effects.find(e=>e.owner===owner&&e.source===source&&
       (e.kind==='fearImmunity'||e.kind==='condition'&&e.presence))
-    if(u.effects[existing]?.kind==='fearImmunity'||u.statblock&&conditionImmune(c,u.statblock,spec.condition,{})){
-      if(input.save) throw Error('UNREQUESTED')
+    if(existing?.kind==='fearImmunity'||u.statblock&&conditionImmune(c,u.statblock,spec.condition,{})){
+      if(input.save||input.inspiration) throw Error('UNREQUESTED')
       continue
     }
     const result=fearSave(t,target,spec.dc,t.id+'/fear/'+i,input)
     if(!('success' in result)){ pending.push({target,roll:result});continue }
-    if(existing>=0) u.effects.splice(existing,1)
+    if(existing) u.effects.splice(u.effects.indexOf(existing),1)
     t.add(target,result.success?fearImmunity({source,owner},f.time):{
       kind:'condition',id:spec.condition,presence:true,source,owner,until:{kind:'time',at:f.time+60}})
   }

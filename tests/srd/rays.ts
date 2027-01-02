@@ -1,3 +1,4 @@
+import {inspired} from './inspiration.ts'
 import assert from 'node:assert/strict'
 import {sensoryLoss,colorSpray,acidSplash,inflictWounds} from '../../src/domain/srd/area.ts'
 import {missiles,mockery,rays} from '../../src/domain/srd/rays.ts'
@@ -203,6 +204,10 @@ export function verifyRays(c:Catalog,f:Frame,sight:Sight,cmd:(name:string,rank?:
     const insult=cantrip('Vicious Mockery',level)
     const input={target:'b',dc:15,modifier:0,advantage:false,disadvantage:false,defenses,audible:true,
       save:evidence('event/0/mockery',[14]),damage:evidence('event/0/damage',Array(n).fill(modern?6:4))}
+    const resistance=inspired(c,f,'b','mockery')
+    const savedByDie=mockery(c,resistance.f,0,sight,insult,{...input,damage:undefined,inspiration:resistance.choice})
+    assert(savedByDie.kind==='resolved'&&savedByDie.frame.units.b.health.hp===30)
+    assert(!savedByDie.frame.units.b.effects.some(e=>e.kind==='inspiration'))
     const mock=mockery(c,f,0,sight,insult,input)
     assert.equal(mock.kind,'resolved')
     assert.equal(mock.frame.units.b.health.hp,30-n*(modern?6:4))
@@ -244,6 +249,10 @@ export function verifyRays(c:Catalog,f:Frame,sight:Sight,cmd:(name:string,rank?:
     assert.equal(result.frame.units.a.resources.spent.spell[rank-1],1)
     assert.deepEqual(result.hits.slice(0,3),[false,false,true])
   }
+  const grant=inspired(c,f,'a','ray/1/attack')
+  const aided=rays(c,grant.f,0,sight,cantrip(blast,5),[ray(0,[6]),{...ray(1,[6],[4]),inspiration:grant.choice}])
+  assert(aided.kind==='resolved'&&aided.frame.units.b.health.hp===26)
+  assert(!aided.frame.units.a.effects.some(e=>e.kind==='inspiration'))
   const split=rays(c,f,0,sight,cantrip(blast,5),[ray(0,[7],[2]),{...ray(1,[7],[4]),target:'a'}])
   assert.equal(split.kind,'resolved')
   assert.equal(split.frame.units.a.health.hp,26)

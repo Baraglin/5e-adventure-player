@@ -1,3 +1,4 @@
+import {inspired} from './inspiration.ts'
 import {supportBinding} from '../../src/domain/srd/registry.ts'
 import {verifyRays} from './rays.ts'
 import {augment,retreatDash} from '../../src/domain/srd/effects.ts'
@@ -197,6 +198,14 @@ export function verifyCastingEffects(c:Catalog,fixture=spellFixture(c)){
       defenses:{resistant:false,vulnerable:false,immune:false}}
     const cast=(n:number,faces?:number[])=>castCantrip(c,base,0,sight,{...cmd(name),target:'b'},input,
       {test:{edition,id:'event/0/test',faces:[n]},damage:faces?{edition,id:'event/0/damage',faces}:undefined})
+    const actor=save?'b':'a'
+    const grant=inspired(c,base,actor,'test')
+    const aided=castCantrip(c,grant.f,0,sight,{...cmd(name),target:'b'},input,{
+      test:{edition,id:'event/0/test',faces:[save?11:6]},inspiration:grant.choice,
+      damage:save?undefined:{edition,id:'event/0/damage',faces:[1,1]}})
+    assert(aided.kind==='hit'||aided.kind==='avoided')
+    assert.equal(aided.kind,save?'avoided':'hit')
+    assert(!aided.frame.units[actor].effects.some(e=>e.kind==='inspiration'))
     if(name==='Fire Bolt'){
       const energy={kind:'energy' as const,target:'b',willing:true,damage:'Fire' as const}
       const protection='Protection from Energy'

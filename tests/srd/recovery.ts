@@ -1,3 +1,5 @@
+import {verifyMelee} from './melee.ts'
+import {verifyNet} from './net.ts'
 import {verifyBard} from './bard.ts'
 import {verifyNatural} from './natural.ts'
 import {verifyCunning} from './warlock.ts'
@@ -71,6 +73,8 @@ export function recover(edition:Edition,family:string,combat?:Combat,rowsTested?
     const {base,sight,next}=spellFixture(c)
     const {player}=armedPlayer(c,base)
     const cases=new WitnessLedger()
+    verifyMelee(c,player,sight)
+    verifyNet(c,player,sight,next)
     verifyStyles(c,player,sight,new Map(),cases)
     verifyMasteries(c,player,sight,next,new Map(),cases)
     assert.equal(cases.size,edition==='2014'?9:22)

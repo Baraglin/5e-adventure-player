@@ -1,3 +1,4 @@
+import {withInspiration,type InspirationChoice} from './bard.ts'
 import {attack,conditions} from './conditions.ts'
 import {character} from './character.ts'
 import {conditionImmune,bloodFrenzy,creatureDamage,creatureSave,sunPenalty} from './creatures.ts'
@@ -14,6 +15,7 @@ type Cast=Parameters<typeof pay>[1]
 type Cantrip=Omit<Cast,'slot'>&{level:number}
 type Flags=Parameters<typeof creatureDamage>[5]
 type Ray={
+  inspiration?:InspirationChoice,
   target:string,cover:number,threatened:boolean,modifier:number,defenses:Flags,
   advantage:boolean,disadvantage:boolean,againstGrappler:boolean,againstCharmer:boolean,
   fearVisible:boolean,canSeeInvisible:boolean,roll?:Evidence,damage?:Evidence,focus?:Evidence,
@@ -69,19 +71,20 @@ export function rays(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast|Cant
     const a=t.view(actor),b=u?t.view(target):undefined
     const visible=!!obj||!unnoticed(caster,target)&&sight.visible(target,caster.position,actor)
     const extra=nextAttack(caster,u,target)
-    const resolve=()=>attack(c,a.status,b?.status??conditions(c,[]),{
+    const resolve=(bonus:number)=>attack(c,a.status,b?.status??conditions(c,[]),{
       distance:feet,attackerVisibleToTarget:visible,attackerCanSeeTarget:!unnoticed(u,actor)&&sight.visible(actor,point,target),
       elusive:elusive(c,u),canSeeInvisible:a.seeInvisible||shot.canSeeInvisible,
       defenderDodging:f.battle.actors.find(x=>x.id===target)?.dodging??false,
       fearVisible:shot.fearVisible,againstCharmer:shot.againstCharmer,
       againstGrappler:grappler(caster,target,shot.againstGrappler)},
       {id:id+'/attack',target:(obj?.armor??t.view(target).armor)+cover(shot.cover),
-        modifier:shot.modifier,exhaustion:caster.exhaustion,
+        modifier:shot.modifier+bonus,exhaustion:caster.exhaustion,
         advantage:extra.advantage||shot.advantage||!!(caster.statblock&&u&&bloodFrenzy(c,caster.statblock,!touch,hp.hp,hp.maximum)),
         disadvantage:extra.disadvantage||shot.disadvantage||!touch&&shot.threatened||blurred(c,sight,actor,target,u)||
           !!(caster.statblock&&sunPenalty(c,caster.statblock,sight.sunlit?.(caster.position),'attack',sight.bright?.(caster.position)))||
           caster.effects.some(e=>e.kind==='undeadPenalty'&&e.owner===target)},roll)
-    let result=resolve()
+    const aided=withInspiration(t,actor,id+'/attack',shot.inspiration,resolve)
+    let result=aided.result
     if(typeof result!=='object') throw Error('RAY')
     if(!('success' in result)) return {kind:'attack',request:result} as const
     let half=false
@@ -93,7 +96,7 @@ export function rays(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast|Cant
         half=true
       }else{
         interrupt(t,target,reaction)
-        result=resolve()
+        result=resolve(aided.bonus)
       }
     }
     if(typeof result!=='object'||!('success' in result)) throw Error('RAY')
@@ -127,6 +130,7 @@ export function rays(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cast|Cant
 }
 
 type Mockery={
+  inspiration?:InspirationChoice,
   target:string,dc:number,modifier:number,advantage:boolean,disadvantage:boolean,defenses:Flags,
   audible:boolean,save?:Evidence,damage?:Evidence,focus?:Evidence
 }
@@ -144,13 +148,13 @@ export function mockery(c:Catalog,f:Frame,revision:number,sight:Sight,cmd:Cantri
   if(typeof input.audible!=='boolean'||u.health.status==='dead'||distance(from,u.position)>60||
     !sight.clear(from,u.position)||!seen&&!(modern&&a.canHear&&input.audible)) throw Error('TARGET')
   if(!modern&&!(b.canHear&&input.audible)){
-    if(input.save||damage||focus) throw Error('UNREQUESTED')
+    if(input.save||input.inspiration||damage||focus) throw Error('UNREQUESTED')
     return {kind:'resolved',frame:t.frame} as const
   }
   const test={id:t.id+'/mockery',target:input.dc,advantage:input.advantage,disadvantage:input.disadvantage,
     exhaustion:u.exhaustion}
-  const save=u.statblock?creatureSave(c,u.statblock,'Wis',{...test,health:u.health,magical:true,spell:true},input.save):
-    execute(c.rules,edition,{...test,op:'d20',purpose:'save',modifier:input.modifier},input.save)
+  const {result:save}=withInspiration(t,target,test.id,input.inspiration,bonus=>u.statblock?creatureSave(c,u.statblock,'Wis',{...test,health:u.health,magical:true,spell:true},input.save,bonus):
+    execute(c.rules,edition,{...test,op:'d20',purpose:'save',modifier:input.modifier+bonus},input.save))
   if(typeof save!=='object') throw Error('SAVE')
   if(!('success' in save)) return {kind:'save',request:save} as const
   if(save.success){
