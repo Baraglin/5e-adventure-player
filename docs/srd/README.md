@@ -4,7 +4,7 @@
 
 ## Phase 1.5A continuation
 
-Partial at `bcc05be`. The current execution budget ended before full qualification. The aggregate gate passed and unchanged-input reuse matched `ba7d9f410874e5d62a5e69c0a39108330484df2aa68bb1ebaccadd6e8af40548`. Scoped witnesses cover 2,596 legacy and 2,643 revised entries. Reviewed complete rows remain 32 and 170. All 3,016 historical case mappings remain intact. Resume with the remaining inspiration decision windows in attacks, saves and ability checks using the resources family. Preserve the existing catalogue pins for old saves. Remaining obligations stay in the progress manifest.
+Partial at `ef77ff9`. Execution reached the session context limit before full qualification. The aggregate gate passed and unchanged-input reuse matched `2a48b848efcba1919b18a96ff38a02e42f46f82bcd7096558ef3ef2b96a5ef8e`. Scoped witnesses cover 2,596 legacy and 2,643 revised entries. Reviewed complete rows remain 32 and 170. All 3,016 historical case mappings remain intact. Resume with secondary saves and Inspiration timing relative to Discipline rerolls in the areas and weapons families. Preserve existing catalogue pins for old saves. Remaining obligations stay in the progress manifest.
 
 ## Sources and rights
 
